@@ -1,3 +1,4 @@
+import inventoryModule from "./inventory/manifest";
 import companyModule from "./company/manifest";
 import directoryModule from "./directory/manifest";
 import ubicacionesModule from "./ubicaciones/manifest";
@@ -19,4 +20,6 @@ export const modules: readonly ModuleDefinition[] = [
     directoryModule,
   
     companyModule,
+  
+    inventoryModule,
   ];

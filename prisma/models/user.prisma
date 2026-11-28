@@ -46,4 +46,8 @@ model User {
   companyCoreUserRecordIdRecords CompanyCoreUser? @relation("CompanyCoreUser_recordId")
   companyCoreUserCreatedRecords CompanyCoreUser[] @relation("CompanyCoreUser_createBy")
   // END lite-erp:company:User
+
+  // BEGIN lite-erp:inventory:User
+  inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation("InventoryWarehouse_createBy")
+  // END lite-erp:inventory:User
 }

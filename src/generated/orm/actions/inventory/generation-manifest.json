@@ -1,0 +1,8 @@
+{
+  "generator": "lite-erp-orm-v1",
+  "module": "actions-inventory",
+  "files": {
+    "environment.ts": "ba2946738734fc5af630d6aa7bf98622bd1b520651d067dc29deccc9b8ca7e2c",
+    "InventoryWarehouse.actions.ts": "54479e577ef9436a16cb82a0a56053faccb7404cab0fcb6fab61190db9097192"
+  }
+}

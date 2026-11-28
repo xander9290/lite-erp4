@@ -73,6 +73,22 @@
           "text": "\n  // BEGIN lite-erp:company:User\n  companyCompanyCreatedRecords CompanyCompany[] @relation(\"CompanyCompany_createBy\")\n  companyCoreUserRecordIdRecords CompanyCoreUser? @relation(\"CompanyCoreUser_recordId\")\n  companyCoreUserCreatedRecords CompanyCoreUser[] @relation(\"CompanyCoreUser_createBy\")\n  // END lite-erp:company:User\n"
         }
       ]
+    },
+    "inventory": {
+      "file": "orm-inventory.prisma",
+      "hash": "a15563507dfa816dbe1c5b48664a740a9e610519083ca78b154c03627e3afca7",
+      "inverses": [
+        {
+          "file": "orm-company.prisma",
+          "target": "CompanyCompany",
+          "text": "\n  // BEGIN lite-erp:inventory:CompanyCompany\n  inventoryWarehouseCompanyIdRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_companyId\")\n  // END lite-erp:inventory:CompanyCompany\n"
+        },
+        {
+          "file": "user.prisma",
+          "target": "User",
+          "text": "\n  // BEGIN lite-erp:inventory:User\n  inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_createBy\")\n  // END lite-erp:inventory:User\n"
+        }
+      ]
     }
   }
 }

@@ -35,6 +35,10 @@ model CompanyCompany {
   @@map("company_company")
   companyCompanyParentIdRecords CompanyCompany[] @relation("CompanyCompany_parentId")
   companyCoreUserCompanyIdsLinkTargetRecords CompanyCoreUserCompanyIdsLink[] @relation("CompanyCoreUserCompanyIdsLink_target")
+
+  // BEGIN lite-erp:inventory:CompanyCompany
+  inventoryWarehouseCompanyIdRecords InventoryWarehouse[] @relation("InventoryWarehouse_companyId")
+  // END lite-erp:inventory:CompanyCompany
 }
 
 model CompanyCoreUser {
