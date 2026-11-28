@@ -6,6 +6,14 @@ Documento de continuidad entre agentes y máquinas. Leer primero [AGENTS.md](../
 y [README](../README.md); contrastar este resumen con Git y el código relevante.
 Actualizar el estado vigente, evitando acumular una transcripción de sesiones.
 
+## Fecha en el reloj del header (2026-11-28, Windows)
+
+En dev/inventory, Clock añade día y mes abreviado en español después de a. m./p. m.
+(p. ej. 28 nov), usando la misma fecha local y actualización del reloj existente.
+Sin año ni punto final del mes. time publica el instante ISO completo y su nombre
+accesible incluye fecha y hora. ESLint focalizado aprobado; comprobados formatos
+28 nov, 31 dic y 1 ene mediante Node. Sin prueba visual ni cambios de BD.
+
 ## Company: sucursales por usuario y contexto de sesión (2026-11-28, Windows)
 
 **Cierre funcional confirmado por el usuario (2026-11-28, Windows):** confirma
