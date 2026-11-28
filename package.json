@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test:company-session:integration": "node --conditions=react-server --import tsx scripts/company-session.integration.ts",
     "dev": "next dev",
     "build": "npm run db:generate && next build",
     "db:deploy": "prisma migrate deploy --config prisma7.config.ts",

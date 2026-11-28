@@ -10,6 +10,8 @@ export default {
   callbacks: {
     session({ session, token }) {
       session.user = { ...session.user, id: token.sub!, login: typeof token.login === "string" ? token.login : "", name: token.name, image: typeof token.picture === "string" ? token.picture : null, isAdmin: token.isAdmin === true, darkMode: token.darkMode === true, sessionVersion: typeof token.sessionVersion === "number" ? token.sessionVersion : -1 };
+      session.user.company = token.company ?? null;
+      session.user.companyChoices = [];
       return session;
     },
     authorized({ auth, request }) {

@@ -214,7 +214,9 @@ export const PartnerExtra = extendModel(Partner, Base => {
 - **Destino:** modelo registrado del propio extensor, de una dependencia o nativo.
 - **Límites:** máximo 4 Many2many sumando base y extensiones; el nombre no puede repetir uno
   del base ni de otra extensión. Una extensión sólo con Many2many es válida.
-- **Fuera de alcance:** modelos con repositorio propio (`core.user`), con error claro al componer.
+- **Modelos nativos (2026-11-28):** core.user admite Many2many de extensiones
+  mediante el mismo adaptador y tabla compañera; conserva transformación de
+  contraseña, columnas de sistema, revisión y revocación de sesiones.
 - **Presentación:** en el formulario automático va al grupo del módulo extensor. En vistas
   propias o inserciones: `<FieldRelationTag name="tagIds" />`.
 - Después de declararlo: `npm run orm:sync -- <modulo>` y revisar el SQL de la tabla nueva.
@@ -222,7 +224,7 @@ export const PartnerExtra = extendModel(Partner, Base => {
 ## Verificación
 
 Many2many en extensiones: `test:modules` (declaración, esquema generado, composición,
-repositorio, límites, destino sin dependencia y `core.user` rechazados) y
+repositorio, límites, destino sin dependencia y composición sobre `core.user`) y
 `test:extensions:integration` (proyecto/esquema temporales: SQL de la tabla y sus FK,
 alta/lectura ordenada/cambio sólo de vínculos con revisión e historial, IDs inexistentes o
 repetidos, destino ilegible, Restrict del destino y Cascade al borrar).

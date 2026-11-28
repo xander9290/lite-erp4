@@ -7,13 +7,14 @@ import { loginSchema } from "./schemas/login.schema";
 import { verifyPassword } from "./lib/auth/password";
 import { createLoginLimiter } from "./lib/auth/attempts";
 import { isModuleMaintenance } from "./lib/module-manager/maintenance";
+import { companySession } from "./lib/company/context";
 
 const attempts = createLoginLimiter();
 // A valid fixed-cost hash used for missing/inactive accounts, never an account password.
 const dummyHash = "$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
 const sessionSelect = { id: true, login: true, active: true, isAdmin: true, darkMode: true, sessionVersion: true, name: true, avatarUrl: true } as const;
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const { handlers, auth, signIn, signOut, unstable_update: updateSession } = NextAuth({
   ...authConfig,
   providers: [Credentials({
     credentials: { login: { label: "Usuario", type: "text" }, password: { label: "Contraseña", type: "password" } },
@@ -33,7 +34,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   })],
   callbacks: {
     ...authConfig.callbacks,
-    async jwt({ token, user }) {
+    async session(args) {
+      const session = authConfig.callbacks.session(args);
+      const context = await prisma.$transaction(tx => companySession(tx, session.user.id, args.token.company?.id), { isolationLevel: "RepeatableRead" });
+      session.user.company = context.company;
+      session.user.companyChoices = context.choices;
+      return session;
+    },
+    async jwt({ token, user, trigger, session }) {
       if (user) { token.sub = user.id; token.sessionVersion = user.sessionVersion; }
       if (!token.sub || typeof token.sessionVersion !== "number") return null;
       try {
@@ -41,6 +49,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!current?.active || current.sessionVersion !== token.sessionVersion) return null;
         token.login = current.login; token.name = current.name || current.login; token.picture = current.avatarUrl ?? null; token.isAdmin = current.isAdmin;
         token.darkMode = current.darkMode;
+        const requested = trigger === "update" && session && Object.hasOwn(session, "companyId") ? session.companyId : token.company?.id;
+        if (requested !== undefined && requested !== null && (typeof requested !== "string" || !requested.trim() || requested.length > 100)) return null;
+        const context = await prisma.$transaction(tx => companySession(tx, current.id, requested), { isolationLevel: "RepeatableRead" });
+        token.company = context.company;
         return token;
       } catch { return null; }
     },

@@ -4,6 +4,11 @@ Implementado el 2026-11-19. El constructor produce condiciones declarativas y
 reutiliza el compilador Prisma existente; no es un evaluador de JavaScript recibido
 del navegador. Permisos y reglas de registro se aplican siempre mediante AND.
 
+Desde 2026-11-28, `domain: d => d.eq("companyId", d.company.id)` permite usar la
+sucursal activa de sesión en colecciones y relaciones. Se resuelve en servidor
+y exige selección válida antes de consultar. No añade filtros automáticamente.
+[Contrato y activación](contexto-empresa.md).
+
 ## Relaciones
 
 ```ts

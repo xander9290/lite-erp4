@@ -1,9 +1,11 @@
 /** Serializable domain declarations. No database, React or server-only imports. */
+import { ModelValidationError } from "./context";
 export type DomainScalar = string | number | boolean | null;
 export type DraftReference = { readonly draft: string };
 export type RecordReference = { readonly record: "id" };
-export type DomainRecord = Readonly<{ id?: string }>;
-type Operand = DomainScalar | DraftReference | RecordReference;
+export type CompanyReference = { readonly company: "id" };
+export type DomainRecord = Readonly<{ id?: string; company?: Readonly<{ id: string }> | null }>;
+type Operand = DomainScalar | DraftReference | RecordReference | CompanyReference;
 export type DomainExpression<F extends string = string> =
   | { readonly field: F; readonly operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "startsWith" | "endsWith"; readonly value: Operand }
   | { readonly field: F; readonly operator: "in" | "notIn"; readonly value: readonly Exclude<DomainScalar, null>[] }
@@ -20,6 +22,7 @@ export type DomainBuilder<F extends string = string> = {
   not(node: DomainExpression<F>): DomainExpression<F>;
   draft(field: string): DraftReference;
   readonly record: { readonly id: RecordReference };
+  readonly company: { readonly id: CompanyReference };
 };
 export type RelationDomain = (d: DomainBuilder) => DomainExpression;
 const comparisons = Object.fromEntries(["eq", "neq", "gt", "gte", "lt", "lte", "contains", "startsWith", "endsWith", "in", "notIn"].map(operator => [operator, (field: string, value: unknown) => ({ field, operator, value })]));
@@ -29,6 +32,7 @@ export const domainBuilder: DomainBuilder = Object.freeze({ ...comparisons,
   not: (node: DomainExpression) => ({ not: node }),
   draft: (field: string) => ({ draft: field }),
   record: Object.freeze({ id: Object.freeze({ record: "id" as const }) }),
+  company: Object.freeze({ id: Object.freeze({ company: "id" as const }) }),
 }) as unknown as DomainBuilder;
 
 /** Narrow field names when a service already knows its record type. */
@@ -59,6 +63,7 @@ export function snapshotDomain(input: unknown): DomainExpression {
       if (!operand || typeof operand !== "object" || ![Object.prototype, null].includes(Object.getPrototypeOf(operand)) || Object.keys(operand).length !== 1 || Object.values(Object.getOwnPropertyDescriptors(operand)).some(p => p.get || p.set)) throw invalid();
       if (Object.hasOwn(operand, "draft") && safeName((operand as DraftReference).draft)) operand = Object.freeze({ draft: (operand as DraftReference).draft });
       else if (Object.hasOwn(operand, "record") && (operand as RecordReference).record === "id" && node.field === "id" && ["eq", "neq"].includes(node.operator)) operand = Object.freeze({ record: "id" });
+      else if (Object.hasOwn(operand, "company") && (operand as CompanyReference).company === "id" && ["eq", "neq"].includes(node.operator)) operand = Object.freeze({ company: "id" });
       else throw invalid();
     }
     return Object.freeze({ field: node.field, operator: node.operator, value: operand }) as DomainExpression;
@@ -93,11 +98,14 @@ export function domainUsesRecordId(expression: DomainExpression): boolean {
 
 /** Missing dependencies disable the whole domain, including OR/NOT branches. */
 export function resolveDomain(expression: DomainExpression, values: Readonly<Record<string, unknown>>, record: DomainRecord = {}): DomainExpression {
+  // Resolve company before simplifying missing draft values: OR/NOT may never erase this requirement.
+  if (domainUsesCompany(expression) && !record.company?.id) throw new ModelValidationError("Selecciona una empresa.");
   if (domainDependencies(expression).some(name => !Object.hasOwn(values, name) || values[name] === null || values[name] === undefined || values[name] === "")) return { any: [] };
   const walk = (node: DomainExpression): DomainExpression => {
     if ("all" in node) return { all: node.all.map(walk) };
     if ("any" in node) return { any: node.any.map(walk) };
     if ("not" in node) return { not: walk(node.not) };
+    if (node.value && !Array.isArray(node.value) && typeof node.value === "object" && "company" in node.value) return { ...node, value: record.company!.id } as DomainExpression;
     if (node.value && !Array.isArray(node.value) && typeof node.value === "object" && "draft" in node.value) return { ...node, value: values[node.value.draft] } as DomainExpression;
     if (node.value && !Array.isArray(node.value) && typeof node.value === "object" && "record" in node.value) {
       if (!record.id) return node.operator === "neq" ? { all: [] } : { any: [] };
@@ -106,4 +114,11 @@ export function resolveDomain(expression: DomainExpression, values: Readonly<Rec
     return node;
   };
   return walk(expression);
+}
+
+export function domainUsesCompany(expression: DomainExpression): boolean {
+  if ("all" in expression) return expression.all.some(domainUsesCompany);
+  if ("any" in expression) return expression.any.some(domainUsesCompany);
+  if ("not" in expression) return domainUsesCompany(expression.not);
+  return Boolean(expression.value && !Array.isArray(expression.value) && typeof expression.value === "object" && "company" in expression.value);
 }

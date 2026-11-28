@@ -1,9 +1,16 @@
 # Empresas y sucursales
 
-Company es un catálogo de empresas propias y sucursales. No implementa empresa
-activa en sesión, asignaciones de usuarios por empresa ni aislamiento multiempresa.
+Company administra empresas propias, sucursales, su asignación a Usuarios y la
+empresa activa de la sesión. No implementa aislamiento automático de registros.
 Guarda sus datos de contacto directamente y depende sólo de Ubicaciones. No crea
 ni sincroniza contactos en Directorio.
+
+La extensión de core.user permite asignar sucursales desde Usuarios. Con una
+sucursal activa se selecciona automáticamente; con varias se elige desde el
+header. Cada aplicación usa `domain: d => d.eq("companyId", d.company.id)` cuando
+necesita filtrar por el contexto. Sin selección, ese dominio exige elegir empresa.
+Requiere la migración aditiva `20261128180000_company_user_assignments` antes de
+usar esta versión. [Contrato y activación](../../../docs/contexto-empresa.md).
 
 ## Identidad y jerarquía
 
@@ -57,6 +64,11 @@ advertencia: ver el [contrato de sincronización](../../../docs/sincronizar-apli
 No asumir su aplicación en otra máquina ni producción.
 
 ## Comprobación
+
+El usuario confirmó el cierre funcional del alcance acordado el 2026-11-28 en
+Windows: sesión/selector, asignaciones y revocación, protección de borradores,
+perfiles y consumo del contexto en dominios. Las 108 migraciones locales se
+comprobaron al día. No extrapolar esa confirmación a otras máquinas o producción.
 
 `npm run test:modules` incluye los casos de Company: normalización, validación por
 país, fechas imposibles, jerarquía, publicación de consultas y concesiones por grupo.

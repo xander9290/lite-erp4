@@ -56,7 +56,10 @@ avance, verificaciones y pendientes de comprobación en
 Empresas (`company`) administra matrices y sucursales, con código único, datos de
 contacto propios, Tarjetas/Lista y grupos de consulta/edición/administración.
 Su [guía y migración de identidad](src/modules/company/README.md) detallan las
-reglas y el alcance actual; todavía es un catálogo sin aislamiento multiempresa.
+reglas y el alcance actual. Company extiende Usuarios con sucursales permitidas
+y aporta el selector de empresa activa del header. Las aplicaciones filtran
+explícitamente mediante `d.company.id`, sin aislamiento automático.
+[Contexto, migración y activación](docs/contexto-empresa.md).
 
 La transición conserva contactos antiguos como archivo histórico y prepara una
 migración que copia el perfil a users. Antes de ejecutar esta versión contra una

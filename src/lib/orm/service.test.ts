@@ -144,7 +144,7 @@ function listFixture(account = { active: true, isAdmin: true, sessionVersion: 3 
 test("list actions AND their server domain with visible filters for the same count and paginated query", async () => {
   const { service, prisma, tx, calls } = listFixture();
   const own = service.defineListAction({ domain: context => {
-    assert.equal(context.tx, tx); assert.deepEqual(context.actor, actor);
+    assert.equal(context.tx, tx); assert.deepEqual(context.actor, { ...actor, company: null });
     return [{ field: "createBy", operator: "eq", value: context.actor.id }];
   } });
   const result = await own(prisma, actor, { ...state, page: 999, pageSize: 2, filters: [{ field: "name", operator: "contains", value: "auto" }] });

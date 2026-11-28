@@ -13,6 +13,20 @@ import type { Prisma } from "@/generated/prisma/client";
 const target = { paisId: Fields.Many2one("GeoPais", { required: true }).metadata, active: Fields.Boolean().metadata, secret: Fields.Text({ sensitive: true }).metadata };
 const owner = { paisId: Fields.Many2one("GeoPais").metadata, wrong: Fields.Integer().metadata, hidden: Fields.Text({ sensitive: true }).metadata };
 
+test("company operand is serialized, server resolved and mandatory even inside OR/NOT or an empty draft", async () => {
+  const expression = snapshotDomain(d.eq("paisId", d.company.id));
+  assert.deepEqual(expression, { field: "paisId", operator: "eq", value: { company: "id" } });
+  assert.deepEqual(domainDependencies(expression), []);
+  assert.deepEqual(compileRelationDomain(expression, target, owner, {}, { company: { id: "assigned" } }), { AND: [{ paisId: { equals: "assigned" } }] });
+  for (const node of [expression, d.any(expression, d.eq("active", true)), d.not(expression), d.all(expression, d.eq("paisId", d.draft("paisId")))]) {
+    assert.throws(() => resolveDomain(node, {}), /Selecciona una empresa/);
+  }
+  await assert.rejects(compileCollectionDomain(target, d => d.eq("paisId", d.company.id), { actor: { id: "user", sessionVersion: 0 }, tx: {} as Prisma.TransactionClient }), /Selecciona una empresa/);
+  assert.deepEqual(await compileCollectionDomain(target, d => d.eq("paisId", d.company.id), { actor: { id: "user", sessionVersion: 0, company: { id: "assigned", name: "A", parentId: "root" } }, tx: {} as Prisma.TransactionClient }), { AND: [{ paisId: { equals: "assigned" } }] });
+  for (const value of [{ company: "name" }, { company: "id", draft: "paisId" }, { company: "id", id: "forged" }]) assert.throws(() => snapshotDomain(d.eq("paisId", value as never)));
+  assert.throws(() => snapshotDomain(d.contains("paisId", d.company.id)));
+});
+
 test("constructor builds a frozen bounded JSON tree and extracts only explicit dependencies", () => {
   const expression = declareRelationDomain(d => d.all(d.eq("paisId", d.draft("paisId")), d.any(d.eq("active", true), d.not(d.eq("active", false)))))!;
   assert.ok(Object.isFrozen(expression));

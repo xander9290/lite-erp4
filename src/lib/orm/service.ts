@@ -39,7 +39,7 @@ import type { ReactionContext } from "./reactions";
 import type { ReactionRule, ReactionResult } from "./reactions.types";
 import type { ActionContext, ModelAction } from "./model";
 import { nestedWrite, readOnlyEnvironment, unavailableEnvironment, withFrame, type EnvironmentDomain, type ModelEnvironment, type ModelEnvironmentModel } from "./environment";
-import { domainBuilder, domainDependencies, domainUsesRecordId, snapshotDomain, type DomainExpression } from "./domain-builder";
+import { domainBuilder, domainDependencies, domainUsesRecordId, snapshotDomain, resolveDomain, type DomainExpression } from "./domain-builder";
 import { displayProjectionPaths } from "./display";
 import { modelDisplayName, resolveDisplayNames } from "./display.server";
 
@@ -128,6 +128,7 @@ export type ServiceOperation = "read" | "create" | "write" | "unlink";
  */
 export type ServiceAuthorizer = (tx: Prisma.TransactionClient, actor: ModelActor, operation: ServiceOperation) => Promise<Record<string, unknown> | undefined>;
 type ServicePresentation = {
+  company?: (tx: Prisma.TransactionClient, actor: ModelActor) => Promise<import("../company/types").SessionCompany | null>;
   elementAccess?: (tx: Prisma.TransactionClient, actor: ModelActor) => Promise<ModelElementAccess>;
   domain?: CollectionDomain;
   validateRelations?: (tx: Prisma.TransactionClient, actor: ModelActor, values: Readonly<Record<string, unknown>>, record: Readonly<{ id?: string }>) => Promise<void>;
@@ -210,6 +211,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
   config.columns = config.columns.map(column => ({ ...column, type: columnType(column.field), ...(Object.hasOwn(virtualFields,column.field)?{filterable:false,sortable:false,groupable:false}:{}), ...(column.widget === "partner" && auditAvatarField(column.field) ? { avatarField: auditAvatarField(column.field)! } : {}) }));
   const authorize: ServiceAuthorizer = presentation.authorize ?? (async (tx, actor) => { await assertActor(tx, actor); return undefined; });
   const elements = (tx: Prisma.TransactionClient, actor: ModelActor) => presentation.elementAccess?.(tx, actor) ?? Promise.resolve(unrestrictedElements);
+  const companyFor = (tx: Prisma.TransactionClient, actor: ModelActor) => presentation.company?.(tx, actor) ?? Promise.resolve(actor.company ?? null);
   const envFor = (tx: Prisma.TransactionClient, actor: ModelActor) => presentation.environment?.(tx, actor) ?? unavailableEnvironment;
   const readEnvFor = (tx: Prisma.TransactionClient, actor: ModelActor) => readOnlyEnvironment(envFor(tx, actor));
   async function publicDocument(tx: Prisma.TransactionClient, actor: ModelActor, record: Values & Document): Promise<Values & Document> {
@@ -320,7 +322,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
       if (!current || current.revision !== metadata.revision) throw new ModelValidationError(conflict);
     }
     if (!options?.system) fields = await prepareDocumentInput(tx, actor, fields, current as Document | null);
-    const context: ModelContext<T> = Object.freeze({ tx, actor: Object.freeze({ ...actor }), operation: metadata.id ? "update" : "create", id: metadata.id, previous: current ? modelSnapshot(options?.previous ?? current) as ModelContext<T>["previous"] : null, env: envFor(tx, actor) });
+    const context: ModelContext<T> = Object.freeze({ tx, company: await companyFor(tx, actor), actor: Object.freeze({ ...actor }), operation: metadata.id ? "update" : "create", id: metadata.id, previous: current ? modelSnapshot(options?.previous ?? current) as ModelContext<T>["previous"] : null, env: envFor(tx, actor) });
     if (JSON.stringify(fields).length > 256000) throw new ModelValidationError("El documento supera el tamaño permitido.");
     if (!options?.skipOwner && countDocumentRows(fields, lines) > MAX_DOCUMENT_ROWS) throw new ModelValidationError(`El documento supera el máximo de ${MAX_DOCUMENT_ROWS} líneas en total.`);
     validateLines(fields, current as Document | null, lines);
@@ -434,7 +436,8 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
       if (field.kind === "many2one" && id !== null && id !== undefined && (!access || !(await access(field.target, [id as string])).has(id as string))) throw new ActionParameterError("Revisa los registros seleccionados.", { [name]: "Selecciona un registro existente y accesible." });
     }
     // The acted record stays in progress: env must not save it under the action (stale revision).
-    const patch = await withFrame(tx, { model: model.name, id: (current as Document).id }, () => model.runAction!(declared.name, current, { tx, actor: Object.freeze({ ...actor }), action: declared.name, env: envFor(tx, actor) }, params));
+    const company = await companyFor(tx, actor);
+    const patch = await withFrame(tx, { model: model.name, id: (current as Document).id }, () => model.runAction!(declared.name, current, { tx, company, actor: Object.freeze({ ...actor }), action: declared.name, env: envFor(tx, actor) }, params));
     const { id, revision, ...values } = current;
     return persist(tx, actor, { ...values, ...patch, id, revision }, declared.label, { system: true });
   }
@@ -476,10 +479,12 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
       const query = async (tx: Prisma.TransactionClient) => {
         if (computedNames.length && !transaction) await tx.$executeRaw`SET TRANSACTION READ ONLY`;
         const scope = await authorize(tx, actor, "read");
-        const fixedDomain = domain ? await domain({ actor: Object.freeze({ id: actor.id, sessionVersion: actor.sessionVersion }), tx }) : undefined;
+        const company = await companyFor(tx, actor);
+        const domainActor = Object.freeze({ ...actor, company });
+        const fixedDomain = domain ? await domain({ actor: domainActor, tx }) : undefined;
         const elementPolicy = await elements(tx, actor);
         const mainDomain = screen ? screen.domain : presentation.domain;
-        const baseDomain = collection === "main" && mainDomain ? await compileCollectionDomain(domainMetadata, mainDomain, { actor: Object.freeze({ ...actor }), tx }) : undefined;
+        const baseDomain = collection === "main" && mainDomain ? await compileCollectionDomain(domainMetadata, mainDomain, { actor: domainActor, tx }) : undefined;
         const parsed = listStateSchema.safeParse(input);
         if (!parsed.success || parsed.data.invalidFilters) throw new ModelValidationError("Revisa los filtros y parámetros de esta lista.");
         if (policy && parsed.data.sort && parsed.data.sort !== "id" && !policy.sortable?.includes(parsed.data.sort)) throw new ModelValidationError("El orden solicitado no está habilitado.");
@@ -537,7 +542,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
         const sourceRows = await repository.list(tx, { where, sort: state.sort, direction: state.direction, skip: (page - 1) * state.pageSize, take: state.pageSize, audit: presentation.audit === true });
         const access = relationAccessFor(tx, actor);
         const relatedRows = await resolveCollectionRelated(tx,sourceRows,config.columns.map(column=>column.field).filter(name=>Object.hasOwn(relatedFields,name) && elementPolicy.canRead([name])),relatedFields,repository,access);
-        const rows = await resolveCollectionComputed(relatedRows, computedNames.filter(name => elementPolicy.canRead([name])), model, Object.freeze({ tx, actor: Object.freeze({ ...actor }), env: readEnvFor(tx, actor) }), [...nullableCollection].filter(name => model.metadata[name]?.required));
+        const rows = await resolveCollectionComputed(relatedRows, computedNames.filter(name => elementPolicy.canRead([name])), model, Object.freeze({ tx, company: await companyFor(tx, actor), actor: Object.freeze({ ...actor }), env: readEnvFor(tx, actor) }), [...nullableCollection].filter(name => model.metadata[name]?.required));
         const names = elementPolicy.canRead(displayProjectionPaths(model.metadata, model.displayFields)) ? await resolveDisplayNames(tx, sourceRows, model, repository, access) : new Map(sourceRows.map(row => [row.id, row.id]));
         // Repository contracts can contain extra edit fields: collection DTOs honor the fixed server publication.
         const publishedRows = policy ? rows.map(row => projectListRow(row, [...policy.fields, ...policy.fields.flatMap(name => auditAvatarField(name) ? [auditAvatarField(name)!] : [])])) : rows;
@@ -591,7 +596,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
     const resolve = async (context: ListDomainContext) => {
       if (!dynamic) return fixed!;
       const result = await dynamic(Object.assign({}, domainBuilderFor<import("./domain").DomainField<T>>(), context));
-      return compileListDomain(domainMetadata, Array.isArray(result) ? result : [result]);
+      return compileListDomain(domainMetadata, (Array.isArray(result) ? result : [result]).map(node => resolveDomain(snapshotDomain(node), {}, { company: context.actor.company })));
     };
     return (prisma: PrismaClient, actor: ModelActor, input: unknown) => list(prisma, actor, input, undefined, resolve);
   }
@@ -708,7 +713,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
           const current=await inScope(tx,request.id,scope)?await repository.read(tx,request.id):null;
           if(!current || current.revision!==request.revision) throw new ModelValidationError(conflict);
         }
-        const result = await model.react!(request.field,request.values,Object.freeze({tx,actor:Object.freeze({...actor}),id:request.id,env:readEnvFor(tx,actor),
+        const result = await model.react!(request.field,request.values,Object.freeze({tx,company:await companyFor(tx,actor),actor:Object.freeze({...actor}),id:request.id,env:readEnvFor(tx,actor),
           resolveRelated: repository.related ? (access => (field:string,id:string) => repository.related!(tx,field,id,access))(relationAccessFor(tx,actor)) : undefined,
         }));
         return { patch: Object.fromEntries(Object.entries(publicFieldValues(result.patch, policy)).filter(([name]) => !policy.fields[name]?.noWrite)), preview: publicFieldValues(result.preview, policy) };
@@ -733,7 +738,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
       if (unknown.length) throw new ModelValidationError(`${envLabel}: campos no disponibles: ${unknown.map(String).join(", ")}. Sólo campos persistentes públicos.`);
       return fields as string[];
     };
-    const compileDomain = (domain: EnvironmentDomain<Record<string, unknown>> | null | undefined) => {
+    const compileDomain = async (domain: EnvironmentDomain<Record<string, unknown>> | null | undefined) => {
       if (domain === null || domain === undefined) return { where: undefined, fields: [] as string[] };
       if (typeof domain !== "function") throw new ModelValidationError(`${envLabel}: el dominio debe ser una función d => ...`);
       const expression = snapshotDomain(domain(domainBuilder as never));
@@ -741,7 +746,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
       const fields = domainFields(expression).filter(name => name !== "id");
       const unknown = fields.filter(name => !envFields.has(name));
       if (unknown.length) throw new ModelValidationError(`${envLabel}: el dominio usa campos no disponibles: ${unknown.join(", ")}.`);
-      return { where: compileListDomain(domainMetadata, [expression]), fields };
+      return { where: compileListDomain(domainMetadata, [resolveDomain(expression, {}, { company: await companyFor(tx, actor) })]), fields };
     };
     // Group access + record rules (scope) + field read policies, revalidated per call in this tx.
     const prepare = async (fields: readonly string[], where?: Record<string, unknown>) => {
@@ -761,7 +766,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
         if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500 || !Number.isSafeInteger(offset) || offset < 0) throw new ModelValidationError(`${envLabel}.search: limit es de 1 a 500 y offset no negativo.`);
         if (order !== "id" && !envFields.has(order)) throw new ModelValidationError(`${envLabel}.search: no se puede ordenar por ${String(order)}.`);
         if (direction !== "asc" && direction !== "desc") throw new ModelValidationError(`${envLabel}.search: direction es asc o desc.`);
-        const compiled = compileDomain(domain);
+        const compiled = await compileDomain(domain);
         const where = await prepare([...fields, ...compiled.fields, ...(order === "id" ? [] : [order])], compiled.where);
         return Object.freeze((await rows(where, order, direction, offset, limit)).map(row => project(row, fields))) as never;
       },
@@ -779,7 +784,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
         return ((await facade.readMany([id], fields))[0] ?? null) as never;
       },
       async count(domain) {
-        const compiled = compileDomain(domain);
+        const compiled = await compileDomain(domain);
         return repository.count(tx, await prepare(compiled.fields, compiled.where));
       },
       // Writes reuse this model's own save/remove pipeline: create/write/unlink access, record
@@ -862,7 +867,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
       const owners = await captureOwners(tx, actor, current, current, presentation.owners ?? [], options);
       if (!repository.remove) throw new Error("MODEL_NOT_BOUND");
       await withFrame(tx, { model: model.name, id }, async () => {
-        await model.beforeRemove?.(current as Readonly<Record<string, unknown>>, { tx, actor, id, env: envFor(tx, actor) });
+        await model.beforeRemove?.(current as Readonly<Record<string, unknown>>, { tx, actor, company: await companyFor(tx, actor), id, env: envFor(tx, actor) });
         if (options?.withLines && Object.keys(lines).length) {
           const document = await loadLines(tx, actor, current as Document, lines);
           for (const [name, relation] of Object.entries(lines)) for (const row of document[name] as Document[]) await relation.child().remove(tx, actor, row.id, row.revision, { skipOwner: { model: model.name, id }, withLines: true });

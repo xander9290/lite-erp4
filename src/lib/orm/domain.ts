@@ -25,7 +25,7 @@ export async function compileCollectionDomain(metadata: Readonly<Record<string, 
   const expression = snapshotDomain(await source(domainBuilder, context));
   if (domainDependencies(expression).length) throw new Error("Las colecciones no tienen borrador: usa constantes o contexto del servidor.");
   if (domainUsesRecordId(expression)) throw new Error("Las colecciones no tienen registro actual.");
-  return compileListDomain(metadata, [expression]);
+  return compileListDomain(metadata, [resolveDomain(expression, {}, { company: context.actor.company })]);
 }
 
 /** Validate both sides of references before resolving values; only public persisted scalars. */
@@ -43,7 +43,7 @@ export function validateRelationDomain(expression: DomainExpression, target: Rea
       // Validate operator and destination even when the dependency is empty.
       const example = destination.kind === "boolean" ? false : destination.kind === "integer" ? 0 : destination.kind === "datetime" ? "2026-01-01T00:00:00.000Z" : destination.kind === "selection" ? destination.choices[0].value : "domain-value";
       compileListDomain(target, [{ ...node, value: example }]);
-    } else if (node.value && !Array.isArray(node.value) && typeof node.value === "object" && "record" in node.value) {
+    } else if (node.value && !Array.isArray(node.value) && typeof node.value === "object" && ("record" in node.value || "company" in node.value)) {
       // snapshotDomain restricts this operand to eq/neq on the destination ID.
       compileListDomain(target, [{ ...node, value: "domain-record-id" }]);
     } else compileListDomain(target, [node]);

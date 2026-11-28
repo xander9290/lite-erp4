@@ -218,9 +218,11 @@ test("Many2many in extensions: companion link table, composition rules and repos
     a = Fields.Many2many("EtiquetasMarca", { label: "A" }); b = Fields.Many2many("EtiquetasMarca", { label: "B" }); c = Fields.Many2many("EtiquetasMarca", { label: "C" }); d = Fields.Many2many("EtiquetasMarca", { label: "D" }); e = Fields.Many2many("EtiquetasMarca", { label: "E" });
   }) } });
   assert.throws(() => composeModules([base, cinco]), /máximo cuatro relaciones Many2many/);
-  // core.user writes through its own repository: Many2many extensions are rejected clearly.
+  // Native repository options keep the same companion storage path.
   const sobreUsuario = defineModule({ id: "etiquetas", name: "Etiquetas", icon: "tag", models: { marca: Marca }, extends: { "core.user": extendModel(User, Base => class extends Base { marcas = Fields.Many2many("EtiquetasMarca", { label: "Marcas" }); }) } });
-  assert.throws(() => composeModules([core, sobreUsuario]), /repositorio propio/);
+  const nativeUser = composeModules([core, sobreUsuario])[0].models[0];
+  assert.ok(nativeUser.contract.many2manyFields.marcas);
+  assert.equal(nativeUser.extensions[0].many2many?.[0].source, "etiquetasCoreUserMarcasLinkSourceRecords");
 });
 
 test("drawer option of a module reaches its application manifest", () => {

@@ -22,6 +22,7 @@ import { createEnvironment, environmentModels } from "./environment";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ModelEnvironment } from "../orm/environment";
 import { relationDomains, relationDomainWhere } from "./relation-domains";
+import { actorCompany } from "../company/context";
 import { domainDependencies, domainUsesRecordId } from "../orm/domain-builder";
 import { ModelValidationError } from "../orm/context";
 import { z } from "zod";
@@ -138,8 +139,8 @@ export async function relationLookup(model: string, field: string, actor: ModelA
   const usesRecord = Boolean(relation && !envelope.filter && domainUsesRecordId(relation.domain));
   if (envelope.record && !usesRecord) throw new Error("La relación no utiliza identidad de registro.");
   const target = getModuleModel(lookupTargets(found.entry)[field])!.entry;
-  const where = relation && !envelope.filter ? relationDomainWhere(found.entry, target, relation.domain, envelope.draft, envelope.record) : undefined;
   return prisma.$transaction(async tx => {
+    const where = relation && !envelope.filter ? relationDomainWhere(found.entry, target, relation.domain, envelope.draft, { ...envelope.record, company: await actorCompany(tx, actor) }) : undefined;
     // Resolve the source before entering the target's relational read scope.
     if (envelope.record?.id) {
       const source = await modelService(found.entry.id).lookupInTransaction(tx, actor, { id: envelope.record.id });
@@ -212,6 +213,7 @@ export function modelService(id: string): Service {
   const runtimeModels = modules.flatMap(definition => definition.models);
   const runtimeProfile = { ...module.profile.module, models: runtimeModels.map(model => ({ model: model.contract, clientFields: model.clientFields })) };
   const service = createModelService(entry.contract, createRepository(entry, runtimeProfile, runtimeModels, { creator: !module.native, ...(module.native ? entry.declaration.repository : {}) }), {
+    company: actorCompany,
     lines: Object.fromEntries(Object.entries(entry.contract.one2manyFields).map(([name, field]) => {
       const child = module.models.find(model => model.contract.name === field.one2many.target)!;
       return [name, { metadata: field.one2many, child: () => modelService(child.id).transaction }];
@@ -226,7 +228,7 @@ export function modelService(id: string): Service {
         if (!selected.length) continue;
         const target = getModuleModel(targetId)!.entry;
         const draft = Object.fromEntries((relation ? domainDependencies(relation.domain) : []).map(name => [name, values[name]]));
-        const where = relation ? relationDomainWhere(entry, target, relation.domain, draft, record) : undefined;
+        const where = relation ? relationDomainWhere(entry, target, relation.domain, draft, { ...record, company: await actorCompany(tx, actor) }) : undefined;
         const result = await withRelationRead(tx, actor, entry.id, target.id, () => modelService(target.id).lookupInTransaction(tx, actor, { ids: selected }, where));
         if (result.total !== selected.length) throw new ModelValidationError("Revisa las relaciones seleccionadas.", { [field]: "La selección no cumple el dominio vigente o no está disponible." });
       }

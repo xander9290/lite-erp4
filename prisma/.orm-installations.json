@@ -45,7 +45,7 @@
     },
     "company": {
       "file": "orm-company.prisma",
-      "hash": "61cf6d6ec560d0bb2efc2bc257a3462bea1e0ead0ca1d4a40217d43fae3661bd",
+      "hash": "7b921072b112aab946a808d93d9c515b04cf4142d118fd7af908a739f697dabe",
       "inverses": [
         {
           "file": "orm-ubicaciones.prisma",
@@ -70,7 +70,7 @@
         {
           "file": "user.prisma",
           "target": "User",
-          "text": "\n  // BEGIN lite-erp:company:User\n  companyCompanyCreatedRecords CompanyCompany[] @relation(\"CompanyCompany_createBy\")\n  // END lite-erp:company:User\n"
+          "text": "\n  // BEGIN lite-erp:company:User\n  companyCompanyCreatedRecords CompanyCompany[] @relation(\"CompanyCompany_createBy\")\n  companyCoreUserRecordIdRecords CompanyCoreUser? @relation(\"CompanyCoreUser_recordId\")\n  companyCoreUserCreatedRecords CompanyCoreUser[] @relation(\"CompanyCoreUser_createBy\")\n  // END lite-erp:company:User\n"
         }
       ]
     }

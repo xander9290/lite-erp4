@@ -13,6 +13,7 @@ import { validateModuleTransfers } from "../list/transfer-contract";
  * result never depends on the order of src/modules/index.ts. Pure: no database access.
  */
 export function composeModules(definitions: readonly ModuleDefinition[]): readonly ModuleDefinition[] {
+  if (definitions.filter(module => module.companyContext).length > 1) throw new Error("Sólo un módulo puede aportar el contexto de empresa.");
   const byId = new Map(definitions.map(definition => [definition.id, definition]));
   const depth = (id: string, seen: readonly string[] = []): number => {
     if (seen.includes(id)) throw new Error(`Dependencias en ciclo: ${[...seen, id].join(" → ")}.`);
@@ -44,8 +45,7 @@ export function composeModules(definitions: readonly ModuleDefinition[]): readon
       if (entry.declaration.model !== extension.extension.base) throw new Error(`${definition.id}: extendModel(...) de ${extension.target} debe recibir la clase registrada por ${moduleId}.`);
       if (base.models.some(parent => Object.values(parent.contract.one2manyFields).some(field => field.one2many.target === entry.contract.name))) throw new Error(`${definition.id}: ${extension.target} es línea One2many; extender líneas aún no está soportado.`);
       if (extension.many2many.length) {
-        // Links live through the companion row, written by the declarative repository.
-        if (entry.declaration.repository) throw new Error(`${definition.id}: ${extension.target} usa un repositorio propio; sus extensiones todavía no admiten Many2many.`);
+        // Links live through the companion row. Native repository options use this same adapter.
         for (const [field, descriptor] of Object.entries(extensionMany2many(extension.extension))) {
           const target = registeredModels.get(descriptor.many2many.target);
           if (!target || (target.module !== definition.id && target.module !== nativeModule && !(definition.application.depends ?? []).includes(target.module))) throw new Error(`${definition.id} → ${extension.target}.${field}: Many2many requiere un destino declarativo registrado y depends de su módulo.`);

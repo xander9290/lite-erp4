@@ -11,7 +11,8 @@ import type { FormValues } from "@/lib/orm/model";
 import type { User } from "@/lib/core/models/user";
 import Notebook from "@/components/ui/form/Notebook";
 import NotebookPage from "@/components/ui/form/NotebookPage";
-import FormHeader from "@/components/ui/form/FormHeader";
+import Stack from "@/components/ui/form/Stack";
+import FormMediaLayout from "@/components/ui/form/FormMediaLayout";
 
 type Values = FormValues<typeof User>;
 const contactFields = ["name", "email", "phone", "avatarUrl"] as const;
@@ -27,12 +28,24 @@ export default function UserForm({
   return (
     <ModelForm config={config} id={id} density="compact">
       <FormGroup legend="Datos de contacto">
-        <FieldImage<Values> name="avatarUrl" widget="avatar" label="" />
-        <FieldText<Values> name="name" />
-        <FieldText<Values> name="email" widget="email" />
-        <FieldText<Values> name="phone" inputMode="tel" />
+        <FormMediaLayout
+          media={
+            <FieldImage<Values>
+              name="avatarUrl"
+              widget="avatar"
+              shape="squared"
+              label=""
+            />
+          }
+          id="formMedia"
+        >
+          <FieldText<Values> name="name" />
+          <FieldText<Values> name="email" widget="email" />
+          <FieldText<Values> name="phone" inputMode="tel" invisible />
+          <FieldBoolean<Values> name="active" direction="inline" />
+        </FormMediaLayout>
       </FormGroup>
-      <FormGroup legend="Cuenta de usuario">
+      <FormGroup legend="Cuenta de usuario" id="loginInfo">
         <FieldText<Values> name="login" direction="inline" />
         <FieldText<Values>
           name="password"
@@ -44,7 +57,6 @@ export default function UserForm({
             ? "Deja la contraseña vacía para conservar la actual."
             : "La contraseña es obligatoria al crear la cuenta."}
         </p>
-        <FieldBoolean<Values> name="active" direction="inline" />
         <FieldBoolean<Values> name="isAdmin" direction="inline" />
       </FormGroup>
       <Notebook id="userNotebook">

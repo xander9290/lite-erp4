@@ -1,10 +1,137 @@
 # Estado del proyecto
 
-Última actualización: 2026-11-27.
+Última actualización: 2026-11-28.
 
 Documento de continuidad entre agentes y máquinas. Leer primero [AGENTS.md](../AGENTS.md)
 y [README](../README.md); contrastar este resumen con Git y el código relevante.
 Actualizar el estado vigente, evitando acumular una transcripción de sesiones.
+
+## Company: sucursales por usuario y contexto de sesión (2026-11-28, Windows)
+
+**Cierre funcional confirmado por el usuario (2026-11-28, Windows):** confirma
+verificada toda la lista de cierre: inicio de sesión con cero/una/varias
+sucursales, selección automática y conservación al recargar; cambio de contexto
+y protección del borrador al cancelar/fallar; revocación/desactivación; perfiles
+no admin y consulta de Company/Ubicaciones; consumo de d.company.id. Es evidencia
+funcional comunicada por el usuario, no una nueva ejecución del agente. No se
+registran cuentas, datos ni detalles de la aplicación usada para esa comprobación.
+Company queda cerrado para el alcance acordado. La sincronización entre pestañas
+sigue siendo opcional, sin implementación ni autorización nueva.
+
+Revisión posterior de cierre (2026-11-28, Windows): migrate status confirma las
+108 migraciones al día, incluida company_user_assignments. Sustituye el pendiente
+de aplicación inferior para esta máquina; esta revisión sólo consultó el estado,
+no aplicó SQL. Ya no solicitar su aplicación como pendiente local. Las comprobaciones
+funcionales inicialmente pendientes quedan cubiertas por la confirmación superior.
+No crear Inventarios/Ventas por anticipación. Git comprobado tras la confirmación:
+HEAD sigue en 2ee2d3e y los cambios siguen sin commit, incluida una edición local
+de UserForm.tsx que se conserva. La confirmación de pruebas no ejecuta ni autoriza
+por sí sola commit/push/pull; compartir el avance sigue pendiente de instrucción.
+
+Ajuste visual posterior solicitado el mismo día: sin sucursales asignadas, el
+header presenta BuildingComplex de Lucide (building-complex) en lugar del texto
+del selector deshabilitado; conserva tooltip y nombre accesible. Con asignaciones,
+el header muestra el mismo icono y sólo el código de la sucursal a su derecha;
+el select nativo superpuesto conserva los nombres completos en sus opciones,
+teclado y etiqueta accesible. Nombre/matriz completos en tooltip. ESLint focalizado
+aprobado; sin navegador.
+
+Implementado en `dev/company`, sobre HEAD `2ee2d3e`, sin commit/push/pull.
+Se conserva la puesta al día documental anterior. Company extiende core.user con
+companyIds Many2many (máximo 100), selección de sucursales en Usuarios y dominio
+revalidado que rechaza matrices. El adaptador nativo admite ahora Many2many de
+extensiones por su tabla compañera, conservando opciones de contraseña/columnas
+de sistema/revocación/revisión. Corregida la resolución del módulo dueño de un
+dominio Many2many de extensión, que antes sólo miraba los campos escalares.
+
+Company aporta proveedor y selector mediante loaders de manifest; framework
+compone el header y admite un solo proveedor. La sesión publica user.company
+con id/name/parentId y obtiene las opciones del servidor sin guardarlas en JWT.
+Una sucursal activa asignada se selecciona sola; con varias exige elegir, sin
+asignación queda null. Admin también necesita asignaciones. Cambio protegido por
+dirty guard, revalidación de asignación/estado en servidor, actualización de JWT,
+invalidación del layout y recarga para retirar datos cliente del contexto anterior.
+
+d.company.id disponible en dominios de colecciones/pantallas, acciones de listas,
+relaciones y consultas env. Referencia serializable resuelta dentro de la tx;
+sin selección lanza «Selecciona una empresa» incluso en OR/NOT o con borrador
+incompleto. context.company disponible en métodos. No añade filtros automáticos,
+reglas de registro ni modelos operativos. Asignación no concede CRUD de otras apps.
+Contrato y límites en [Contexto de empresa](contexto-empresa.md).
+
+Base de desarrollo Windows: migrate status consultado el 2026-11-28 confirma
+aplicada la identidad anterior `20261128032519_company_identity`; sustituye la
+incertidumbre de la puesta al día inferior sólo para esta máquina. Única pendiente
+en la consulta inicial: **20261128180000_company_user_assignments**, preparada aquí
+y posteriormente confirmada aplicada según la revisión superior. Añade tablas company_core_user y company_core_user_company_ids_rel,
+índices y FK; sin modificar datos existentes. Esquema/ledger actualizados mediante
+orm:install --update --write, Prisma Client y referencias de acciones generados.
+No editar hashes manualmente. **Aplicar la migración antes de usar esta versión**:
+la resolución de sesión necesita las nuevas tablas.
+El diff de la BD local contra el esquema propuesto coincide exactamente con
+esta migración (comparación sin comentarios ni BEGIN/COMMIT); sin drift adicional.
+
+Verificaciones de esta tarea:
+- TypeScript y ESLint focalizado aprobados. Build de producción aprobado;
+  conserva las tres advertencias históricas de rastreo en inventory/operation-lock.
+- test:modules 96/96 fuera del sandbox. test:orm 145/146 fuera del sandbox;
+  único fallo: EPERM al crear un symlink de archivo en generator.test.ts.
+  Las ejecuciones iniciales dentro del sandbox tuvieron además EPERM en temporales;
+  no presentar la suite ORM como completamente aprobada.
+- Integración PostgreSQL temporal aprobada: servicio de Usuarios rechaza matrices
+  y guarda sucursales; repositorio nativo conserva contraseña y sessionVersion;
+  selección automática/múltiple, admin sin asignaciones, inactivos/revocación,
+  dominio resuelto, Restrict y rollback. Esquema aleatorio eliminado al terminar;
+  ningún registro del ERP fue creado, asignado o modificado. Repetible mediante
+  npm run test:company-session:integration.
+- El agente no realizó revisión de navegador autenticado; el usuario confirmó
+  posteriormente las comprobaciones funcionales descritas al comienzo.
+  La integración temporal conserva su alcance propio. git diff --check al cierre.
+- Sobre las fuentes finales, repetidos TypeScript, ESLint focalizado y 45 pruebas
+  de Company/sesión/dominios/servicio/extensiones/nativo: aprobados.
+
+Siguiente paso: compartir el avance mediante Git cuando el usuario lo indique.
+Sin SQL ni verificaciones funcionales pendientes para el cierre local acordado.
+No asignar usuarios reales automáticamente ni asumir activación en otras máquinas.
+Pendientes funcionales anteriores de Directorio y Perfil conservan su alcance.
+
+Oportunidad posterior: notificar cambios de empresa entre pestañas del mismo
+navegador. Motivo: comparten cookie, pero otra pestaña conserva su presentación
+hasta recargar. Aceptación: actualizar el contexto visible con dirty guard sin
+descartar borradores ni modificar la selección por dispositivo. No implementado.
+
+## Puesta al día en Windows (2026-11-28)
+
+Revisión de continuidad en `dev/company`, HEAD `2ee2d3e` («progreso actual»),
+árbol limpio al comenzar y sin divergencia indicada respecto de la referencia
+local `origin/dev/company`; no se consultó el remoto. Este commit ya incluye
+la implementación, pruebas, documentación y migración de Company que el cierre
+Mac inferior describía sin commit. El pendiente de compartir esos archivos
+locales queda sustituido por este estado de Git; no acredita sincronización
+actual del remoto ni de otras máquinas.
+
+Contrastados AGENTS, README, continuidad reciente, package.json, registro de
+módulos, modelo/manifest/README de Company, esquema y SQL de identidad,
+manifest de Directorio, extensión UserDirectory y servicio de Perfil. Los
+módulos declarativos registrados son Ubicaciones, Directorio y Empresas;
+core.user continúa como modelo nativo. Company declara código único, nombre
+repetible, jerarquía de dos niveles, grupos y pantallas Empresas/Sucursales.
+Directorio ya declara permisos de correos/teléfonos y páginas emails/phones;
+no tratarlos como pendientes de implementación a partir de cierres antiguos.
+Crear contacto y sincronizar avatar desde Usuarios usan context.env; Perfil
+continúa con tx.user.update directo y su adaptación sigue pospuesta.
+
+Siguiente paso: comprobar en esta Windows el historial de migraciones antes
+de cualquier aplicación. `20261128032519_company_identity` sigue documentada
+como preparada y pendiente de aprobación; esta revisión no determina si ya
+se aplicó localmente. Después quedan la revisión funcional autenticada de
+Company, los perfiles no admin y Crear contacto/sincronización de avatar.
+Las pruebas aprobadas en Mac conservan su alcance histórico y no acreditan
+dependencias, Prisma Client, servidor o base de datos de esta máquina.
+
+Alcance de esta puesta al día: lectura de archivos y Git, y actualización de
+esta continuidad. Sin pruebas de código, navegador, consultas a BD, generación,
+migraciones ni commit/push/pull. Verificación documental: git diff --check.
 
 ## Implementación de sugerencias de Company (2026-11-27, Mac)
 

@@ -119,6 +119,8 @@ export type ModuleMenuTarget = string | { readonly model: string; readonly scree
 export type ModuleMenu = Readonly<Record<string, ModuleMenuTarget | Readonly<Record<string, ModuleMenuTarget>>>>;
 
 export type ModuleSpec = {
+  readonly companyContext?: () => Promise<{ default: import("../company/types").CompanyContextProvider }>;
+  readonly header?: () => Promise<{ default: ComponentType }>;
   readonly id: string;
   readonly name: string;
   readonly description?: string;
@@ -214,6 +216,8 @@ export type ModuleModel = {
 };
 
 export type ModuleDefinition = {
+  readonly companyContext?: ModuleSpec["companyContext"];
+  readonly header?: ModuleSpec["header"];
   readonly id: string;
   /** Application metadata without the icon component (see registry). */
   readonly application: Omit<ApplicationManifest, "icon">;
@@ -487,6 +491,7 @@ function compileExtensions(spec: ModuleSpec): { extensions: ModuleExtension[]; c
 
 /** Trusted static declaration of a module: models, menu and conventions. Never exposed to the browser. */
 export function defineModule(spec: ModuleSpec): ModuleDefinition {
+  if (spec.companyContext !== undefined && typeof spec.companyContext !== "function" || spec.header !== undefined && typeof spec.header !== "function") throw new Error("companyContext y header requieren loaders diferidos.");
   const id = spec.id;
   if (!spec.native && id === nativeModule) throw new Error(`${nativeModule} es el módulo nativo del framework; elige otro identificador.`);
   if ((spec.depends ?? []).includes(nativeModule)) throw new Error(`${id}: ${nativeModule} es implícito; no lo declares en depends.`);
@@ -609,5 +614,5 @@ export function defineModule(spec: ModuleSpec): ModuleDefinition {
     externalOwners: {},
     runtime: true,
   };
-  return Object.freeze({ id, application, icon: spec.icon, models: Object.freeze(models), profile, access, extensions: Object.freeze(extensions), native: spec.native === true });
+  return Object.freeze({ id, application, icon: spec.icon, models: Object.freeze(models), profile, access, extensions: Object.freeze(extensions), native: spec.native === true, ...(spec.companyContext ? { companyContext: spec.companyContext } : {}), ...(spec.header ? { header: spec.header } : {}) });
 }

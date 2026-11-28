@@ -1,4 +1,5 @@
 import { Company } from "./models/company";
+import { UserCompany } from "./models/user";
 import "server-only";
 import { defineModule } from "@/lib/modules/define";
 
@@ -7,6 +8,14 @@ export default defineModule({
   name: "Empresas",
   icon: "building-complex",
   depends: ["ubicaciones"],
+  companyContext: () => import("./session"),
+  header: () => import("./views/CompanySelector"),
+  extends: {
+    "core.user": {
+      model: UserCompany,
+      insertions: { form: () => import("./views/UserCompanyForm") },
+    },
+  },
   models: {
     company: {
       model: Company,

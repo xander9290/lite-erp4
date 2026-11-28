@@ -34,4 +34,29 @@ model CompanyCompany {
   @@index([createBy])
   @@map("company_company")
   companyCompanyParentIdRecords CompanyCompany[] @relation("CompanyCompany_parentId")
+  companyCoreUserCompanyIdsLinkTargetRecords CompanyCoreUserCompanyIdsLink[] @relation("CompanyCoreUserCompanyIdsLink_target")
+}
+
+model CompanyCoreUser {
+  id String @id @default(cuid())
+  recordId String @unique @map("record_id")
+  record User @relation("CompanyCoreUser_recordId", fields: [recordId], references: [id], onDelete: Cascade)
+  createBy String? @map("create_by")
+  createByUser User? @relation("CompanyCoreUser_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([createBy])
+  @@map("company_core_user")
+  companyCoreUserCompanyIdsLinkSourceRecords CompanyCoreUserCompanyIdsLink[] @relation("CompanyCoreUserCompanyIdsLink_source")
+}
+
+model CompanyCoreUserCompanyIdsLink {
+  // lite-erp:many2many
+  sourceId String @map("source_id")
+  targetId String @map("target_id")
+  source CompanyCoreUser @relation("CompanyCoreUserCompanyIdsLink_source", fields: [sourceId], references: [id], onDelete: Cascade)
+  target CompanyCompany @relation("CompanyCoreUserCompanyIdsLink_target", fields: [targetId], references: [id], onDelete: Restrict)
+  @@id([sourceId, targetId])
+  @@index([targetId])
+  @@map("company_core_user_company_ids_rel")
 }

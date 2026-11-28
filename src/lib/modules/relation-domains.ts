@@ -18,7 +18,7 @@ export function validateModuleDomains(definitions: readonly ModuleDefinition[]) 
   const models = new Map(definitions.flatMap(definition => definition.models.map(model => [model.contract.name, model] as const)));
   for (const definition of definitions) for (const entry of definition.models) for (const relation of relationDomains(entry)) {
     const target = models.get(relation.target);
-    const owner = entry.extensions.find(extension => extension.fields.includes(relation.field))?.module ?? entry.module;
+    const owner = entry.extensions.find(extension => extension.fields.includes(relation.field) || extension.many2many?.some(link => link.field === relation.field))?.module ?? entry.module;
     const depends = definitions.find(module => module.id === owner)?.application.depends ?? [];
     if (!target || target.module !== owner && target.module !== nativeModule && !depends.includes(target.module)) throw new Error(`${entry.id}.${relation.field}: domain requiere destino declarativo registrado y depends.`);
     validateRelationDomain(relation.domain, queryDomainMetadata(target), entry.metadata);
