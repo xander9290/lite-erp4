@@ -6,6 +6,37 @@ Documento de continuidad entre agentes y máquinas. Leer primero [AGENTS.md](../
 y [README](../README.md); contrastar este resumen con Git y el código relevante.
 Actualizar el estado vigente, evitando acumular una transcripción de sesiones.
 
+## Puesta al día en Mac (2026-11-28)
+
+Revisión de continuidad sobre `dev/company`, HEAD `0b374a2` («fase termianada»),
+árbol limpio antes de esta nota y alineado con la referencia local
+`origin/dev/company`. Durante la lectura se observó el avance desde `2ee2d3e`
+a este commit; el agente no ejecutó fetch/pull/commit/push ni consultó el remoto.
+El cierre Windows inferior ya está incluido en Git; su indicación de cambios
+sin commit y siguiente paso de compartir queda sustituida por este estado.
+
+Contrastados AGENTS, README, continuidad reciente, contrato de contexto de
+empresa, registro y manifests, sesión/autenticación, selector, extensión de
+Usuarios, esquema/SQL, dominios y servicios de Directorio/Perfil. Registrados
+Ubicaciones, Directorio y Empresas; core.user continúa nativo. Company incluye
+asignación de sucursales, selección de sesión, d.company.id y context.company,
+sin aislamiento automático. El cierre funcional y las 108 migraciones al día
+son evidencia de Windows, no de esta Mac.
+
+Hallazgo local por lectura: los entrypoints client.ts/models.ts y class.ts del
+Prisma Client generado no contienen CompanyCoreUser ni su delegate. Antes de usar
+el avance aquí, comprobar el historial de migraciones de desarrollo y actualizar
+el cliente local; esta revisión no consulta la BD ni aplica SQL. No extrapolar
+la activación de Windows. Directorio conserva pendientes las pruebas funcionales
+de Crear contacto/avatar/correo duplicado y páginas/permisos no admin; Perfil
+sigue guardando con tx.user.update y adaptar su pipeline permanece pospuesto.
+Los accesos de correos/teléfonos y páginas emails/phones ya están declarados.
+
+Alcance: lectura de fuentes/Git y esta actualización documental; sin nuevas
+pruebas de código, navegador, generación, consultas o cambios de BD. Verificación:
+git diff --check. La estrategia de entornos continúa pendiente; se conserva una
+sola .env.local y no se adelantan módulos ni implementaciones independientes.
+
 ## Company: sucursales por usuario y contexto de sesión (2026-11-28, Windows)
 
 **Cierre funcional confirmado por el usuario (2026-11-28, Windows):** confirma
@@ -5705,7 +5736,8 @@ Comprobaciones anteriores a la actividad (históricas para esos alcances):
 - **Permisos por campo y presentación por grupo**, solicitado el 2026-11-14:
   lectura/escritura e invisible/readOnly implementados por autorización posterior
   el 2026-11-21, con migración verificada en desarrollo Windows ese día.
-  Visibilidad de NotebookPage y permisos por presentación completa siguen
+  Visibilidad de NotebookPage implementada el 2026-11-26; ver el cierre de páginas
+  por grupo y su alcance por máquina. Permisos por presentación completa siguen
   pendientes; Required por grupo sólo se reconsidera ante un caso real. Alcance y aceptación en
   [el contrato](ideas/permisos-campos.md); no añadirlos por anticipación.
 
