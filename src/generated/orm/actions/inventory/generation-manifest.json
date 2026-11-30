@@ -2,7 +2,8 @@
   "generator": "lite-erp-orm-v1",
   "module": "actions-inventory",
   "files": {
-    "environment.ts": "ba2946738734fc5af630d6aa7bf98622bd1b520651d067dc29deccc9b8ca7e2c",
-    "InventoryWarehouse.actions.ts": "54479e577ef9436a16cb82a0a56053faccb7404cab0fcb6fab61190db9097192"
+    "environment.ts": "fe52fcb575979692ecbea4ccd772a8f5af37a976476231e4862186fe8e8bec29",
+    "InventoryWarehouse.actions.ts": "54479e577ef9436a16cb82a0a56053faccb7404cab0fcb6fab61190db9097192",
+    "InventoryLocation.actions.ts": "b15099058ca7498186caefdbbdc68bb3c75dab0b3b9753e7de17d8b04739ec61"
   }
 }

@@ -90,6 +90,9 @@ propiedad, cambios concurrentes y evolución.
 
 No se permite retirar una unicidad compuesta sin otra que la cubra, renombrar o
 eliminar campos ni cambiar tipos base.
+Para retirar un escalar sin índices ni relaciones existe una preparación explícita
+en el instalador, separada de orm:sync y sin aplicación SQL automática:
+[Retirada revisada de un campo](instalar-modelos.md#retirada-revisada-de-un-campo-escalar-2026-11-29).
 Los demás cambios aditivos mantienen sus reglas habituales. No editar hashes para
 forzarlos. Por ejemplo, si PartnerEmails.partnerId pasó de opcional a required,
 revisar con `npm run orm:sync -- directory --plan --force` y luego sincronizar con

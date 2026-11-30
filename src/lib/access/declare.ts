@@ -1,6 +1,9 @@
 import "server-only";
 import { compileListDomain, type ListDomain, type ListDomainContext } from "../orm/domain";
 import type { FieldMetadata } from "../orm/fields";
+import type { DomainBuilder, DomainExpression } from "../orm/domain-builder";
+
+type RuleDomain = ListDomain | ((context: ListDomainContext & DomainBuilder) => ListDomain | DomainExpression | Promise<ListDomain | DomainExpression>);
 
 export type AccessOperation = "read" | "create" | "write" | "unlink";
 export const accessOperations: readonly AccessOperation[] = ["read", "create", "write", "unlink"];
@@ -20,7 +23,9 @@ export type AccessSpec = {
   readonly rules?: readonly {
     readonly id: string; readonly label: string; readonly models: string | readonly string[];
     readonly groups?: readonly string[]; readonly operations?: readonly AccessOperation[];
-    readonly domain: ListDomain | ((context: ListDomainContext) => ListDomain | Promise<ListDomain>);
+    /** Only global rules may explicitly constrain superusers; omitted preserves their bypass. */
+    readonly bypassAdmin?: boolean;
+    readonly domain: RuleDomain;
   }[];
 };
 
@@ -29,7 +34,8 @@ export type AccessGrant = { readonly group: string; readonly model: string; read
 export type AccessRule = {
   readonly id: string; readonly module: string; readonly label: string; readonly models: readonly string[];
   readonly groups?: readonly string[]; readonly operations: readonly AccessOperation[];
-  readonly domain: ListDomain | ((context: ListDomainContext) => ListDomain | Promise<ListDomain>);
+  readonly bypassAdmin?: boolean;
+  readonly domain: RuleDomain;
 };
 export type ModuleAccess = { readonly groups: readonly AccessGroup[]; readonly grants: readonly AccessGrant[]; readonly rules: readonly AccessRule[] };
 
@@ -81,13 +87,15 @@ export function declareAccess(module: string, spec: AccessSpec, models: Readonly
     if (!key.test(rule.id) || ruleIds.has(rule.id)) throw new Error(`${module}: id de regla inválido o duplicado: ${rule.id}.`);
     ruleIds.add(rule.id);
     if (typeof rule.label !== "string" || !rule.label.trim()) throw new Error(`${module}.${rule.id}: la regla necesita una etiqueta.`);
+    if (rule.bypassAdmin !== undefined && typeof rule.bypassAdmin !== "boolean" || rule.bypassAdmin === false && rule.groups !== undefined) throw new Error(`${module}.${rule.id}: bypassAdmin:false requiere una regla global sin groups.`);
     const operations = rule.operations ?? accessOperations;
     if (!operations.length || operations.some(operation => !accessOperations.includes(operation))) throw new Error(`${module}.${rule.id}: operaciones inválidas.`);
     const targets = list(rule.models).map(value => Object.hasOwn(extended, value) ? value : modelId(value));
     // Static domains are validated now against every target model; callbacks after session revalidation.
     if (typeof rule.domain !== "function") for (const target of list(rule.models)) compileListDomain(extended[target] ?? models[target], rule.domain);
     return Object.freeze({ id: `${module}.${rule.id}`, module, label: rule.label, models: Object.freeze(targets), operations: Object.freeze([...operations]),
-      ...(rule.groups ? { groups: Object.freeze(rule.groups.map(item => known(groupId(module, item)))) } : {}), domain: rule.domain });
+      ...(rule.groups ? { groups: Object.freeze(rule.groups.map(item => known(groupId(module, item)))) } : {}),
+      ...(rule.bypassAdmin !== undefined ? { bypassAdmin: rule.bypassAdmin } : {}), domain: rule.domain });
   });
   return Object.freeze({ groups: Object.freeze(groups), grants: Object.freeze(grants), rules: Object.freeze(rules) });
 }

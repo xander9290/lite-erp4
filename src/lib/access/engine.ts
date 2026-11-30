@@ -10,6 +10,8 @@ import { extensionWhere } from "../modules/storage";
 import { AccessError } from "../auth/policy";
 import type { ModelActor } from "../orm/context";
 import { compileListDomain } from "../orm/domain";
+import { domainBuilder, domainDependencies, domainUsesCompany, domainUsesRecordId, resolveDomain, snapshotDomain } from "../orm/domain-builder";
+import { actorCompany } from "../company/context";
 import { relationFieldName } from "../orm/display";
 import type { FieldMetadata } from "../orm/fields";
 import { accessOperations, type AccessGrant, type AccessGroup, type AccessOperation, type AccessPerms, type AccessRule } from "./declare";
@@ -146,28 +148,38 @@ export async function readActorElementPolicies(tx: Prisma.TransactionClient, act
 
 /**
  * Authorize an operation on a module model inside the caller's transaction. Superusers
- * (`isAdmin`) pass; others need a grant from one of their groups. Returns the record-rule
+ * (`isAdmin`) bypass rules unless a global rule explicitly sets bypassAdmin:false;
+ * others need a grant from one of their groups. Returns the record-rule
  * predicate the caller must AND into every query and record check, or undefined.
  */
 export async function authorizeModel(tx: Prisma.TransactionClient, actor: ModelActor, model: string, operation: AccessOperation): Promise<Predicate | undefined> {
   const user = await tx.user.findUnique({ where: { id: actor.id }, select: { active: true, isAdmin: true, sessionVersion: true } });
   if (!user?.active || user.sessionVersion !== actor.sessionVersion) throw new AccessError("UNAUTHENTICATED");
-  if (user.isAdmin) return undefined;
   const { models, rules } = accessCatalog();
+  const candidates = (rules.get(model) ?? []).filter(rule => rule.operations.includes(operation) && (!user.isAdmin || rule.bypassAdmin === false));
+  if (user.isAdmin && !candidates.length) return undefined;
   const metadata = models.get(model);
   if (!metadata) throw new AccessError("DENIED");
-  const direct = await directUserGroups(tx, actor.id);
+  const direct = user.isAdmin ? new Set<string>() : await directUserGroups(tx, actor.id);
   const groups = closeGroups(direct);
   const relation = relationalRead.getStore();
   const related = operation === "read" && relation?.tx === tx && relation.target === model && relation.actor.id === actor.id && relation.actor.sessionVersion === actor.sessionVersion;
-  if (!related && model === "core.user") throw new AccessError("DENIED");
-  if (!related && !hasModuleGroup(model.split(".")[0], direct)) throw new AccessError("DENIED");
-  if (!related && !(await modelPerms(tx, groups, model))[operation]) throw new AccessError("DENIED");
-  const candidates = (rules.get(model) ?? []).filter(rule => rule.operations.includes(operation));
+  if (!user.isAdmin && !related && model === "core.user") throw new AccessError("DENIED");
+  if (!user.isAdmin && !related && !hasModuleGroup(model.split(".")[0], direct)) throw new AccessError("DENIED");
+  if (!user.isAdmin && !related && !(await modelPerms(tx, groups, model))[operation]) throw new AccessError("DENIED");
   const states = candidates.length ? await tx.accessRuleState.findMany({ where: { ruleId: { in: candidates.map(rule => rule.id) } } }) : [];
   const active = candidates.filter(rule => states.find(state => state.ruleId === rule.id)?.active ?? true);
-  const context = Object.freeze({ actor: Object.freeze({ id: actor.id, sessionVersion: actor.sessionVersion }), tx });
-  const compile = async (rule: AccessRule) => compileListDomain(metadata, typeof rule.domain === "function" ? await rule.domain(context) : rule.domain);
+  const context = Object.freeze({ ...domainBuilder, actor: Object.freeze({ id: actor.id, sessionVersion: actor.sessionVersion }), tx });
+  // Resolve only when a rule actually uses company; old actor/tx callbacks keep their contract.
+  let company: ReturnType<typeof actorCompany> | undefined;
+  const compile = async (rule: AccessRule) => {
+    if (typeof rule.domain !== "function") return compileListDomain(metadata, rule.domain);
+    const result = await rule.domain(context);
+    const nodes = (Array.isArray(result) ? result : [result]).map(snapshotDomain);
+    if (nodes.some(node => domainDependencies(node).length || domainUsesRecordId(node))) throw new Error("Las reglas de registro no tienen borrador ni registro actual.");
+    const selected = nodes.some(domainUsesCompany) ? await (company ??= actorCompany(tx, actor)) : null;
+    return compileListDomain(metadata, nodes.map(node => resolveDomain(node, {}, { company: selected })));
+  };
   // An empty domain compiles to `{}` (always true). Prisma drops empty objects inside OR,
   // so a true rule must be handled here: it removes the restriction instead of being sent.
   const always = (predicate: Predicate) => Object.keys(predicate).length === 0;

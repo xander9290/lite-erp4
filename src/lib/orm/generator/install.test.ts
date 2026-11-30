@@ -34,6 +34,31 @@ async function temporaryProject() {
 }
 const source = (root: string) => join(root, "prisma/models/schema.prisma");
 
+test("explicit field retirement uses installer ownership and keeps ordinary sync strict", { timeout: 30000 }, async () => {
+  const root = await temporaryProject();
+  const profileFor = (original: boolean): GenerationProfile => {
+    class Entry extends Model { name = Fields.Text({ required: true }); }
+    class Original extends Entry { type = Fields.Selection([{ value: "internal", label: "Internal" }], { required: true, default: "internal" }); }
+    return { module: { id: "entries", depends: [], models: [{ model: defineModel(original ? Original : Entry, { name: "Entry", table: "entries" }), clientFields: original ? ["name", "type"] : ["name"] }] }, externalOwners: {} };
+  };
+  const removal = { model: "Entry", field: "type" };
+  try {
+    await installModels(root, profileFor(true), true);
+    const ledger = await readFile(join(root, "prisma/.orm-installations.json"), "utf8");
+    await assert.rejects(installModels(root, profileFor(false), false, true), /eliminaciones SQL/);
+    await assert.rejects(installModels(root, profileFor(false), false, true, true), /eliminaciones SQL/);
+    await assert.rejects(installModels(root, profileFor(false), false, false, false, undefined, removal), /--update/);
+    const plan = await installModels(root, profileFor(false), false, true, false, undefined, removal);
+    assert.match(plan.sql, /DROP COLUMN "type"/);
+    assert.match(plan.sql, /DROP TYPE "entries_type"/);
+    assert.equal(await readFile(join(root, "prisma/.orm-installations.json"), "utf8"), ledger, "review does not write");
+    await assert.rejects(installModels(root, profileFor(false), true, true, false, [], removal), /propuesta cambió/);
+    assert.equal(await readFile(join(root, "prisma/.orm-installations.json"), "utf8"), ledger);
+    await installModels(root, profileFor(false), true, true, false, plan.changes, removal);
+    assert.equal((await installModels(root, profileFor(false))).changes.length, 0, "installer-generated ownership remains valid");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("manual reviewed preparation removes redundant uniqueness through the installer, preserving code and ownership", { timeout: 30000 }, async () => {
   const root = await temporaryProject();
   const profileFor = (original: boolean): GenerationProfile => {

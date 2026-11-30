@@ -14,7 +14,7 @@ function fixture(isAdmin = true) {
     accessRuleState: { findMany: async () => [] },
     accessFieldRestriction: { findMany: async () => [], upsert: async (args: unknown) => { updates.push(args); }, deleteMany: async (args: unknown) => { updates.push(args); } },
     accessActionRestriction: { findMany: async () => [] },
-    accessPageHidden: { findMany: async () => [{ groupId: "directory.auxiliar", model: "directory.partner", screen: "contacts", layout: "form", notebook: "additionalInfo", page: "sales" }], upsert: async (args: unknown) => { updates.push(args); }, deleteMany: async (args: unknown) => { updates.push(args); } },
+    accessPageHidden: { findMany: async () => [{ groupId: "directory.auxiliar", model: "directory.partner", screen: "contacts", layout: "form", notebook: "additionalInfo", page: "salesPurchase" }], upsert: async (args: unknown) => { updates.push(args); }, deleteMany: async (args: unknown) => { updates.push(args); } },
     accessMenuHidden: { findMany: async () => [], upsert: async (args: unknown) => { updates.push(args); }, deleteMany: async (args: unknown) => { updates.push(args); } },
     accessModelOverride: {
       findMany: async () => [
@@ -95,10 +95,11 @@ test("page administration lists the module catalog per screen and layout and acc
   const f = fixture();
   const detail = await groupDetail(f.prisma, actor, "directory.auxiliar");
   const pages = detail?.pages ?? [];
-  assert.equal(pages.length, 2 * 2 * 4, "dos pantallas × formulario/modal × cuatro páginas de Partner");
-  assert.deepEqual(pages.filter(page => page.hidden).map(page => [page.screen, page.layout, page.notebook, page.page]), [["contacts", "form", "additionalInfo", "sales"]]);
+  assert.equal(pages.length, 2 * 2 * 5, "dos pantallas × formulario/modal × cinco páginas de Partner");
+  assert.deepEqual([...new Set(pages.map(page => page.page))].sort(), ["emails", "otherAddresses", "otherInfo", "phones", "salesPurchase"]);
+  assert.deepEqual(pages.filter(page => page.hidden).map(page => [page.screen, page.layout, page.notebook, page.page]), [["contacts", "form", "additionalInfo", "salesPurchase"]]);
   assert.ok(pages.every(page => page.model === "directory.partner"));
-  const own = { model: "directory.partner", screen: "addresses", layout: "modal", notebook: "additionalInfo", page: "purchase", hidden: true };
+  const own = { model: "directory.partner", screen: "addresses", layout: "modal", notebook: "additionalInfo", page: "salesPurchase", hidden: true };
   for (const changes of [[own, own], [{ ...own, page: "invented" }], [{ ...own, screen: "default" }], [{ ...own, layout: "page" }], [{ ...own, model: "ubicaciones.pais" }]]) {
     await assert.rejects(setPageVisibility(f.prisma, actor, "directory.auxiliar", changes), /No tienes permiso/);
   }
@@ -106,7 +107,7 @@ test("page administration lists the module catalog per screen and layout and acc
   assert.deepEqual(f.updates, []);
   await assert.rejects(setPageVisibility(fixture(false).prisma, actor, "directory.auxiliar", [own]), /administrador/);
   await setPageVisibility(f.prisma, actor, "directory.auxiliar", [own]);
-  const where = { groupId: "directory.auxiliar", model: "directory.partner", screen: "addresses", layout: "modal", notebook: "additionalInfo", page: "purchase" };
+  const where = { groupId: "directory.auxiliar", model: "directory.partner", screen: "addresses", layout: "modal", notebook: "additionalInfo", page: "salesPurchase" };
   assert.deepEqual(f.updates, [{ where: { groupId_model_screen_layout_notebook_page: where }, create: where, update: {} }]);
   await setPageVisibility(f.prisma, actor, "directory.auxiliar", [{ ...own, hidden: false }]);
   assert.deepEqual(f.updates[1], { where });

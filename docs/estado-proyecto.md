@@ -1,10 +1,287 @@
 # Estado del proyecto
 
-Última actualización: 2026-11-28.
+Última actualización: 2026-11-29.
 
 Documento de continuidad entre agentes y máquinas. Leer primero [AGENTS.md](../AGENTS.md)
 y [README](../README.md); contrastar este resumen con Git y el código relevante.
 Actualizar el estado vigente, evitando acumular una transcripción de sesiones.
+
+## Punto de continuación: sincronizar Uom de Productos (2026-11-29, Mac)
+
+Guardado solicitado por el usuario. Rama `dev/inventory`, HEAD `b4c8663`
+(«progreso actual»), sin divergencia indicada con la referencia local
+origin/dev/inventory; no se consultó el remoto. Árbol con cambios locales y
+archivos sin seguimiento de Inventario, framework, migraciones y nuevo módulo
+product. No se ejecutaron commit/push/pull. Al compartir, incluir fuentes,
+documentación, esquema/ledger, artefactos generados y migraciones juntos;
+las dependencias, configuración privada y procesos no se comparten mediante Git.
+
+El usuario creó el módulo con ID **product** (nombre Productos), en lugar del ID
+producto propuesto en la guía; usar el ID existente sin renombrarlo. Registrado
+en src/modules/index.ts. ProductUom declara name requerido de 120, code requerido
+y único global de 10, symbol requerido de 10 y active true. Normalize limpia
+espacios y convierte sólo code a mayúsculas, preservando el símbolo (mL).
+Sin empresa, dependencias de Company, dominios ni conversiones, conforme al
+catálogo compartido acordado. El manifest ya declara admin/auxiliar/read con
+crud/cru/r sobre uom y menú Configuración → Unidades de medida. No volver a
+tratarlos como pendientes. No se asignaron usuarios automáticamente.
+
+Verificaciones de las fuentes finales: TypeScript, ESLint de modelo/manifest y orm:sync -- product --plan
+aprobados. Comprobación en memoria de normalización, vacíos obligatorios y
+declaración unique del código; el plan propone tabla product_uom, índice único
+code y auditoría/FK User. Sin SQL ni consultas de BD, instalación o artefactos
+escritos por esta revisión. No hay prueba de duplicados persistidos todavía.
+Sin `orm-product.prisma`, entrada product en ledger, contratos generados de product
+ni migración sync_product en el árbol observado: **sincronización de product
+pendiente**, sin acreditar su aplicación en BD ni consultar la BD al guardar.
+
+Pendientes, en orden:
+
+1. Ejecutar `npm run orm:sync -- product --plan` y después
+   `npm run orm:sync -- product`; revisar destino e historial/SQL antes de aprobar.
+   No necesita --force para este modelo nuevo. No aplicar migraciones ni asumir
+   su estado en otras máquinas como efecto de ponerse en contexto.
+2. Reiniciar dev si estaba abierto. En Productos → Configuración → Unidades de
+   medida, comprobar guardado y reapertura; nombre/código/símbolo obligatorios;
+   código con espacios/minúsculas normaliza y el duplicado se rechaza; mL conserva
+   su escritura. Cambiar empresa debe conservar el catálogo compartido.
+3. Comprobar permisos r/cru/crud con no admin y asignaciones explícitas por módulo.
+   Conservar el pendiente de prueba de esos perfiles en Location; las demás
+   comprobaciones funcionales de Inventario ya confirmadas están debajo.
+4. Después de cerrar Uom, seguir con Category y Product: SKU único global, nombre,
+   unidad obligatoria, categoría opcional y activo. No crear esos modelos ni
+   conversiones/variantes/lotes/series por anticipación. Movimientos y existencias
+   siguen sin implementación; su saldo futuro se separará por empresa/ubicación.
+
+Otros pendientes conservan su alcance anterior: Perfil aún no ejecuta el pipeline
+de User/Directorio; comprobaciones de Crear contacto/avatar siguen en su sección.
+Entornos/producción, módulos distribuibles y demás propuestas no se activan por
+este cierre. Code de Location/transit son opciones de diseño, no bloqueos para
+continuar Uom. El menú `Alamacenes` de Inventario conserva su typo; corregir su
+etiqueta manteniendo identidad estable al abordar navegación, sin hacerlo aquí.
+
+Alcance de este guardado: lectura de Git/fuentes y actualización documental;
+verificaciones de fuentes anteriores y finales se distinguen de SQL aplicado,
+pruebas temporales y confirmaciones del usuario. Sin navegador, nueva conexión a
+BD, aplicación de SQL, generación ni cambios de negocio en este cierre.
+Chequeo de whitespace documental aprobado. El chequeo global detecta un espacio
+final previo al cierre en src/modules/index.ts:26 (registro generado al crear
+product); pendiente de limpieza cuando se edite ese registro, sin alterar módulos.
+
+## Inventario: revisión de Location (2026-11-29, Mac)
+
+El usuario creó Location y pidió validar su definición, sin delegar cambios del
+modelo. Registrado como inventory.location en el manifest: name requerido de 120,
+type requerido default internal (internal/supplier/customer/adjustment), warehouseId
+opcional, companyId requerido y active true; displayName usa name. Sin code ni
+normalización. @constraint(type, warehouseId) validateType exige almacén sólo
+para internal y lanza ModelValidationError con fieldErrors.warehouseId. El usuario
+añadió validateWarehouseCompany con env.InventoryWarehouse.read(id, [companyId]):
+rechaza almacén no disponible o de otra empresa, y retorna sin consultar si no
+hay almacén. El usuario confirma completada la sincronización: InventoryLocation
+ya está en el esquema gestionado, con empresa obligatoria, almacén opcional y sus
+inversas. Presentes los contratos de formularios/acciones/env generados y
+`20261130031337_sync_inventory` (tabla, enum, índices y FK; sin retiros). No se
+consultó de nuevo la BD en esta revisión; la aplicación conserva el alcance de la
+confirmación del usuario.
+
+Comprobaciones previas a instalar Location: TypeScript, ESLint del modelo y
+`orm:sync -- inventory --plan` aprobados. Ese plan
+propone tabla inventory_location, enum, índices y FK Restrict a Warehouse/Company/
+User; no consulta BD ni escribe. Comprobación en memoria del contrato real:
+internal sin almacén rechaza con error del campo; supplier/customer/adjustment sin
+almacén aceptan; empresa null se rechaza. warehouseId declara ahora
+d.eq(companyId, d.company.id), sin excluir inactivos por decisión posterior del
+usuario; companyId conserva d.eq(id, d.company.id), con required. La selección y
+validación de ambos mantienen empresa activa, incluidas virtuales sin almacén.
+TypeScript aprobado sobre la nueva constraint; comprobación en memoria del
+contrato con env simulado: misma empresa acepta, almacén no disponible/empresa
+distinta rechazan con fieldErrors.warehouseId, virtual sin almacén no consulta.
+Esa revisión inicial no probó persistencia de Location; la integración del hook
+descrita más abajo sí ejercita su creación/edición en un esquema temporal.
+
+La obligatoriedad condicional de warehouseId, empresa requerida y comprobación
+explícita de almacén/empresa ya están declaradas. Almacenes inactivos admitidos:
+se puede configurar/editar sus ubicaciones sin desactivar controles de empresa,
+permisos o constraints. El estado de Warehouse y Location es independiente.
+Permisos y regla global del manifest ya incluyen [warehouse, location] para los
+tres perfiles, conservando bypassAdmin:false. Menú Ubicaciones → location añadido.
+No marcar estos ajustes como pendientes. Añadir code/unicidad/normalización si se conserva esa identidad
+propuesta; transit sólo si se necesita.
+
+Verificación final de fuentes: TypeScript, ESLint de Location/manifest y
+orm:sync -- inventory --plan aprobados; el plan físico ya es vacío. No consulta
+historial/drift de BD ni sustituye pruebas de navegador.
+
+El usuario confirma creadas desde el formulario una ubicación interna con almacén
+y una virtual Proveedor sin almacén, ambas con empresa activa (2026-11-29).
+También confirma el rechazo al intentar guardar una interna sin almacén, con el
+error asociado al campo. No se registran nombres ni IDs de los datos usados.
+Confirma después el cambio A→B, la exclusión de ubicaciones de A y el rechazo al
+abrir su URL desde B, con apertura normal al volver a A. Evidencia funcional
+comunicada, sin nueva comprobación del agente en navegador.
+Evidencia comunicada por el usuario; no se consultaron registros ni se verificó navegador
+desde el agente. No acredita todavía todos los casos de validación/aislamiento.
+
+Creación automática de ubicación implementada por el usuario en Warehouse.afterSave:
+sólo context.operation=create, mediante env.InventoryLocation.create con warehouseId
+guardado, misma empresa y active true. Nombre Existencias · código del almacén,
+conservando el límite de 120 sin recortar el nombre completo del almacén.
+Decisión posterior explícita: también crear la ubicación al dar de alta Warehouse
+inactivo. Para permitirlo se retiró active:true del dominio warehouseId de Location;
+se mantiene el filtro por empresa y la constraint. El hook no omite altas inactivas
+ni replica/cascada el estado: la ubicación nace activa como ya declaró el usuario.
+Editar el almacén no crea otra ubicación ni sincroniza nombre/estado del hijo.
+
+Verificación del hook y alta inactiva (2026-11-29, Mac): TypeScript, ESLint de los
+dos modelos/script y orm:sync -- inventory --plan aprobados, sin diff físico.
+test:inventory-company:integration ampliada y aprobada en esquema PostgreSQL
+temporal: almacenes activos/inactivos crean exactamente una ubicación con identidad,
+empresa y tipo correctos, edición sin duplicados, ubicación editable con almacén
+inactivo y estado independiente. Rechazar create de Location mediante override
+del usuario ficticio revierte Warehouse y actividad. Aislamiento y revocación
+también aprobados, con no admin y superusuario; el esquema se eliminó al terminar.
+El caso de borrado mixto usa un almacén fixture sin ubicaciones para que Restrict
+no enmascare la comprobación de alcance. Sin datos del ERP, SQL de aplicación,
+commit/push/pull ni navegador nuevos por esta corrección.
+
+El usuario confirma en interfaz alta de almacén inactivo con su ubicación creada
+y edición posterior sin duplicados (2026-11-29). Evidencia comunicada; se conserva
+separada de la integración temporal del agente.
+
+Siguiente desarrollo acordado: módulo producto con catálogo compartido entre
+empresas; existencias futuras separadas por empresa/ubicación. Orden básico:
+producto.uom (código único, nombre, símbolo, activo), categoría si se necesita y
+Producto (SKU único global, nombre, unidad obligatoria, categoría opcional, activo).
+Sin conversiones de unidades, variantes, lotes ni series por anticipación.
+El usuario comenzó por Uom con el ID product; estado vigente en la sección
+Productos superior. No se ejecutó scaffold ni SQL desde el agente;
+el usuario realiza el ejercicio. No añadir companyId ni dominio por empresa al
+catálogo compartido. Símbolo conserva mayúsculas/minúsculas; normalizar código y
+espacios antes de la unicidad. No crear los modelos siguientes antes de cerrar Uom.
+
+Conservan su pendiente los perfiles r/cru/crud de Location. Los tipos representan
+usos previstos para movimientos futuros, no un motor de existencias implementado.
+Hoy sólo internal exige almacén; supplier/customer/adjustment permiten omitirlo.
+Sin autorización para crear movimientos o existencias por esta guía.
+No crear movimientos,
+existencias ni jerarquías de ubicaciones por anticipación.
+
+## Inventario: Warehouse y acceso por empresa activa (2026-11-29, Mac)
+
+Rama `dev/inventory`, HEAD `b4c8663` («progreso actual»), alineada con la referencia
+local origin/dev/inventory, sin consultar el remoto. Hay cambios locales previos
+en Warehouse y manifest, más las vistas y la migración sin seguimiento
+`20261129023413_sync_inventory`; se conservan, incluido el historial ya aplicado.
+El cierre Company ya está
+en Git desde `0b374a2`; las indicaciones inferiores de compartir cambios sin commit
+son históricas para ese cierre.
+
+Avance contrastado con código:
+- Inventario registrado junto a Ubicaciones, Directorio y Company; depende de
+  Company. Warehouse se detalla aquí; Location fue añadido después y su revisión
+  vigente está en la sección superior. El usuario ya declaró grupos admin/auxiliar/read
+  y concesiones crud/cru/r sobre warehouse; contrastado con el manifest. El usuario
+  confirma completada la prueba de los tres perfiles con no admin (2026-11-29);
+  evidencia funcional comunicada, sin navegador ni asignaciones desde el agente.
+  Los cambios locales declaran
+  la pantalla default `warehouses`,
+  menú y vistas personalizadas WarehouseForm/WarehouseList. El formulario usa
+  ModelForm, un grupo y ModelExtensions. Tras la decisión de separar almacenes y
+  ubicaciones, el usuario retiró type del modelo, formulario y WarehouseList.
+- Almacén declara nombre y código requeridos (120/6 caracteres), empresa limitada
+  a sucursales y activo true. DisplayName usa name. Cambios posteriores del usuario:
+  companyId required, uniqueTogether [[companyId, code]] y normalize para trim de
+  nombre/código y código en mayúsculas. Fallback de code en normalize ya corregido:
+  conserva values.code si no es string.
+  `orm:sync -- inventory --plan --force` comprobado: propone sólo company_id
+  SET NOT NULL e índice único company_id+code. El plan no consulta BD ni escribe.
+  El usuario confirma después completada la sincronización; fuentes contrastadas:
+  esquema con companyId requerido y @@unique([companyId, code]), contratos
+  actualizados y migración `20261130011032_sync_inventory_force` presente.
+  No se repitió consulta de BD en esta revisión; la aplicación conserva el alcance
+  de la confirmación del usuario.
+  companyId ya es obligatorio en el esquema instalado, sin asignación automática
+  desde el contexto. La pantalla conserva su filtro de colección por empresa.
+- A elección expresa del usuario, acceso sólo a la **empresa activa**, no a todas
+  las sucursales asignadas. Implementada regla global inventory.warehouse-company,
+  domain: d => d.eq("companyId", d.company.id), todas las operaciones y
+  bypassAdmin:false (también superusuario). companyId permite sólo esa sucursal
+  mediante d.all(d.neq("parentId", null), d.eq("id", d.company.id)). Se exige
+  selección resuelta en servidor; no se asigna empresa automáticamente al crear.
+- El motor de rules admite el builder junto al actor/tx anterior, devolviendo
+  expresión o array. Resuelve d.company.id mediante actorCompany dentro de la
+  transacción, revalidando asignación y estado; sin empresa produce error también
+  bajo OR/NOT. Sin draft/record, sin caché entre decisiones. bypassAdmin:false es
+  opt-in sólo para reglas globales; el bypass normal de otros modelos y los
+  estados explícitos de activación de reglas conservan su comportamiento.
+  Las comprobaciones de resultado final y referencias del servicio rechazan y
+  revierten escrituras fuera de alcance. No requiere SQL ni cambios de usuarios.
+  Contrato en [Contexto de empresa](contexto-empresa.md#regla-por-empresa-activa-warehouse-2026-11-29).
+- El commit inicial contiene la tabla inventory_warehouse y sus FK/índices en
+  `20261128160446_sync_inventory`, pero todavía no persistía type. La posterior
+  `20261129023413_sync_inventory` añadió el enum y type default sales; ambas se
+  comprobaron aplicadas en desarrollo Mac. Preflight del 2026-11-29: cero almacenes,
+  cero valores type y sin drift contra el esquema instalado anterior.
+- Preparada `20261130005540_remove_inventory_warehouse_type`: DROP COLUMN type y
+  DROP TYPE inventory_warehouse_type, dentro de una transacción con lock_timeout,
+  bloqueo de tabla y guarda que aborta si aparecen almacenes antes de aplicarla.
+  El nombre usa fecha UTC; la revisión se realizó el 29 de noviembre local.
+  Antes de aplicar, migrate status mostró sólo ésta pendiente y el diff
+  BD→esquema contenía exactamente esos dos retiros. **Aplicada con aprobación en
+  desarrollo Mac el 2026-11-29** mediante db:deploy. Verificación posterior:
+  111 migraciones al día y diff BD→esquema vacío. No había registros afectados.
+  No asumir aplicación en Windows ni en otras bases.
+- Añadido al instalador el camino explícito --update --remove-field Modelo.campo,
+  separado de orm:sync: valida retirada de un único escalar sin índices/relaciones
+  y enum sin uso, sin otros cambios de fuentes o SQL. Conserva integridad, locks,
+  revisión de fuentes concurrentes y restauración. El esquema de Inventario y su
+  propiedad se actualizaron mediante ese instalador, sin editar hashes. Prisma
+  Client regenerado; los contratos tipados ya coincidían sin type. orm:sync --plan
+  vuelve a pasar (sólo fuentes; la aplicación local se acredita por las consultas
+  anteriores). Contrato en
+  [Instalar modelos](instalar-modelos.md#retirada-revisada-de-un-campo-escalar-2026-11-29).
+- El Prisma Client local ya publica CompanyCoreUser e InventoryWarehouse;
+  esto sustituye el hallazgo de cliente antiguo de la puesta al día anterior,
+  sin acreditar conexión, migraciones ni funcionamiento del servidor.
+- El reloj ya incluye día/mes abreviado, conforme al cierre Windows inferior.
+  Directorio conserva los pendientes funcionales anteriores y adaptar Perfil
+  al pipeline de core.user continúa pospuesto.
+
+Siguiente paso: reiniciar dev si estaba abierto y comprobar en navegador dos
+sucursales: cambio de contexto, apertura por URL de un almacén ajeno, creación y
+edición con empresa activa; la regla se aplica también al superusuario. La prueba
+anterior de perfiles ya está confirmada por el usuario; no repetirla como pendiente
+de declaración/asignación. El alcance por empresa ya está implementado y verificado
+en integración temporal, sin comprobación autenticada nueva del agente.
+El usuario decidió que el tipo
+corresponde a ubicaciones (`inventory.location`); su definición inicial ya existe
+y tiene la revisión superior, aún sin instalación ni cierre de reglas.
+No ampliar el sincronizador por anticipación.
+El texto del menú está escrito `Alamacenes`; revisar al continuar la presentación,
+sin cambiar su identidad estable inadvertidamente.
+
+Verificación: test:orm:install 36/36 (incluye rechazo normal/force, retirada acotada,
+propiedad, SQL ajeno y revisión concurrente), TypeScript, ESLint focalizado y
+git diff --check aprobados. Integración PostgreSQL en un esquema aleatorio propio:
+la guarda de tabla no vacía revierte sin perder fila/type; vacía, retira campo/enum
+y conserva tabla y demás campos. Esquema temporal eliminado al terminar. Las
+consultas reales sólo publicaron conteos e historial, sin datos personales.
+Sin navegador, build, commit/push/pull ni comprobación de otras máquinas.
+
+Verificación del acceso por empresa (2026-11-29, Mac): test:access 26/26,
+test:modules 96/96, test:orm 146/146, TypeScript, ESLint focalizado y diff --check
+aprobados. La prueba de páginas de Grupos tenía catálogo obsoleto (sales/purchase
+y cuatro páginas); fixture ajustado al catálogo actual de cinco, incluido
+salesPurchase/emails/phones, sin cambiar comportamiento de Grupos. Integración
+PostgreSQL `test:inventory-company:integration` aprobada: usuario con grupo de
+Inventario sin grupo Company, superusuario, IDs ajenos, lista sin filtro de pantalla,
+lookup/actividad/notas, altas incompatibles, edición/reasignación, rollback de
+borrado mixto, cambio de contexto, falta de selección, revocación/inactivación.
+También aprobada la integración existente test:company-session:integration.
+Ambas usaron esquemas aleatorios propios eliminados al terminar; no se modificaron
+datos, asignaciones ni migraciones del ERP. orm:sync -- inventory --plan aprobado
+con diff físico vacío. Sin build ni prueba visual nueva para esta regla.
 
 ## Fecha en el reloj del header (2026-11-28, Windows)
 

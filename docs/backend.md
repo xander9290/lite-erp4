@@ -217,6 +217,13 @@ rules: [
 Ambas se pueden combinar: la regla limita lo permitido y la pantalla filtra
 dentro de eso.
 
+Los callbacks de rules también admiten el constructor `d`:
+`domain: d => d.eq("companyId", d.company.id)`. La empresa se revalida dentro de
+la transacción; sin selección se exige elegir. Una regla global sin groups puede
+declarar `bypassAdmin: false` para limitar también a superusuarios; por defecto
+conservan su bypass. No se admiten d.draft ni d.record en reglas. Ejemplo aplicado
+a Almacenes y límites en [Contexto de empresa](contexto-empresa.md#regla-por-empresa-activa-warehouse-2026-11-29).
+
 ## Valores propuestos al crear
 
 `defaults` propone valores al abrir «Nuevo» desde una pantalla. Son literales

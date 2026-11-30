@@ -2,6 +2,7 @@
   "generator": "lite-erp-orm-v1",
   "module": "forms-inventory",
   "files": {
-    "InventoryWarehouse.form.ts": "bbd8453f01ef7cc50e333d33b737296da5fd80bcc5613894441883d3c70e3320"
+    "InventoryWarehouse.form.ts": "bbd8453f01ef7cc50e333d33b737296da5fd80bcc5613894441883d3c70e3320",
+    "InventoryLocation.form.ts": "12481e71935fd4e256d10c9f1dace7cfcc8faaf0b511b88d398c4dee487a7971"
   }
 }

@@ -8,18 +8,21 @@ import { prismaBlocks } from "./prisma-source";
 import { assertNoSymlinks } from "./write";
 import { assertNoOtherModuleOperation } from "../../module-manager/operation-lock";
 import { assertAdditiveEvolution } from "./evolution";
+import type { ReviewedFieldRemoval } from "./field-removal";
 
 /** Source installation only. SQL is a review artifact, never executed here. */
-export async function planModelInstallation(root: string, profile: GenerationProfile, update = false, force = false) {
+export async function planModelInstallation(root: string, profile: GenerationProfile, update = false, force = false, removal?: ReviewedFieldRemoval) {
   if (force && !update) throw new Error("--force requiere una actualización explícita.");
+  if (removal && (!update || force)) throw new Error("La retirada requiere --update y no se combina con --force.");
   const snapshot = await readInstallationState(root);
-  const artifacts = await prepareModuleArtifacts(root, profile.module, profile.externalOwners);
+  const artifacts = await prepareModuleArtifacts(root, profile.module, profile.externalOwners, removal);
   const id = profile.module.id, filename = `orm-${id}.prisma`;
   const installed = Object.hasOwn(snapshot.state.modules, id) ? snapshot.state.modules[id] : undefined;
   const hash = sourceHash(artifacts["models.prisma"]);
   if (installed && installed.hash !== hash) {
     if (!update) throw new Error(`El modelo de ${id} cambió. Revisa la propuesta y usa --update para una actualización aditiva.`);
-    assertAdditiveEvolution(snapshot.clean[installed.file], artifacts["models.prisma"], force);
+    // The manual removal path already checked the complete source and exact SQL diff.
+    if (!removal) assertAdditiveEvolution(snapshot.clean[installed.file], artifacts["models.prisma"], force);
   }
   const changes: { path: string; before: string | null; after: string }[] = [];
   if (!installed || installed.hash !== hash) {
@@ -63,16 +66,16 @@ export async function planModelInstallation(root: string, profile: GenerationPro
 }
 
 /** Exclusive installer lock, optimistic source checks and rollback for ordinary write failures. */
-export async function installModels(root: string, profile: GenerationProfile, write = false, update = false, force = false, expectedChanges?: readonly { path: string; before: string | null; after: string }[]) {
+export async function installModels(root: string, profile: GenerationProfile, write = false, update = false, force = false, expectedChanges?: readonly { path: string; before: string | null; after: string }[], removal?: ReviewedFieldRemoval) {
   if (write) await assertNoOtherModuleOperation(root);
-  if (!write) return planModelInstallation(root, profile, update, force);
+  if (!write) return planModelInstallation(root, profile, update, force, removal);
   await assertNoSymlinks(join(root, "prisma"));
   const lock = join(root, "prisma/.orm-install.lock");
   const handle = await open(lock, "wx");
   let stage: string | undefined, preserve = false;
   const applied: { path: string; backup?: string }[] = [];
   try {
-    const plan = await planModelInstallation(root, profile, update, force);
+    const plan = await planModelInstallation(root, profile, update, force, removal);
     if (expectedChanges && JSON.stringify(plan.changes) !== JSON.stringify(expectedChanges)) throw new Error("La propuesta cambió durante la preparación. Repite orm:sync.");
     if (!plan.changes.length) return plan;
     stage = await mkdtemp(join(root, "prisma/.orm-install-"));

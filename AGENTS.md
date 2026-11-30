@@ -21,6 +21,32 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Cajón de aplicaciones
 
+- Productos compartidos (2026-11-29): ID real del módulo `product`, nombre
+  Productos; conservarlo aunque la guía inicial propusiera producto. Catálogo
+  compartido entre empresas, sin companyId ni dominio por empresa. Primer catálogo
+  Uom: nombre, código único global, símbolo y activo; código normalizado en
+  mayúsculas, símbolo conserva su escritura. Orden acordado Uom → Category →
+  Product; conversiones, variantes, lotes y series sólo ante necesidad posterior.
+  Las existencias futuras se separan por empresa/ubicación. Instalación y siguiente
+  paso vigentes en docs/estado-proyecto.md; no crear modelos siguientes de la
+  tutoría por anticipación.
+
+- Almacenes por empresa activa (2026-11-29): InventoryWarehouse conserva nombre,
+  código único por companyId, empresa obligatoria y activo; type se retiró mediante
+  migración revisada (activación local en estado-proyecto.md). Inventario declara
+  regla global warehouse-company con domain: d => d.eq("companyId", d.company.id)
+  y bypassAdmin:false, incluida la cuenta superadministradora por decisión del
+  usuario. companyId permite sólo la sucursal activa. Rules admite ahora builder
+  junto a actor/tx y revalida la empresa dentro de la transacción; sin selección
+  exige elegir, sin draft/record. Bypass de otras reglas intacto; bypassAdmin:false
+  sólo en reglas globales sin groups. Sin aislamiento automático ni DDL por esta
+  regla. Contrato y prueba aislada en docs/contexto-empresa.md.
+  Warehouse.afterSave crea una ubicación interna Existencias · código sólo al
+  crear, mediante env y en la misma transacción, incluso si el almacén nace
+  inactivo (decisión del usuario). Location.warehouseId limita por empresa activa,
+  sin excluir almacenes inactivos. Estados independientes; editar no duplica ni
+  sincroniza nombre/estado de la ubicación. Fallar su creación revierte el almacén.
+
 - Contexto de empresa (2026-11-28): Company extiende core.user con companyIds
   Many2many (sólo sucursales), sin asignaciones automáticas. Una sucursal activa
   se selecciona sola; varias exigen selección en el header. Selector cambia sólo
@@ -498,6 +524,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - withDisplayName infiere registros/proyección/nulabilidad desde dependencias tipadas, hasta tres relaciones declaradas; mantiene las comprobaciones de privacidad del generador y los métodos de clase anteriores. update:views propone diffs por defecto y sólo escribe con --write, mediante edición acotada: estructuras ambiguas/personalizadas se rechazan. Guía vigente docs/contratos-vistas.md.
 
 ## Actualización revisada de restricciones
+
+- Retirada escalar revisada (2026-11-29): `orm:install -- id --update
+  --remove-field Modelo.campo [--write]` prepara sólo un escalar sin índices ni
+  relaciones y su enum sin uso; rechaza campos de infraestructura y cualquier
+  otro cambio simultáneo. Actualiza propiedad/hashes mediante el instalador,
+  sin SQL; no combinar con force ni extender el bypass a orm:sync. La migración
+  nueva, sus datos afectados y su aplicación siguen por revisión manual con
+  aprobación. Caso inicial Warehouse.type; contrato en docs/instalar-modelos.md.
 
 - orm:sync -- id --force admite añadir unique y cambiar longitud/nulabilidad de String existentes, conservando identidad/tipo base/default/mapeos y el resto del contrato. El modo normal sigue siendo aditivo. --plan --force no consulta ni escribe BD. No habilita --yes/reset/push ni eliminación/renombrado/cambios arbitrarios de tipo. Desde 2026-11-27 admite retirar unique simple (sólo DROP INDEX de `<tabla>_<columna>_key` derivado de las declaraciones) para pasar a uniqueTogether, con chequeo de combinaciones duplicadas. La preparación/instalación de fuentes con force admite retirar un uniqueTogether redundante cubierto por un unique simple conservado (sólo índice de nombre estándar del esquema instalado); su SQL requiere revisión y aplicación manual. Otros retiros compuestos siguen fuera.
 - Force exige coincidencia de BD con esquema instalado, historial íntegro y comprobaciones de longitudes/duplicados/nulos. Prepara SQL desde el diff Prisma validado, mantiene aprobación interactiva y escribe migración versionada con BEGIN/COMMIT, locks y guardas de datos. No autoarreglar/truncar valores ni auto-resolver migraciones fallidas. Conservar hashes/registro mediante instalador, nunca editarlos como bypass. Detalles y límites en docs/sincronizar-aplicaciones.md. Las pruebas force usan únicamente proyecto/esquema temporales; no aplicar los cambios de Vehicle a la base real como parte de una prueba.

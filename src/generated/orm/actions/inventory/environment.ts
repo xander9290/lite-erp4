@@ -4,10 +4,17 @@ export {};
 
 declare module "@/lib/orm/environment" {
   interface ModelEnvironmentRegistry {
+    InventoryLocation: {
+      active: boolean;
+      companyId: string;
+      name: string;
+      type: "internal" | "supplier" | "customer" | "adjustment";
+      warehouseId: string | null;
+    };
     InventoryWarehouse: {
       active: boolean;
       code: string;
-      companyId: string | null;
+      companyId: string;
       name: string;
     };
   }

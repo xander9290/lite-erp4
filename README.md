@@ -61,6 +61,14 @@ y aporta el selector de empresa activa del header. Las aplicaciones filtran
 explícitamente mediante `d.company.id`, sin aislamiento automático.
 [Contexto, migración y activación](docs/contexto-empresa.md).
 
+Inventario (`inventory`) contiene Almacenes y Ubicaciones, con permisos y regla
+por empresa activa también para superusuarios. Al crear un almacén genera su
+ubicación interna de Existencias dentro de la misma transacción, incluso si el
+almacén nace inactivo; ambos estados son independientes. Productos (`product`)
+inicia un catálogo compartido entre empresas con Unidades de medida (Uom), sin
+conversiones todavía. Su instalación y pruebas pendientes están en
+[continuidad](docs/estado-proyecto.md); no asumir activación por existir sus fuentes.
+
 La transición conserva contactos antiguos como archivo histórico y prepara una
 migración que copia el perfil a users. Antes de ejecutar esta versión contra una
 base existente, revisar su activación en [User autónomo](docs/user-autonomo.md)

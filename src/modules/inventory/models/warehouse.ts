@@ -1,7 +1,9 @@
 import "server-only";
 import { Fields, Model, type DisplayRecord } from "@/lib/orm";
+import { ModelTypes } from "@/types/model-types";
 
 export class Warehouse extends Model {
+  readonly uniqueTogether = [["companyId", "code"]];
   name = Fields.Text({
     label: "Nombre",
     required: true,
@@ -14,29 +16,35 @@ export class Warehouse extends Model {
     maxLength: 6,
     tracking: true,
   });
-  type = Fields.Selection(
-    [
-      { label: "Compras", value: "purchase" },
-      { label: "Ventas", value: "sales" },
-      { label: "Ajuste", value: "adjustment" },
-      { label: "Salida", value: "outgoing" },
-      { label: "Entrada", value: "incomig" },
-    ],
-    {
-      tracking: true,
-      label: "Tipo de almacén",
-      required: true,
-    },
-  );
   companyId = Fields.Many2one("CompanyCompany", {
     label: "Empresa",
     onDelete: "Restrict",
     tracking: true,
-    domain: (d) => d.neq("parentId", null),
+    required: true,
+    domain: (d) => d.all(d.neq("parentId", null), d.eq("id", d.company.id)),
   });
   active = Fields.Boolean({ label: "Activo", default: true, tracking: true });
   displayName(record: DisplayRecord<Warehouse, "name">): string {
     return record.name;
   }
-  // Define aquí normalize, beforeSave y afterSave cuando tu negocio lo necesite.
+
+  normalize(values: Readonly<Record<string, unknown>>) {
+    return {
+      ...values,
+      name: typeof values.name === "string" ? values.name.trim() : values.name,
+      code: typeof values.code === "string" ? values.code.trim().toUpperCase() : values.code,
+    };
+  }
+
+  async afterSave(record: ModelTypes["values"], context: ModelTypes["context"]) {
+    if (context.operation !== "create") return;
+
+    await context.env.InventoryLocation.create({
+      name: `Existencias · ${record.code}`,
+      type: "internal",
+      warehouseId: String(record.id),
+      companyId: String(record.companyId),
+      active: true,
+    });
+  }
 }

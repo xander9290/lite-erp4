@@ -91,6 +91,35 @@ incorpora un flujo revisado con comprobaciones de datos y SQL transaccional;
 de tipo base, retiradas de campos y desinstalación requieren otro flujo. Cada actualización necesita revisar y aplicar su migración. Nunca se fuerza
 una actualización borrando el registro de propiedad.
 
+## Retirada revisada de un campo escalar (2026-11-29)
+
+Para el caso de Warehouse.type, el instalador admite preparar la retirada de
+**un escalar sin índices ni relaciones**, identificado explícitamente. Después de
+retirarlo de la declaración y de las vistas personalizadas:
+
+```sh
+npm run orm:install -- inventory --update --remove-field InventoryWarehouse.type
+npm run orm:install -- inventory --update --remove-field InventoryWarehouse.type --write
+```
+
+El primer comando sólo muestra el plan; el segundo incorpora el esquema y su
+registro mediante el instalador, sin SQL ni edición manual de hashes. Sólo acepta
+la desaparición del campo indicado y de su enum si deja de usarse. Rechaza otros
+cambios simultáneos, campos de infraestructura, relaciones, listas e índices;
+Prisma debe validar el esquema completo y el SQL debe coincidir exactamente con
+DROP COLUMN y, cuando corresponda, DROP TYPE. Conserva las verificaciones de
+propiedad, locks, cambios concurrentes y restauración del instalador. No se combina
+con --force y no es un modo de orm:sync.
+
+Después se prepara una migración nueva y se revisan historial, drift y valores
+afectados antes de aprobar SQL por el flujo manual. No modificar migraciones ya
+aplicadas. La pérdida potencial afecta a los valores del campo retirado, aunque
+los registros se conserven. Regenerar Prisma Client y contratos tras incorporar
+el esquema; TypeScript y pruebas no sustituyen la aprobación de la base.
+Una vez instalado el esquema nuevo, volver al modo normal sin --remove-field;
+orm:sync conserva el rechazo de migraciones destructivas pendientes hasta su
+aplicación manual revisada.
+
 `orm:generate` puede seguir preparando propuestas y contratos cliente después de
 instalar. Su SQL compara archivos actuales: después de incorporar el esquema será
 vacío aunque la migración de la base todavía esté pendiente. Regenerar con `--write`
