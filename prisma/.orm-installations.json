@@ -89,6 +89,17 @@
           "text": "\n  // BEGIN lite-erp:inventory:User\n  inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_createBy\")\n  inventoryLocationCreatedRecords InventoryLocation[] @relation(\"InventoryLocation_createBy\")\n  // END lite-erp:inventory:User\n"
         }
       ]
+    },
+    "product": {
+      "file": "orm-product.prisma",
+      "hash": "023c866bcf73b423a6d79c3d0270bd461b51e3573a9a2805bcbb8b6f0a1ef0f2",
+      "inverses": [
+        {
+          "file": "user.prisma",
+          "target": "User",
+          "text": "\n  // BEGIN lite-erp:product:User\n  productUomCreatedRecords ProductUom[] @relation(\"ProductUom_createBy\")\n  productCategoryCreatedRecords ProductCategory[] @relation(\"ProductCategory_createBy\")\n  productProductCreatedRecords ProductProduct[] @relation(\"ProductProduct_createBy\")\n  // END lite-erp:product:User\n"
+        }
+      ]
     }
   }
 }

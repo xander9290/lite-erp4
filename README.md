@@ -65,9 +65,15 @@ Inventario (`inventory`) contiene Almacenes y Ubicaciones, con permisos y regla
 por empresa activa también para superusuarios. Al crear un almacén genera su
 ubicación interna de Existencias dentro de la misma transacción, incluso si el
 almacén nace inactivo; ambos estados son independientes. Productos (`product`)
-inicia un catálogo compartido entre empresas con Unidades de medida (Uom), sin
-conversiones todavía. Su instalación y pruebas pendientes están en
-[continuidad](docs/estado-proyecto.md); no asumir activación por existir sus fuentes.
+contiene Unidades de medida (símbolo opcional), Categorías jerárquicas (máximo
+cuatro niveles) y Productos/Servicios con SKU único, imagen opcional, unidad
+obligatoria y categoría opcional, compartidos entre empresas. Instalación y
+comprobaciones funcionales confirmadas por el usuario en desarrollo Windows;
+alcance y pendientes en [continuidad](docs/estado-proyecto.md). No asumir activación
+en otras máquinas. Primera prioridad pendiente: [búsqueda por componentes de la
+identidad mostrada](docs/ideas/busqueda-identidad-modelos.md), para consultar SKU
+o nombre desde el filtro de identidad y verificar la selección de productos.
+Sin movimientos, existencias ni conversiones implementados todavía.
 
 La transición conserva contactos antiguos como archivo histórico y prepara una
 migración que copia el perfil a users. Antes de ejecutar esta versión contra una

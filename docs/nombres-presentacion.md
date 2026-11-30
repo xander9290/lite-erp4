@@ -33,6 +33,13 @@ Es metadata de lectura: no añadirla a list.fields, clientFields, RHF, payloads 
 Las operaciones de búsqueda/filtro/orden/agrupación siguen las políticas y campos
 persistentes publicados; el texto calculado no se convierte en una capacidad SQL.
 
+Primera prioridad pendiente desde 2026-11-30: declarar campos Text locales para
+buscar los componentes de la identidad y conectar el filtro Contiene de esa
+columna, con Product como piloto (sku/name). También verificar búsqueda general
+y lookup por ambos campos. No está implementado ni habilita consultar la cadena
+concatenada. Alcance y aceptación en
+[Búsqueda de identidad](ideas/busqueda-identidad-modelos.md).
+
 El servicio calcula nombres para la página/rama autorizada antes de proyectar el DTO.
 Dependencias locales reutilizan los registros ya leídos. Las rutas usan lookup del
 repositorio en lotes de hasta 100 IDs del registro principal, en la misma transacción;

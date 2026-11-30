@@ -51,4 +51,10 @@ model User {
   inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation("InventoryWarehouse_createBy")
   inventoryLocationCreatedRecords InventoryLocation[] @relation("InventoryLocation_createBy")
   // END lite-erp:inventory:User
+
+  // BEGIN lite-erp:product:User
+  productUomCreatedRecords ProductUom[] @relation("ProductUom_createBy")
+  productCategoryCreatedRecords ProductCategory[] @relation("ProductCategory_createBy")
+  productProductCreatedRecords ProductProduct[] @relation("ProductProduct_createBy")
+  // END lite-erp:product:User
 }

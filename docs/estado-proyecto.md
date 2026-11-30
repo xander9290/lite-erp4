@@ -1,10 +1,341 @@
 # Estado del proyecto
 
-Última actualización: 2026-11-29.
+Última actualización: 2026-11-30.
 
 Documento de continuidad entre agentes y máquinas. Leer primero [AGENTS.md](../AGENTS.md)
 y [README](../README.md); contrastar este resumen con Git y el código relevante.
 Actualizar el estado vigente, evitando acumular una transcripción de sesiones.
+
+## Primera prioridad al retomar: búsqueda de identidad (2026-11-30, Windows)
+
+El usuario pide guardar progreso y registrar como primera prioridad el
+[plan de búsqueda por componentes de displayName](ideas/busqueda-identidad-modelos.md).
+Implementación pendiente: contrato explícito opt-in, filtro Contiene de la columna
+de identidad sobre SKU O nombre, y verificación de buscador general/selector.
+No iniciar antes mejoras de formulario/tarjetas ni cotizaciones/facturación.
+El plan separa capacidad vigente, cambios propuestos, límites y aceptación.
+
+Git al guardar: rama dev/inventory, HEAD c4084c0. Cambios locales de esta sesión
+en fuentes, documentación, esquema/ledger y artefactos; nuevos modelos Category/
+Product, contratos y cuatro migraciones sync_product (detalladas abajo). No hay
+commit/push/pull por esta petición. Compartirlos juntos cuando el usuario lo
+autorice; configuración privada, procesos y estado de BD no viajan mediante Git.
+No se consultó el remoto ni la BD en este cierre. No asumir activación en Mac
+ni producción a partir de las confirmaciones de desarrollo Windows.
+
+Verificación del cierre sobre las fuentes finales de product: TypeScript
+completo y ESLint de Uom/Category/Product/manifest aprobados. Revisión documental
+con git diff --check aprobada. No se repitieron build, suites de integración,
+navegador ni historial/drift de BD. Se conservaron todas las ediciones del usuario;
+este guardado sólo actualiza documentación y no implementa el plan prioritario.
+
+## Base de Productos validada (2026-11-30, Windows)
+
+El usuario confirma el cierre funcional de Product: perfiles r/cru/crud con
+cuenta no superadministradora, carga de imagen por Auxiliar/Administrador y
+catálogo compartido al cambiar empresa, conservando unidades/categorías/imágenes.
+Sumado a las confirmaciones inferiores, queda validado por el usuario el primer
+catálogo Product con SKU normalizado/único global, goods/service, imagen opcional,
+UdM obligatoria, categoría opcional, historial y protección de unidades utilizadas.
+Evidencia comunicada; no comprobación independiente de navegador del agente.
+
+Uom y Category también cuentan con comprobaciones funcionales comunicadas. Las
+últimas comprobaciones técnicas del agente y las migraciones se detallan abajo;
+no se ejecutaron nuevas suites ni consultas de BD por esta confirmación.
+
+Estado final contrastado: Product declara displayFields sku/name y displayName
+tipado [SKU] Nombre; searchable:true en ambos campos. No requiere SQL por estas
+opciones locales. El usuario detecta que Nombre contiene -001 no encuentra la
+etiqueta: el filtro aún consulta sólo name. La propuesta inicial de ampliar
+searchable ya está en fuentes, pero no corrige el filtro por columna. Resolver
+esa diferencia es ahora la primera prioridad, según el plan superior. No hay
+implementación nueva del framework todavía ni prueba completa de búsqueda por
+SKU en selector. Formulario/tarjetas quedan después; no iniciar movimientos,
+precios/impuestos, conversiones ni variantes por adelantado.
+
+Pendientes conocidos: filtro de candidatos Uom que oculte inactivas conservando
+vínculos históricos (servidor ya rechaza nuevas asignaciones), decisión de política
+para categorías inactivas/unicidad por padre, errata Categiría en label de Category
+si sigue en fuentes, precisión/conversiones al introducir cantidades y limpieza
+segura de assets remotos. No confundir esta base validada con ERP completo.
+
+## Product: sincronización y recorrido de implementación (2026-11-30, Windows)
+
+Criterio transversal acordado el 2026-11-30: orientar los próximos desarrollos a
+un ERP básico adaptable a distintos tipos de empresa y sugerir proactivamente
+los detalles necesarios, incluidos los pequeños. Regla duradera en
+[AGENTS.md](../AGENTS.md#continuidad-entre-agentes-y-máquinas). Mantener tutoría
+paso a paso; la ampliación del análisis no autoriza implementar todo por adelantado.
+
+Category revisada antes de sincronizar: parentId opcional a ProductCategory,
+childIds readonly y constraint que recorre ancestros con env.ProductCategory.read,
+detecta ID propio/repetidos y rechaza ancestros no disponibles sin exponer datos.
+Tipos env generados presentes. Anotación explícita del resultado de read resuelve
+TS7022 en el bucle. Queda errata visual Categiría → Categoría en parentId.
+TypeScript completo y `orm:sync -- product --plan` aprobados en esta Windows:
+propone sólo product_category, índices parent_id/create_by y FK Restrict a sí
+misma/User; conserva Uom. Sin consulta de BD, SQL aplicado ni pruebas funcionales
+de la jerarquía. Siguiente paso: corregir etiqueta y ejecutar sincronización
+completa, revisando destino/historial/SQL antes de confirmar.
+
+El usuario confirma después completada la sincronización de Category. Presentes
+ProductCategory en esquema gestionado (parentId opcional, inversa e índices y FK
+Restrict), contrato de formulario y migración `20261130155352_sync_product`.
+Aplicación en BD por confirmación del usuario, sin consulta independiente.
+El usuario confirma las pruebas guiadas de raíz y tres niveles, rechazo al
+intentar asignar un descendiente como padre, conservación de la raíz al descartar
+el cambio y consulta de subcategorías. Evidencia comunicada, sin navegador del
+agente. Siguiente paso: probar Restrict al borrar una categoría con hijos y los
+perfiles r/cru/crud de Category con no admin. El usuario confirma posteriormente
+estas comprobaciones: borrado con hijos rechazado conservando registros y
+perfiles Consulta/Auxiliar/Administrador según r/cru/crud, incluido borrado de
+categoría de prueba sin hijos. Evidencia comunicada, sin navegador del agente.
+Siguiente tema solicitado: diseñar displayName de categorías jerárquicas; hoy
+sigue devolviendo sólo name. Contrato actual admite rutas hasta tres saltos,
+no recorrido recursivo de ancestros en el método síncrono. La etiqueta Categiría sigue
+en las fuentes revisadas; pendiente visual menor, no corregida por el agente.
+
+Decisión posterior de presentación: el usuario acepta tres saltos padre como
+límite de gestión del catálogo (cuatro niveles contando la raíz). Mostrar ruta
+completa raíz / ... / categoría mediante las dependencias de displayName,
+sin ampliar el framework a profundidad arbitraria. Validación de profundidad
+incorporada por el usuario y revisada según el detalle inferior. Después de sus
+pruebas funcionales, declarar el display de hasta tres ancestros y regenerar sus
+bindings. El display todavía usa sólo name. La sugerencia
+de unicidad por padre y políticas de inactivos no implica una decisión aprobada.
+
+Guía siguiente entregada para sustituir validarJerarquia: contar ancestros
+(máximo tres), mantener detección de ciclos y, en edición, comprobar por
+findFirst de Prisma la existencia de un descendiente a distancia 4 - profundidad
+propuesta. Filtro parent.is anidado construido con ProductCategoryWhereInput,
+dentro de context.tx y sin devolver datos. La comprobación de integridad incluye
+hijos ocultos/inactivos, sin depender del filtrado de env.search. Mantener env
+para leer ancestros autorizados. Código incorporado por el usuario y contrastado
+con fuentes; TypeScript completo aprobado el 2026-11-30. Corregido el narrowing
+de categoria nullable con throw directo. Sin SQL ni cambios físicos.
+El usuario confirma las cuatro pruebas guiadas: cuarto nivel permitido, quinto
+rechazado, traslado de rama que excedería el máximo rechazado y movimiento válido
+aceptado. Evidencia comunicada, sin comprobación de navegador del agente. Siguiente
+ejercicio: declarar displayFields de name y tres ancestros y displayName que
+concatene desde la raíz con separador /; luego revisar fuentes y generar/enlazar
+las nuevas proyecciones, sin SQL. Revisión posterior: displayFields y displayName
+ya incorporados en Category; la captura aportada por el usuario muestra la ruta
+de cuatro niveles y confirma su presentación. No se comprobó de forma
+independiente la generación/enlace ni el navegador. Se sugirió ocultar la columna
+redundante de categoría superior en lista conservándola en formulario; usuario
+responde listo, pero no se observa vista personalizada de Category en fuentes.
+No atribuir ese ajuste a un cambio de código comprobado. Siguiente ejercicio:
+`npm run create:model -- product Product`; revisar la clase antes de definir SKU
+único global, nombre, unidad obligatoria, categoría opcional y activo. El modelo
+Product todavía no existe en las fuentes revisadas; sin scaffold ni SQL por el agente.
+
+El usuario pide revisar Uom antes de seguir con Product. Nueva revisión de fuentes:
+name/code/symbol obligatorios, código único normalizado, tracking sólo name/active,
+display sólo name. Se pausa el siguiente ejercicio de Product para discutir
+auditoría de código/símbolo, etiqueta de presentación, obligatoriedad del símbolo,
+política de inactivos y referencias Restrict futuras. Precisión/redondeo y
+conversiones requieren contrato de cantidades; no implementados ni autorizados
+por esta revisión. No confundir sugerencias con decisiones de negocio aprobadas.
+
+El usuario elige comenzar por la presentación de Uom: nombre (símbolo), con
+fallback sólo nombre si no hay símbolo. Siguiente ejercicio: declarar displayFields
+name/symbol y actualizar displayName; luego revisar y comprobar el resultado.
+No implica hacer opcional symbol (sigue requerido) ni activar las demás sugerencias.
+
+Cambio incorporado por el usuario: displayFields name/symbol y displayName tipado
+con DisplayRecord<Uom, "name" | "symbol">; formato nombre (símbolo) y fallback
+nombre. TypeScript completo aprobado el 2026-11-30 sobre las fuentes revisadas.
+Dependencias locales escalares, sin rutas nuevas ni cambios de esquema. Pendiente
+confirmación visual en lista y encabezado al reabrir; después sigue la propuesta
+de tracking en code/symbol. Sin navegador, consultas a BD ni generación en esta revisión.
+
+El usuario solicita continuar con la auditoría de Uom. Siguiente ejercicio:
+completar tracking:true en symbol, revisar y probar una edición guardada
+en el historial. Fuentes consultadas: code ya tiene tracking:true; symbol aún no.
+No requiere SQL; no reconstruye cambios pasados. La respuesta de continuar
+no se registra como confirmación visual independiente del display.
+
+El usuario confirma completado el ejercicio de tracking y las pruebas guiadas
+de edición guardada de código/símbolo con anterior/nuevo en historial y cambio
+descartado sin nueva entrada. Evidencia comunicada, sin navegador del agente.
+Siguiente decisión pendiente: mantener symbol requerido o permitir omitirlo en
+unidades comerciales sin símbolo establecido. No cambiar nulabilidad sin esa
+decisión y revisión del plan SQL; políticas de inactivos/referencias siguen pendientes.
+
+El usuario aprueba símbolo opcional; ya retiró required:true de symbol en las
+fuentes revisadas. TypeScript y `orm:sync -- product --plan --force` aprobados:
+único SQL propuesto `ALTER TABLE product_uom ALTER COLUMN symbol DROP NOT NULL`;
+actualiza además tipos env. Sin consulta de BD ni SQL aplicado por el agente.
+Siguiente paso del usuario: `npm run orm:sync -- product --force`, revisar
+destino/historial/SQL y confirmar; luego guardar/reabrir unidad sin símbolo y
+comprobar display sólo nombre, conservando los símbolos existentes.
+
+El usuario confirma completada esa sincronización y prueba guiada. Contrastados
+symbol String? en esquema gestionado, symbol:string|null en env y migración
+`20261130164509_sync_product_force`. Aplicación en BD y guardado/reapertura sin
+símbolo con display sólo nombre y conservación de símbolos previos: evidencia
+comunicada, sin navegador ni consulta independiente del agente.
+Siguientes temas: política de nuevas asignaciones de Uom inactivas conservando
+referencias existentes y Restrict al borrar unidades utilizadas, a incorporar
+en la relación de Product cuando exista. No usar active:true como dominio sin
+resolver edición de referencias antiguas; no implementar cascadas. La propuesta
+no se considera probada ni aplicada. Se retoma scaffold de Product como siguiente
+ejercicio del usuario; precisión/conversiones conservan su alcance posterior.
+
+Product ya creado por el usuario y registrado como product.product; clase
+revisada con name/active/displayName del scaffold. Aún sin permisos ni menú.
+Siguiente ejercicio: añadir sku requerido/único global (propuesta maxLength 40),
+uomId requerido a ProductUom y categoryId opcional a ProductCategory, ambos
+Restrict y tracking. Después normalización, tipo de producto/servicio y política
+de inactivos que preserve referencias existentes, antes de sincronizar.
+No hay implementación de movimientos, cantidades ni conversión por este paso.
+
+Fuentes posteriores de Product revisadas: sku requerido/único global de 40,
+uomId requerido (label elegido por el usuario: UdM), categoryId opcional,
+tracking y Restrict en ambas relaciones. Siguiente ejercicio: normalize de name
+con trim y sku con trim/mayúsculas, preservando valores no string para validación.
+Luego definir tipo y políticas de referencias antes de sincronizar. No cambiar
+la etiqueta UdM ni imponer unicidad al nombre; sin generación ni SQL en esta revisión.
+
+Normalize de Product ya incorporado y contrastado: trim de name y trim/mayúsculas
+de sku. El usuario acepta añadir ahora una imagen principal opcional antes de
+la primera sincronización. Siguiente ejercicio: image = Fields.Image con label
+Imagen, folder lite-erp/product y tracking:true, siguiendo la infraestructura
+existente; sin galería. Luego retomar tipo de producto/servicio y referencias
+inactivas. No se ha comprobado configuración privada ni subida en esta máquina.
+
+Imagen de Product incorporada por el usuario y revisada conforme al ejercicio.
+Siguiente propuesta guiada: type Selection requerido, goods/Producto físico
+(default) y service/Servicio, con tracking. Describe naturaleza, no existencia
+de stock; el control de inventario se decidirá aparte al desarrollar movimientos.
+Servicios conservan UdM obligatoria (hora, visita, unidad). Pendiente incorporar
+y revisar este campo; permisos/menú y validación de referencias inactivas siguen
+antes de la primera sincronización. Sin generación ni SQL por esta lectura.
+
+Tipo incorporado y revisado: goods/Producto (label elegido por el usuario),
+service/Servicio, requerido, default goods y tracking. Siguiente ejercicio:
+constraint uomId que permita conservar el mismo ID de previous al editar y
+exija unidad legible/activa al crear o cambiar, mediante env.ProductUom.read.
+Sin domain active:true para no invalidar vínculos conservados. Esta etapa cubre
+la validación de servidor; filtrado de candidatos en selector aún por resolver.
+No sincronizar hasta revisar validación, permisos y menú.
+
+validarUnidad ya incorporada por el usuario y contrastada con fuentes;
+TypeScript completo aprobado el 2026-11-30. Pruebas de persistencia pendientes.
+Revisión del contrato de dominios: active:true se valida también al guardar y
+bloquearía unidades históricas; OR con d.draft(uomId) deja el dominio sin candidatos
+si está vacío. No proponer ese atajo. La validación de servidor ya cubre la regla;
+el selector sigue pudiendo ofrecer inactivas, rechazadas al guardar una nueva
+asignación. Mejora propuesta pendiente: separar filtro de candidatos de la regla
+de validez del vínculo conservado, con pruebas de apertura/edición/creación y
+sin debilitar permisos. No está implementada ni se amplía el framework aquí.
+Siguiente ejercicio: incluir product en concesiones crud/cru/r y menú Productos
+fuera de Configuración; después revisar el plan de primera sincronización.
+
+Manifest actualizado por el usuario y revisado: permisos de los tres perfiles
+incluyen product y menú Productos fuera de Configuración. `orm:sync -- product
+--plan` aprobado sobre fuentes finales: propone sólo enum goods/service, tabla
+product_product, índice único sku, índices de relaciones/auditoría y FK Restrict
+a Uom/Category/User; image opcional, uomId requerido, categoryId opcional. Conserva
+Uom/Category. Prepara referencias form/actions/env. Plan sin consultas de BD,
+escrituras ni SQL aplicado; enlace se verifica en sincronización completa.
+Siguiente paso del usuario: `npm run orm:sync -- product`, revisar destino,
+historial y SQL antes de confirmar (sin --force). Luego probar alta/reapertura,
+SKU normalizado/duplicado, bienes/servicios, opcionales, unidades inactivas
+nuevas frente a referencias conservadas, Restrict y permisos. Imagen/subida
+requiere su propia comprobación funcional; no se verificó configuración privada.
+
+El usuario confirma completada la sincronización de Product. Contrastados
+ProductProduct en esquema gestionado, inversas de Uom/Category, referencias
+generadas form/actions y migración `20261130165556_sync_product`. Aplicación en
+BD registrada por confirmación del usuario, sin consulta independiente del
+historial. Siguiente ejercicio funcional: guardar/reabrir producto físico con
+SKU normalizado, rechazar duplicado por espacios/minúsculas, validar UdM
+obligatoria y crear servicio sin categoría/imagen. Después probar unidades
+inactivas conservadas/nuevas, Restrict, imagen, permisos y catálogo compartido.
+Estas pruebas aún no se consideran ejecutadas. Sin SQL ni navegador por el agente.
+
+El usuario confirma completadas las cuatro pruebas guiadas de Product:
+guardado/reapertura con SKU normalizado, duplicado rechazado, UdM requerida y
+servicio sin categoría/imagen aceptado. La captura aportada muestra la lista de
+producto físico con SKU en mayúsculas, UdM con símbolo, categoría jerárquica y
+miniatura; no acredita por sí sola transporte de subida ni persistencia de
+imagen al reabrir. Evidencia funcional comunicada/captura, sin navegador del
+agente. Siguiente ejercicio: desactivar UdM referenciada, editar otro dato del
+producto conservándola, rechazar nuevas asignaciones de esa UdM y comprobar
+Restrict al intentar borrarla. Luego imagen, perfiles y catálogo compartido.
+
+El usuario confirma las cuatro pruebas de UdM: desactivación, edición del
+producto conservando su unidad histórica, rechazo al crear otro producto con
+esa unidad inactiva y borrado de unidad referenciada bloqueado conservando ambos
+registros. Evidencia comunicada, sin navegador del agente. Pendientes: comprobar
+imagen al guardar/reabrir y al descartar cambios, perfiles r/cru/crud de Product
+y catálogo compartido entre empresas. Selector aún ofrece inactivas según la
+limitación documentada; no confundir rechazo de servidor con filtrado de candidatos.
+
+El usuario confirma las pruebas guiadas de imagen: guardar/reabrir conserva
+imagen, sustitución descartada conserva la anterior, quitar/guardar/reabrir deja
+sin imagen e historial registra sólo cambios guardados. Evidencia comunicada,
+sin navegador del agente; no demuestra borrado de assets remotos (no implementado).
+Siguiente paso: verificar r/cru/crud de Product con no superadmin y catálogo
+compartido de productos al cambiar empresa. No asumir que los perfiles ya
+probados de Uom/Category acreditan Product ni subida con esos perfiles.
+Ampliar el límite en una personalización futura requiere adaptar validación y display
+juntos, incluido el soporte del framework si supera tres saltos.
+
+El usuario confirma completada la sincronización de product. Contrastados los
+archivos locales: esquema gestionado ProductUom con name/code/symbol obligatorios,
+code único global y sin empresa; entrada product en ledger, inversa de auditoría
+en User, referencias generadas de acciones/formularios y migración
+`20261130153205_sync_product`. La aplicación en BD se registra por confirmación
+del usuario, sin consulta independiente del historial ni pruebas de navegador.
+Las menciones inferiores a sincronización pendiente son anteriores a este cierre.
+
+El usuario confirma después las comprobaciones propuestas de interfaz: guardar y
+reabrir Uom, código normalizado a ML, símbolo mL conservado, rechazo de código
+duplicado y visibilidad al cambiar empresa. Evidencia comunicada, sin navegador
+del agente. Posteriormente confirma los tres perfiles con cuenta no
+superadministradora: Consulta sólo lectura, Auxiliar crear/leer/editar sin
+eliminar y Administrador CRUD. Evidencia funcional comunicada por el usuario,
+sin comprobación independiente del agente.
+
+Uom queda cerrado para este ejercicio. El usuario creó Category con el scaffold;
+fuentes revisadas: name requerido de 120, active true y displayName por nombre,
+registrado como product.category. Sin empresa, jerarquía ni código. Todavía no
+incluido inicialmente en permisos ni menú; el usuario añadió después category a
+las tres concesiones crud/cru/r y Categorías en Configuración, contrastado con
+el manifest. Antes de sincronizar, el usuario acordó incorporar subcategorías
+en el mismo modelo: parentId opcional y childIds readonly, varios niveles,
+catálogo compartido, Restrict al borrar y activo independiente sin cascada.
+Relaciones y constraint ya revisadas según la comprobación superior; el dominio
+que excluye el propio ID no sustituye esa constraint. Product sigue sin crear.
+
+## Puesta al día en Windows (2026-11-30)
+
+Revisión de instrucciones, README, continuidad, historial y fuentes en
+`dev/inventory`, HEAD `c4084c0` (progreso actual de inventario y productos).
+Árbol limpio al comenzar y alineado con la referencia local origin/dev/inventory;
+no se consultó el remoto. Ese commit incorpora los cambios que el cierre Mac
+inferior describía sin guardar en Git; esa descripción queda histórica.
+
+Contrastados registro de módulos, manifests/modelos de Inventario y Productos,
+esquema gestionado de Inventario, ledger y extensión UserDirectory/servicio de
+Perfil. Inventario conserva la regla por empresa activa también para admin y
+el hook transaccional que crea Existencias al dar de alta un almacén, incluso
+inactivo. Productos contiene únicamente Uom compartida, con normalización de
+código y permisos declarados; siguen ausentes esquema, instalación y artefactos
+generados de product. No hay Category, Product, movimientos ni existencias.
+Perfil sigue escribiendo directamente, sin ejecutar el hook de UserDirectory.
+
+Siguiente paso vigente: revisar el plan de sincronización de product y el destino
+e historial de la BD local antes de proponer/aplicar SQL; después comprobar Uom
+y perfiles no admin. Mantener el orden Uom → Category → Product y la tutoría paso
+a paso, sin crear modelos siguientes por anticipación. El estado real de las
+migraciones en esta Windows no se ha consultado; las pruebas/confirmaciones Mac
+inferiores conservan su alcance histórico.
+
+Alcance: lectura de Git y archivos, y esta actualización documental. Sin pruebas
+de código, navegador, consultas a BD, generación, migraciones ni commit/push/pull.
 
 ## Punto de continuación: sincronizar Uom de Productos (2026-11-29, Mac)
 

@@ -14,6 +14,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Continuidad entre agentes y máquinas
 
+- Criterio de producto (2026-11-30): desde esta fecha, pensar cada desarrollo
+  como parte de un ERP básico adaptable a distintos tipos de empresa, no sólo al
+  ejemplo de tutoría. Sugerir proactivamente también los detalles pequeños que
+  falten: datos, reglas, permisos, experiencia de uso, integridad, trazabilidad y
+  operación. Distinguir lo básico necesario, lo configurable y las necesidades
+  sectoriales; explicar prioridades y consecuencias sin prometer cobertura
+  universal. Revisar decisiones previas si limitan esa adaptabilidad y presentar
+  alternativas. Esta instrucción amplía el análisis y las sugerencias; conservar
+  el ritmo de tutoría paso a paso y no implementar modelos, cambios de negocio,
+  migraciones o funcionalidades futuras por anticipación.
+
 - Al comenzar, leer este archivo, el [README](README.md) y [el estado del proyecto](docs/estado-proyecto.md); seguir las guías relevantes y contrastar la documentación con el estado de Git y el código antes de asumir qué está implementado. Resumir brevemente lo entendido, las dudas y el siguiente paso al retomar una tarea.
 - Mantener aquí las reglas y decisiones duraderas; registrar el avance actual, verificaciones, pendientes y siguiente paso en `docs/estado-proyecto.md`. Las explicaciones técnicas corresponden a sus guías en `docs/`. Enlazar en lugar de duplicar y corregir indicaciones obsoletas al detectarlas.
 - Al terminar cada tarea, actualizar los documentos afectados y el estado de continuidad cuando cambie el avance. Distinguir código existente, comportamiento comprobado, comprobaciones históricas y propuestas; incluir fecha, alcance de las verificaciones y limitaciones. Registrar oportunidades de simplificación con motivo y criterio de aceptación. No convertir el estado en una transcripción del chat ni guardar secretos o datos personales.
@@ -30,6 +41,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   Las existencias futuras se separan por empresa/ubicación. Instalación y siguiente
   paso vigentes en docs/estado-proyecto.md; no crear modelos siguientes de la
   tutoría por anticipación.
+  Decisión del 2026-11-30: símbolo opcional; nombre y código siguen obligatorios,
+  código único global. Display nombre (símbolo), con fallback nombre; tracking
+  también en código/símbolo. Aplicación de nulabilidad y verificaciones vigentes
+  en docs/estado-proyecto.md; no asumir migración aplicada por la decisión.
+
+- Categorías de Productos (2026-11-30): el usuario acepta limitar la jerarquía
+  a tres saltos padre, cuatro niveles contando la raíz, para facilitar la gestión
+  y ajustarse al contrato actual de displayName. Presentación acordada: ruta
+  raíz / ... / categoría, conservando name local editable. Validar el máximo
+  también al mover ramas con descendientes, además de impedir ciclos; nunca
+  truncar silenciosamente una ruta más profunda. Implementación y verificaciones
+  pendientes en docs/estado-proyecto.md.
 
 - Almacenes por empresa activa (2026-11-29): InventoryWarehouse conserva nombre,
   código único por companyId, empresa obligatoria y activo; type se retiró mediante
@@ -247,6 +270,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - FieldMany2One con `load` usa esa acción para búsqueda, modal y resolución de IDs, sin model/searchFields/displayName en la vista. Catálogos manuales user/partner y mode=display conservan compatibilidad; FieldRelationTag sigue con su proveedor anterior. Ejemplo RHF/Zod ficticio en `/sample#model-display-name`. La aplicación de tutoría anterior fue retirada; no recrear sus personalizaciones por anticipación.
 
 ## Maduración continua del framework
+
+- Primera prioridad pendiente (2026-11-30): búsqueda por componentes de la
+  identidad presentada con displayName, Product como piloto. Declaración explícita
+  de campos de búsqueda; filtro Contiene de la columna de identidad sobre SKU O
+  nombre y verificación de buscador general/selector Many2one. No consultar el
+  formateador ni prometer búsqueda exacta de la cadena concatenada. Conservar
+  permisos, reglas, consultas SQL/paginación y compatibilidad opt-in. Antes de
+  seguir con presentación o capacidades de negocio, retomar el
+  [plan y aceptación](docs/ideas/busqueda-identidad-modelos.md). Sólo registrado,
+  no implementado por la petición de guardar progreso.
 
 - Acciones de formulario tipadas (2026-11-22): FormButton exige ModelActionReference
   generada (`action={ModeloActions.confirmar}`), no strings. Contratos en
