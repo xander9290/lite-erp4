@@ -6,6 +6,118 @@ Documento de continuidad entre agentes y máquinas. Leer primero [AGENTS.md](../
 y [README](../README.md); contrastar este resumen con Git y el código relevante.
 Actualizar el estado vigente, evitando acumular una transcripción de sesiones.
 
+## Pendientes prioritarios implementados (2026-11-30, Mac)
+
+Sobre dev/inventory, HEAD 96268b2, se implementa la prioridad acordada de
+[búsqueda de identidad](ideas/busqueda-identidad-modelos.md), el filtro de
+candidatos Uom y la errata de Category. Cambios locales sin commit/push/pull;
+no se consultó el remoto. Esta sección sustituye las indicaciones inferiores
+que todavía describen estas capacidades como pendientes; se conservan como
+comprobaciones históricas con su alcance original.
+
+Código actual:
+
+- identitySearchFields opt-in del modelo, independiente de displayFields,
+  validado contra Text locales públicos persistentes y una sola política de
+  búsqueda general/lookup. Product usa sku/name. Nombre → Contiene compila OR
+  entre esos componentes; SKU y displayName:false conservan filtros propios.
+  Operador único Contiene, texto literal completo insensible a mayúsculas, sin
+  consultar el formateador ni concatenar campos. URLs previas sin identity
+  conservan su semántica. Lectura obligatoria de todos los componentes; reglas,
+  dominios, conteos, paginación y exportación mantienen el predicado autorizado.
+- Many2one candidateDomain limita búsquedas/modal/páginas, separado de domain
+  y validación al guardar. Product.uomId ofrece sólo activas; ID/lote y filtros
+  de colección conservan históricos legibles. La constraint existente sigue
+  rechazando asignaciones nuevas inactivas y permite conservar la unidad previa.
+  No se aplicó política nueva a Category. Label corregido: Categoría superior.
+- Demo ficticia RHF/Zod `/sample#identity-search`, acciones de servidor sin
+  persistencia y prueba SQL aislada `test:product-search:integration`. Contratos
+  en [nombres](nombres-presentacion.md) y [dominios](dominios-modelos.md).
+
+Comprobaciones de esta Mac el 2026-11-30:
+
+- TypeScript completo y ESLint de todos los TS/TSX cambiados/nuevos aprobados.
+- 318 pruebas aprobadas: ORM, módulos, generador/instalador y lista (incluye
+  identidad, candidatos, URL, agrupación y transferencias). Sin fallos ni omitidas.
+- `npm run test:product-search:integration` aprobada en esquema PostgreSQL
+  aleatorio desechable: usuario no admin, reglas, general/lookup/filtro por
+  SKU/nombre, etiquetas, ID, páginas/conteos, filtros combinados, consulta de
+  exportación y Uom histórica inactiva frente a asignación nueva rechazada.
+  El esquema se retira al terminar; no aplica migraciones ni modifica filas ERP.
+- Navegador sobre demo ficticia: Nombre sólo ofrece Contiene, -001 deja TAL-001,
+  selector encuentra tal-001, unidades ofrecen sólo Pieza y reabrir por ID
+  conserva Caja inactiva. No se usó una sesión ERP ni productos reales; la
+  semántica SQL se acredita por la integración, no por el proveedor en memoria.
+- `orm:sync -- product --plan`: sin cambios físicos. Sin SQL de migración,
+  edición manual de hashes/bindings ni activación de transfer Product.
+- `npm run build` aprobado (Prisma Client, compilación, TypeScript y 20 páginas).
+  El intento dentro del sandbox no avanzó y se interrumpió; la repetición fuera
+  del sandbox con aprobación terminó correctamente. Tres avisos de tracing de
+  filesystem dinámico en inventory/operation-lock del gestor de módulos, archivos
+  ajenos al cambio. Sin despliegue. `git diff --check` aprobado.
+
+Pendientes y orden para retomar:
+
+1. Validación funcional del usuario con datos propios de Product: Nombre →
+   Contiene por SKU/nombre y selector de Uom activa, conservando una inactiva
+   previamente vinculada. Aún sin confirmación del usuario sobre esta nueva
+   implementación; las pruebas técnicas anteriores sí están aprobadas.
+2. Acordar política de categorías inactivas y unicidad por padre antes de añadir
+   constraints, filtros o índices. No hay decisión nueva ni implementación.
+3. Revisar formulario/tarjetas de Productos según necesidades reales. Probar
+   selección por SKU desde relaciones cuando exista el primer consumidor real;
+   no crear cotizaciones/facturas sólo para probar el selector.
+
+Pendientes posteriores, sin implementar por anticipación: movimientos,
+existencias/cantidades, precisión/conversiones, variantes, precios/impuestos y
+limpieza segura de assets remotos. Perfil sigue con tx.user.update directo,
+pendiente separado sin adaptar en esta tarea. Los tres avisos de tracing del
+build quedan registrados para revisar el empaquetado del gestor de módulos.
+
+Cierre de continuidad solicitado el 2026-11-30: Git sigue en dev/inventory,
+HEAD 96268b2, con la implementación y documentación locales sin commit.
+Al compartir mediante Git, incluir también los archivos nuevos de identidad,
+candidateDomain, integración y demo; no basta con los archivos ya rastreados.
+Este guardado sólo actualiza este documento y comprueba git diff --check;
+no repite suites, navegador ni consultas de BD, ni ejecuta commit/push/pull.
+
+Oportunidad de simplificación: mantener identitySearchFields como única política
+explícita y no añadir listas de búsqueda propias en cada vista/selector. Aceptación:
+nuevos consumidores reutilizan el lookup autorizado y su etiqueta canónica sin
+replicar SKU/name ni lógica de autorización en React.
+
+## Puesta al día en Mac (2026-11-30, revisión previa histórica)
+
+Revisión de AGENTS, README, continuidad reciente, plan de búsqueda de identidad,
+Git y fuentes en `dev/inventory`, HEAD `96268b2` («progreso actual y pendientes
+definidos»). Árbol limpio al comenzar y alineado con la referencia local
+origin/dev/inventory; no se consultó el remoto. Este commit ya incorpora Category,
+Product, cambios de Uom, contratos y cuatro migraciones de product que el cierre
+Windows inferior describía sin commit; esa indicación queda histórica.
+
+Contrastados modelos/manifest de product, esquema gestionado, contratos env,
+registro de módulos y ruta actual de filtros/consulta. Uom tiene símbolo opcional
+y display nombre (símbolo); Category limita cuatro niveles y publica la ruta;
+Product es compartido, con SKU único normalizado, goods/service, imagen opcional,
+UdM requerida y categoría opcional, y conserva Uom histórica inactiva mientras
+rechaza asignaciones nuevas. Permisos/menús están declarados. Categiría sigue en
+la etiqueta de parentId. El Prisma Client local publica los tres modelos de
+product; no acredita migraciones ni funcionamiento del servidor/BD en esta Mac.
+Perfil continúa con tx.user.update directo; no ejecuta el hook de Directorio.
+
+Primera prioridad conservada: implementar el
+[plan de búsqueda de identidad](ideas/busqueda-identidad-modelos.md), empezando
+por un diseño mínimo opt-in. Product ya muestra [SKU] Nombre y marca ambos campos
+searchable; el filtro de Nombre sigue compilando sólo sobre name. No confundir
+esa declaración con la capacidad propuesta, todavía ausente. No adelantar
+formulario/tarjetas, cotizaciones, facturas, movimientos ni conversiones.
+
+Alcance de esta puesta al día: lectura de Git, documentación, fuentes y artefactos
+locales; sólo se modifica esta continuidad, verificada con git diff --check.
+Sin pruebas de código, navegador, consultas a BD, generación, SQL ni commit/push/
+pull. Las pruebas y confirmaciones de Windows mantienen su fecha y alcance;
+antes de usar o migrar esta base, comprobar su historial local.
+
 ## Primera prioridad al retomar: búsqueda de identidad (2026-11-30, Windows)
 
 El usuario pide guardar progreso y registrar como primera prioridad el

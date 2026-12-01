@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { collectionFieldMetadata, modelIdPattern, type CollectionView, type ModelClientConfig } from "./config";
 import { defineApplication, type ApplicationManifest, type ApplicationMenu, type ApplicationMenuLink } from "../applications/manifest";
 import { defineModel, Model } from "../orm/model";
+import { assertIdentitySearchPolicy } from "../orm/identity-search";
 import { Fields, type Field, type FieldMetadata } from "../orm/fields";
 import { validateCollectionComputed } from "../orm/collection-computed";
 import type { ModelListPolicy } from "../orm/service";
@@ -356,6 +357,14 @@ export function compileModuleModel(id: string, modelKey: string, options: Module
     related: Object.keys(contract.relatedFields),
   });
   const list = auditListPolicy(`${id}.${modelKey}`, collectionMetadata, options);
+  if (contract.identitySearchFields) {
+    if (!options.list?.searchFields) {
+      const declared = Object.entries(collectionMetadata).filter(([, field]) => field.searchable !== undefined);
+      if (declared.some(([name, field]) => Boolean(field.searchable) !== contract.identitySearchFields!.includes(name))) throw new Error(`${id}.${modelKey}: searchable contradice identitySearchFields.`);
+      list.searchFields = contract.identitySearchFields;
+    }
+    assertIdentitySearchPolicy(contract.identitySearchFields, list.fields, list.searchFields);
+  }
   if (options.transfer) validateTransferSpec(options.transfer, { ...contract, clientFields, listFields: list.fields, customRepository: Boolean(options.repository) });
   validateCollectionComputed(
     contract,

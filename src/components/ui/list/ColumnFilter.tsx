@@ -11,14 +11,14 @@ import type { ListDataType, ListFilter, ListFilterOperator } from "@/lib/list/ty
 import { filterInputValue, temporalFilter } from "./filterInputs";
 
 /** `multiple`: Many2many (tags) column — membership of several records or emptiness. */
-type FilterProps = { multiple?: boolean; lookup?: Many2OneLoader; field: string; label: string; type: ListDataType; filter?: ListFilter; onApply: (filter: ListFilter | null) => void; options?: readonly { value: string; label: string }[]; triggerLabel?: string };
+type FilterProps = { identity?: boolean; multiple?: boolean; lookup?: Many2OneLoader; field: string; label: string; type: ListDataType; filter?: ListFilter; onApply: (filter: ListFilter | null) => void; options?: readonly { value: string; label: string }[]; triggerLabel?: string };
 
-function FilterPanel({ field, label, type, filter, onApply, options, lookup, multiple = false, onClose }: FilterProps & { onClose: (restore?: boolean) => void }) {
+function FilterPanel({ field, label, type, filter, onApply, options, lookup, identity = false, multiple = false, onClose }: FilterProps & { onClose: (restore?: boolean) => void }) {
   const titleId = useId();
   const errorId = useId();
   const root = useRef<HTMLDivElement>(null);
   const temporal = type === "date" || type === "datetime";
-  const operators = multiple ? many2manyFilterOperators : columnFilterOperators(type, Boolean(options || lookup));
+  const operators = multiple ? many2manyFilterOperators : columnFilterOperators(type, Boolean(options || lookup), identity);
   const [ids, setIds] = useState<string[]>(multiple ? many2manyFilterIds(filter?.value) : []);
   const [operator, setOperator] = useState<ListFilterOperator>(filter && (operators as readonly string[]).includes(filter.operator) ? filter.operator : operators[0]);
   const [precision, setPrecision] = useState<"day" | "instant">(filter?.precision ?? "day");
@@ -40,7 +40,7 @@ function FilterPanel({ field, label, type, filter, onApply, options, lookup, mul
       const next = temporal && needsValue ? temporalFilter(field, operator, value, to, precision) : { field, operator, ...(needsValue ? { value, ...(operator === "between" ? { to } : {}) } : {}) };
       const message = filterValueError(type, next);
       if (message) { setError(message); return; }
-      onApply(next); onClose();
+      onApply({ ...next, ...(identity ? { identity: true as const } : {}) }); onClose();
     } catch (error) { setError(error instanceof Error ? error.message : "Revisa el filtro."); }
   }
 

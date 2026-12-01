@@ -137,6 +137,31 @@ El proveedor de dominio del modelo tiene prioridad sobre un `load` de presentaci
 No se admiten dominios en parámetros de acciones ni en bindings legacy: se rechazan
 en lugar de aceptarlos sin aplicar su contrato de validación.
 
+### Filtro exclusivo de candidatos Many2one
+
+Desde 2026-11-30, `candidateDomain` limita las opciones del buscador, modal y
+paginación sin convertir esa condición en validez permanente de la relación:
+
+```ts
+uomId = Fields.Many2one("ProductUom", {
+  required: true,
+  candidateDomain: d => d.eq("active", true),
+});
+```
+
+Usa el mismo constructor y validación del destino registrado; admite constantes
+y empresa activa, sin referencias a draft/record. Se combina por AND con domain
+y autorización. Sólo aplica a búsquedas de candidatos: resolución por ID/lote y
+filtros de colecciones conservan registros históricos legibles. No marca como
+incompatible una selección por incumplir candidateDomain, ni la borra.
+`domain` mantiene su validación de guardado y sus avisos de incompatibilidad.
+
+Product.uomId ofrece sólo Uom activas. Su constraint sigue rechazando altas y
+cambios hacia una unidad inactiva, mientras permite editar conservando la unidad
+previa. candidateDomain es una política de selección, no sustituye esa regla de
+negocio ni permisos. Sin SQL adicional; no se admite en bindings legacy,
+Many2many ni parámetros de acciones. Demo ficticia `/sample#identity-search`.
+
 ## Lista, Card y Kanban
 
 Declarar el dominio en la entrada del modelo del manifest, junto a su fuente:

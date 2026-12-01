@@ -35,7 +35,13 @@ export function modelCollection(config: ModelClientConfig, declared?: readonly M
       filterable: config.list.filterable.includes(column.field) && column.filterable !== false,
       groupable: config.list.groupable.includes(column.field) && column.groupable !== false,
     };
-    if (!isAudit) return modelColumns(fields, [{ ...column, ...capabilities }])[0];
+    if (!isAudit) {
+      const identity = column.displayName !== false && ["name", "id"].includes(column.field) && metadata[column.field]?.kind === "text" && config.identitySearchFields?.length;
+      const readable = config.identitySearchFields?.every(field => !config.fieldAccess?.[field]?.noRead);
+      const { identityFilter: _ignored, ...projected } = modelColumns(fields, [{ ...column, ...capabilities }])[0];
+      void _ignored;
+      return { ...projected, ...(identity ? { identityFilter: true, filterable: capabilities.filterable && Boolean(readable) } : {}) };
+    }
     const fixed = audit[column.field];
     if ((column.widget !== undefined && column.widget !== fixed.widget) || (column.avatarField !== undefined && column.avatarField !== fixed.avatarField) || (column.type !== undefined && column.type !== fixed.type)) throw new Error(`${config.id}: la columna de auditoría ${column.field} sólo admite cambiar label, ancho y orden.`);
     return { ...fixed, ...column, widget: fixed.widget, avatarField: fixed.avatarField, type: fixed.type, ...capabilities } as ListColumn;

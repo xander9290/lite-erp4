@@ -51,8 +51,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   y ajustarse al contrato actual de displayName. Presentación acordada: ruta
   raíz / ... / categoría, conservando name local editable. Validar el máximo
   también al mover ramas con descendientes, además de impedir ciclos; nunca
-  truncar silenciosamente una ruta más profunda. Implementación y verificaciones
-  pendientes en docs/estado-proyecto.md.
+  truncar silenciosamente una ruta más profunda. Implementado y confirmado por
+  el usuario en desarrollo Windows; alcance en docs/estado-proyecto.md.
 
 - Almacenes por empresa activa (2026-11-29): InventoryWarehouse conserva nombre,
   código único por companyId, empresa obligatoria y activo; type se retiró mediante
@@ -271,15 +271,19 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Maduración continua del framework
 
-- Primera prioridad pendiente (2026-11-30): búsqueda por componentes de la
-  identidad presentada con displayName, Product como piloto. Declaración explícita
-  de campos de búsqueda; filtro Contiene de la columna de identidad sobre SKU O
-  nombre y verificación de buscador general/selector Many2one. No consultar el
-  formateador ni prometer búsqueda exacta de la cadena concatenada. Conservar
-  permisos, reglas, consultas SQL/paginación y compatibilidad opt-in. Antes de
-  seguir con presentación o capacidades de negocio, retomar el
-  [plan y aceptación](docs/ideas/busqueda-identidad-modelos.md). Sólo registrado,
-  no implementado por la petición de guardar progreso.
+- Búsqueda de identidad implementada (2026-11-30): identitySearchFields opt-in
+  fija 1–6 Text locales públicos/persistentes/consultables; Product usa sku/name.
+  Nombre → Contiene, búsqueda general y lookup usan OR sobre los mismos campos,
+  texto literal completo e insensible a mayúsculas; no concatenado ni palabras
+  repartidas. Columna SKU y displayName:false mantienen filtros propios; URLs
+  sin identity conservan su semántica anterior. Rechazar búsquedas si falta lectura
+  de un componente. Sin SQL ni activación en otros modelos por anticipación.
+  Contrato y evidencia en [búsqueda de identidad](docs/ideas/busqueda-identidad-modelos.md).
+- Many2one candidateDomain (2026-11-30) limita sólo buscador/modal/páginas de
+  candidatos; ID/lote y filtros de colección conservan históricos legibles.
+  Constantes/empresa, sin draft/record; no sustituye domain ni constraints.
+  Product.uomId ofrece activas; servidor rechaza asignaciones nuevas inactivas
+  y permite conservar la previa. Contrato en [dominios](docs/dominios-modelos.md).
 
 - Acciones de formulario tipadas (2026-11-22): FormButton exige ModelActionReference
   generada (`action={ModeloActions.confirmar}`), no strings. Contratos en

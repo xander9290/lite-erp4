@@ -1,87 +1,76 @@
 # Búsqueda de la identidad de modelos
 
-Estado: pendiente de implementación, primera prioridad acordada el 2026-11-30.
+Estado: implementado el 2026-11-30 en Mac, con Product como piloto. Prioridad
+acordada ese mismo día; sustituye el plan inicial guardado en Windows.
 
-## Problema y comportamiento actual
+## Problema resuelto
 
-Product muestra `[SKU] Nombre` mediante displayName, pero el filtro de la columna
-Nombre consulta sólo name. Por tanto, Nombre contiene `-001` no encuentra un
-producto cuyo SKU contiene ese texto. Esta diferencia entre presentación y
-consulta está confirmada por código y por capturas del usuario.
+Product presenta `[SKU] Nombre`, pero Nombre → Contiene consultaba sólo name.
+Por eso `-001` no encontraba un SKU TAL-001. Ahora la columna de identidad busca
+por cualquiera de sus componentes, manteniendo la etiqueta canónica del servidor.
 
-Product ya declara searchable:true en name y sku. La búsqueda general y el
-lookup del servicio consumen searchFields; esto no convierte el filtro de una
-columna en una búsqueda por ambos campos ni permite consultar el formateador.
-Las pruebas completas de búsqueda general/selector por SKU siguen pendientes.
+## Contrato implementado
 
-## Objetivo y primer alcance
+```ts
+readonly identitySearchFields = ["sku", "name"] as const;
+```
 
-Capacidad reutilizable del framework, opt-in por modelo, con Product como piloto.
-Buscar productos por SKU o nombre desde un mismo control, mostrando siempre
-su identidad canónica. Prioridad motivada por la selección rápida de productos
-en futuras cotizaciones/facturas; no crear esos módulos para probar la capacidad.
+- Opt-in del modelo independiente de displayFields. Entre uno y seis Text locales
+  persistentes, públicos y consultables, sin repetir. No admite sensibles,
+  writeOnly, readOnly, related, compute, searchable:false ni list:false.
+- defineModule deriva searchFields de esa declaración y rechaza políticas
+  contradictorias. Búsqueda general y lookup comparten exactamente los campos.
+- La columna textual name/id que muestra la identidad ofrece sólo Contiene.
+  El cliente publica identity:true; el servidor valida el modelo, columna,
+  operación y campos fijados por el contrato. No recibe expresiones SQL del cliente.
+- Busca el texto literal completo en sku O name, sin distinguir mayúsculas.
+  `TAL-001`, `-001`, `001` y `eléctrico` encuentran el mismo producto. Un nombre
+  completo con espacios también funciona; no reparte palabras entre componentes.
+- SKU conserva su filtro local; name con displayName:false conserva el anterior.
+  URLs previas sin identity mantienen la consulta original. Sin opt-in no cambian
+  los modelos ni el lookup anterior que separa palabras.
+- Si falta lectura de algún componente, la UI deshabilita el filtro y el servidor
+  rechaza búsqueda/filtro, sin reducir silenciosamente el conjunto de campos.
+- El predicado se combina por AND con permisos, reglas, dominios y demás filtros
+  dentro de la consulta autorizada, antes de contar/paginar/agrupar/exportar.
+  No se filtran catálogos descargados en React.
 
-1. Declarar explícitamente los campos persistentes Text locales consultables
-   para la identidad, junto al contrato de displayName. La sintaxis concreta
-   queda por diseñar; no inferirla del cuerpo del método ni adoptar todas las
-   dependencias de displayFields automáticamente.
-2. Conectar el filtro de la columna que presenta esa identidad con dichos
-   campos. Primera operación: Contiene, combinada por OR entre sku/name.
-   Los demás filtros de columna mantienen su campo propio; no ampliar filtros
-   que presentan explícitamente el valor local con displayName:false.
-3. Verificar búsqueda general y lookup Many2one con la misma política explícita
-   de campos. Reutilizar la infraestructura actual; revisar si hace falta ajustar
-   contratos sin introducir dos configuraciones contradictorias para el modelo.
-4. Definir cómo la UI publica los operadores válidos para ese filtro. No mantener
-   operadores habilitados sin semántica implementada. Igualdad, negaciones,
-   vacío/no vacío y búsqueda de múltiples palabras necesitan definición y
-   pruebas antes de incorporarse a esta nueva capacidad.
-5. Actualizar contratos, pruebas y documentación; comprobar Product antes de
-   proponer activarlo en Uom/Category.
+Contrato completo en [Nombres de presentación](../nombres-presentacion.md).
+No requiere cambios físicos: orm:sync -- product --plan mostró diff SQL vacío.
+No se modificaron bindings/hashes a mano ni se habilitó transfer en Product.
 
-## Autorización, compatibilidad y límites
+## Candidatos de unidad de medida
 
-- Configuración fijada y validada en servidor. El navegador no elige campos,
-  expresiones SQL ni la función de presentación.
-- Campos publicados, no sensibles y legibles para el actor. Definir el rechazo
-  o deshabilitación de filtros con dependencias restringidas sin permitir inferir
-  valores ocultos ni omitir autorización por campo.
-- Predicados dentro de la consulta autorizada, combinados con reglas, dominios
-  y otros filtros. Conteos y paginación deben corresponder al mismo predicado;
-  no descargar todos los registros para filtrar en React.
-- Sin opt-in, conservar el contrato anterior, URL y comportamiento de consultas
-  existentes. Revisar validación de URLs/estado de filtros y exportación por
-  filtros para evitar discrepancias entre clientes y servidor.
-- No requiere cambios físicos de base de datos. Revisar qué artefactos generados
-  deben actualizarse al modificar el contrato; no editar bindings/hashes a mano.
-- Fuera del primer alcance: buscar exactamente la cadena concatenada
-  `[TAL-001] Taladro eléctrico`, evaluar JavaScript de displayName en SQL, rutas
-  relacionales arbitrarias y ordenar/agrupar por el texto calculado.
+Product.uomId usa `candidateDomain: d => d.eq("active", true)`. El buscador/modal
+sólo ofrecen activas; ID/lote conservan las selecciones históricas legibles.
+La constraint existente permite mantener la Uom inactiva previa y rechaza nuevas
+asignaciones. Este filtro de candidatos no convierte la inactividad en un dominio
+de validez permanente. [Contrato](../dominios-modelos.md#filtro-exclusivo-de-candidatos-many2one).
 
-## Criterios de aceptación
+## Evidencia y límites
 
-- Product: Contiene `TAL-001`, `001` o `Taladro` en la columna de identidad
-  encuentra el producto correcto; una búsqueda sin coincidencias devuelve cero.
-- El filtro explícito de SKU sigue consultando sólo sku; la presentación local
-  de Nombre con displayName:false conserva su filtro original.
-- Búsqueda general y selector Many2one encuentran por SKU/nombre sin elegir
-  manualmente un campo y muestran `[SKU] Nombre`. Probar coincidencias parciales,
-  mayúsculas/minúsculas y resolución por ID al reabrir.
-- Filtros combinados, reglas, permisos por campo, conteos, paginación y retorno
-  desde formulario permanecen correctos. Peticiones manipuladas no amplían campos.
-- Modelo sin opt-in y otras presentaciones conservan su comportamiento.
-- Pruebas focalizadas de contrato/compilación de filtros/servicio y una integración
-  aislada del selector con fixtures, sin introducir cotizaciones ni facturación.
-  TypeScript y ESLint pertinentes aprobados. Comprobación visual con datos de
-  prueba para reproducir y cerrar el caso aportado por el usuario.
+Comprobaciones del 2026-11-30 en esta Mac:
 
-## Punto de entrada al retomar
+- Pruebas focalizadas de identidad y candidateDomain: validación del contrato,
+  campos privados/no publicados, operadores y flags manipulados, filtro raw,
+  URL, proyección cliente y generación de metadatos.
+- `npm run test:product-search:integration`: aprobada en schema PostgreSQL aleatorio
+  desechable, generado desde Prisma y retirado al terminar. Fixture no admin,
+  regla de registros, general/lookup/filtro por SKU y nombre, etiquetas canónicas,
+  resolución por ID, conteos/páginas, filtros combinados y consulta usada por
+  exportación. También desactiva una Uom usada: no aparece como candidata, se
+  resuelve por ID, permite edición histórica y rechaza una asignación nueva.
+  No modifica filas ni migraciones del ERP.
+- Navegador en `/sample#identity-search`, datos ficticios: Nombre ofrece sólo
+  Contiene; `-001` deja TAL-001, el selector encuentra `tal-001`, la búsqueda de
+  Uom ofrece Pieza y reabrir por ID conserva Caja inactiva. Sin sesión ERP ni
+  escritura de productos reales. Las comprobaciones SQL corresponden a la
+  integración anterior; la demo usa acciones de servidor con datos en memoria.
+- TypeScript, ESLint y suites finales: alcance/resultados en
+  [continuidad](../estado-proyecto.md).
 
-Leer este plan y el estado vigente; confirmar Git/fuentes antes de modificar.
-Revisar src/lib/modules/define.ts, config.ts, collection.ts y registry.ts;
-src/lib/orm/service.ts y su lookup; src/lib/list/types.ts, query.ts, filters.ts
-y los controles de filtros de ListView. Verificar los contratos generados y
-proveedores que reutilizan esos tipos. Priorizar un diseño mínimo antes de editar.
-
-Contrato vigente: [Nombres de presentación](../nombres-presentacion.md).
-Continuidad: [Estado del proyecto](../estado-proyecto.md).
+Fuera del alcance: buscar literalmente la cadena concatenada `[TAL-001] Taladro
+eléctrico`, ejecutar el formateador en SQL, igualdad/negaciones/vacío de identidad,
+rutas relacionales arbitrarias y ordenar/agrupar por el texto calculado.
+No se activó en Uom/Category, ni se crearon cotizaciones/facturas para probarlo.
+Las decisiones de categoría inactiva/unicidad por padre siguen pendientes.

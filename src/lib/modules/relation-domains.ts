@@ -24,6 +24,14 @@ export function validateModuleDomains(definitions: readonly ModuleDefinition[]) 
     validateRelationDomain(relation.domain, queryDomainMetadata(target), entry.metadata);
     if (domainDependencies(relation.domain).some(name => !entry.clientFields.includes(name))) throw new Error(`${entry.id}.${relation.field}: dependencia no publicada.`);
   }
+  for (const definition of definitions) for (const entry of definition.models) for (const [name, field] of Object.entries(entry.metadata)) {
+    if (field.kind !== "many2one" || !field.candidateDomain) continue;
+    const target = models.get(field.target);
+    const owner = entry.extensions.find(extension => extension.fields.includes(name))?.module ?? entry.module;
+    const depends = definitions.find(module => module.id === owner)?.application.depends ?? [];
+    if (!target || target.module !== owner && target.module !== nativeModule && !depends.includes(target.module)) throw new Error(`${entry.id}.${name}: candidateDomain requiere destino registrado y depends.`);
+    validateRelationDomain(field.candidateDomain, queryDomainMetadata(target), entry.metadata);
+  }
   return definitions;
 }
 

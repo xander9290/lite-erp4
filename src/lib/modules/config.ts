@@ -78,6 +78,7 @@ export type ModelClientConfig = {
   readonly lookups: Readonly<Record<string, string>>;
   /** Business actions published with `@action` (name and label only). */
   readonly actions: readonly import("../orm/action-parameters").ClientModelAction[];
+  readonly identitySearchFields?: readonly string[];
   readonly list: {
     readonly fields: readonly string[];
     readonly searchFields: readonly string[];

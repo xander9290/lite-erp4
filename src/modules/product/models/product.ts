@@ -46,6 +46,7 @@ export class Product extends Model {
     required: true,
     onDelete: "Restrict",
     tracking: true,
+    candidateDomain: d => d.eq("active", true),
   });
   categoryId = Fields.Many2one("ProductCategory", {
     label: "Categoría",
@@ -55,6 +56,7 @@ export class Product extends Model {
   active = Fields.Boolean({ label: "Activo", default: true, tracking: true });
 
   readonly displayFields = ["sku", "name"];
+  readonly identitySearchFields = ["sku", "name"];
 
   displayName(record: DisplayRecord<Product, "sku" | "name">): string {
     return `[${record.sku}] ${record.name}`;

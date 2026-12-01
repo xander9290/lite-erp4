@@ -11,6 +11,7 @@ import { compileModelMethods } from "./reactions";
 import { decoratedMethods, type ReactionDeclaration, type ConstraintDeclaration } from "./decorators";
 import type { ReactionContext } from "./reactions";
 import { displayFieldPaths, displayRelation, normalizeDisplayName, projectDisplayRecord } from "./display";
+import { identitySearchFields } from "./identity-search";
 
 const modelTag = Symbol("orm.model");
 
@@ -22,6 +23,7 @@ export abstract class Model {
   readonly preview?: Readonly<Record<string,Field>>;
   readonly displayRelations?:Readonly<Record<string,{name:string;fields:Readonly<Record<string,Field>>;metadata:Readonly<Record<string,FieldMetadata>>;schema:z.ZodType}>>;
   readonly displayFields?: readonly string[];
+  readonly identitySearchFields?: readonly string[];
   /** Required persistent fields forming a database-enforced compound identity. */
   readonly uniqueTogether?: readonly (readonly string[])[];
   displayName?(record: Readonly<Record<string, unknown>>): string;
@@ -57,7 +59,7 @@ export function defineModel<C extends Constructor>(Declaration: C, options: Mode
   const metadata: Record<string, FieldMetadata> = {};
   const shape: Record<string, z.ZodType> = {};
   for (const [name, value] of Object.entries(instance)) {
-    if (["displayFields","onchange","constraints","preview","displayRelations","uniqueTogether"].includes(name)) continue;
+    if (["displayFields","identitySearchFields","onchange","constraints","preview","displayRelations","uniqueTogether"].includes(name)) continue;
     if (typeof value === "function") continue;
     if (isMany2many(value)) {
       if (!/^[a-z][A-Za-z0-9]*$/.test(name) || reservedFields.has(name)) throw new Error(`Nombre Many2many inválido: ${name}.`);
@@ -91,6 +93,7 @@ export function defineModel<C extends Constructor>(Declaration: C, options: Mode
   const methods=compileModelMethods(instance,fields,relatedFields,computedFields,Object.keys({ ...one2manyFields, ...many2manyFields }));
   if(methods.display && instance.displayFields) throw new Error("Usa displayFields o @displayName, no ambos.");
   const displayKeys = displayFieldPaths(metadata, methods.display?.fields ?? instance.displayFields);
+  const identityFields = identitySearchFields(metadata, instance.identitySearchFields);
   const actions = compileActions(options.name, instance, decoratedMethods(instance).actions);
   // Runtime collection filters precisely the descriptor keys represented by Shape.
   const schema = z.strictObject(shape as Shape<InstanceType<C>>);
@@ -103,6 +106,7 @@ export function defineModel<C extends Constructor>(Declaration: C, options: Mode
     schema, formSchema, many2manyFields: Object.freeze(many2manyFields), one2manyFields: Object.freeze(one2manyFields) as Readonly<Record<string, One2manyField>>,
     childCollections: Object.freeze(childCollections) as Readonly<Record<string, ChildCollectionMetadata>>,
     displayFields: displayKeys,
+    ...(identityFields ? { identitySearchFields: identityFields } : {}),
     displayRelations:(instance.displayRelations??{}) as InstanceType<C> extends {displayRelations:infer R}?R:Record<never,never>,
     reactionRules: methods.rules,
     previewFields: methods.preview,

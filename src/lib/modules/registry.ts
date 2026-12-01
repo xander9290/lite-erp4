@@ -141,6 +141,9 @@ export async function relationLookup(model: string, field: string, actor: ModelA
   const target = getModuleModel(lookupTargets(found.entry)[field])!.entry;
   return prisma.$transaction(async tx => {
     const where = relation && !envelope.filter ? relationDomainWhere(found.entry, target, relation.domain, envelope.draft, { ...envelope.record, company: await actorCompany(tx, actor) }) : undefined;
+    const fieldMetadata = found.entry.metadata[field];
+    const candidateDomain = !envelope.filter && !envelope.request.id && !envelope.request.ids && fieldMetadata?.kind === "many2one" ? fieldMetadata.candidateDomain : undefined;
+    const candidateWhere = candidateDomain ? relationDomainWhere(found.entry, target, candidateDomain, {}, { company: await actorCompany(tx, actor) }) : undefined;
     // Resolve the source before entering the target's relational read scope.
     if (envelope.record?.id) {
       const source = await modelService(found.entry.id).lookupInTransaction(tx, actor, { id: envelope.record.id });
@@ -150,7 +153,7 @@ export async function relationLookup(model: string, field: string, actor: ModelA
       const policy = projectElementAccess(found.entry, await readActorElementPolicies(tx, actor), modules.flatMap(module => module.models));
       if (!policy.canRead([field, ...(relation && !envelope.filter ? domainDependencies(relation.domain) : [])])) throw new AccessError("DENIED");
       const service = modelService(target.id);
-      const candidates = await service.lookupInTransaction(tx, actor, envelope.request, where);
+      const candidates = await service.lookupInTransaction(tx, actor, envelope.request, where && candidateWhere ? { AND: [where, candidateWhere] } : where ?? candidateWhere);
       if (!envelope.request.id && !envelope.request.ids) return candidates;
       // Resolving saved selections preserves readable labels even when the domain changed.
       const selections = await service.lookupInTransaction(tx, actor, envelope.request);
@@ -404,6 +407,7 @@ export function modelClientConfig(id: string, access?: CapabilityActor, nested =
       return [name, target.id];
     })) } : {}) })),
     list: { fields: entry.list.fields, searchFields: entry.list.searchFields, sortable: entry.list.sortable ?? [], groupable: entry.list.groupable ?? [], filterable: entry.list.filterable ?? [] },
+    ...(contract.identitySearchFields ? { identitySearchFields: contract.identitySearchFields } : {}),
     view: entry.view,
     collectionViews: entry.collectionViews,
     // Plain JSON: omit absent options instead of sending undefined.

@@ -33,11 +33,26 @@ Es metadata de lectura: no añadirla a list.fields, clientFields, RHF, payloads 
 Las operaciones de búsqueda/filtro/orden/agrupación siguen las políticas y campos
 persistentes publicados; el texto calculado no se convierte en una capacidad SQL.
 
-Primera prioridad pendiente desde 2026-11-30: declarar campos Text locales para
-buscar los componentes de la identidad y conectar el filtro Contiene de esa
-columna, con Product como piloto (sku/name). También verificar búsqueda general
-y lookup por ambos campos. No está implementado ni habilita consultar la cadena
-concatenada. Alcance y aceptación en
+Desde 2026-11-30, el modelo puede declarar `readonly identitySearchFields =
+["sku", "name"] as const`, como Product. Es un opt-in independiente de
+displayFields: entre uno y seis campos Text locales persistentes, publicados,
+consultables y no sensibles. La búsqueda general y lookup usan exactamente esos
+campos; una política searchFields/searchable contradictoria se rechaza al registrar.
+
+La columna textual name/id que presenta la identidad ofrece sólo **Contiene**.
+Busca el texto literal completo, sin distinguir mayúsculas, en cualquiera de los
+componentes mediante OR. `-001` encuentra `[TAL-001] Taladro eléctrico`; no se
+busca el resultado concatenado del formateador ni palabras repartidas entre campos.
+La UI publica `identity: true` en ese filtro. El servidor valida modelo, columna,
+operador y lectura de todos los componentes antes de consultar. Si alguno no es
+legible, deshabilita el filtro y rechaza búsquedas manipuladas, sin inferir datos.
+
+Otros filtros conservan su campo: SKU consulta sku y `displayName: false` mantiene
+name local. URLs previas sin identity conservan el significado anterior; volver a
+aplicar desde la columna de identidad usa el contrato nuevo. Modelos sin opt-in
+conservan búsqueda y lookup anteriores. Conteos, páginas, grupos y exportación
+usan el predicado autorizado en servidor; no hay columna SQL nueva ni búsqueda
+sobre JavaScript. Demo ficticia `/sample#identity-search` y evidencia en
 [Búsqueda de identidad](ideas/busqueda-identidad-modelos.md).
 
 El servicio calcula nombres para la página/rama autorizada antes de proyectar el DTO.

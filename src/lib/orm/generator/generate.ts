@@ -40,7 +40,8 @@ export function fieldExpression(field: FieldMetadata) {
   if (field.kind === "selection") return `Fields.Selection(${quote(field.choices)}, ${quote(common)})`;
   if (field.kind === "datetime") return `Fields.DateTime(${quote(common)})`;
   const options = quote({ ...common, onDelete: field.onDelete });
-  return `Fields.Many2one(${quote(field.target)}, ${field.domain ? options.slice(0, -1) + `,"domain": () => (${quote(field.domain)})}` : options})`;
+  const domains = (["domain", "candidateDomain"] as const).filter(key => field[key]).map(key => `,"${key}": () => (${quote(field[key])})`).join("");
+  return `Fields.Many2one(${quote(field.target)}, ${domains ? options.slice(0, -1) + domains + "}" : options})`;
 }
 
 function clientSource({ model, clientFields }: GenerationModel) {

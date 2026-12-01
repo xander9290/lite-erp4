@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { sequenceConfig, type SequenceOptions, type SequenceConfig } from "./sequence";
 import { IMAGE_URL_MAX_LENGTH, imageUrlSchema, validateImageFolder } from "../uploads/image-policy";
-import { declareRelationDomain, type RelationDomain, type DomainExpression } from "./domain-builder";
+import { declareRelationDomain, domainDependencies, domainUsesRecordId, type RelationDomain, type DomainExpression } from "./domain-builder";
 
 const many2manyTag = Symbol("orm.many2many");
 export type Many2manyMetadata = {
@@ -73,7 +73,7 @@ export type FieldMetadata = CommonMetadata & (
   | { readonly kind: "selection"; readonly choices: readonly SelectionOption[] }
   | { readonly kind: "datetime" }
   // Cascade is internal: only the companion link of a model extension uses it (never Fields.Many2one).
-  | { readonly kind: "many2one"; readonly target: string; readonly onDelete: "Restrict" | "SetNull" | "Cascade"; readonly domain?: DomainExpression }
+  | { readonly kind: "many2one"; readonly target: string; readonly onDelete: "Restrict" | "SetNull" | "Cascade"; readonly domain?: DomainExpression; readonly candidateDomain?: DomainExpression }
 );
 type FieldDetails<T = FieldMetadata> = T extends FieldMetadata ? Omit<T, keyof CommonMetadata> : never;
 
@@ -159,7 +159,7 @@ type TextOptions = NullableOptions<string> & { sequence?: SequenceOptions; minLe
 type ImageOptions = NullableOptions<string> & { maxLength?: number; compute?: string } & ({ folder: string; related?: string } | { related: string; folder?: string } | { compute: string; folder?: string; related?: string });
 type IntegerOptions = NullableOptions<number> & { min?: number; max?: number; compute?: string };
 type BooleanOptions = Omit<CommonOptions, "required"> & { default?: Default<boolean> };
-type Many2oneOptions = NullableOptions<string> & { onDelete?: "Restrict" | "SetNull"; domain?: RelationDomain };
+type Many2oneOptions = NullableOptions<string> & { onDelete?: "Restrict" | "SetNull"; domain?: RelationDomain; candidateDomain?: RelationDomain };
 
 /**
  * Read-only relation (`Fields.One2many(target, { inverse, readonly: true })`): children shown as
@@ -280,14 +280,16 @@ export const Fields = Object.freeze({
 
   One2many: one2many,
 
-  Many2one<const O extends Many2oneOptions = Record<never, never>>(target: string, options: O & { domain?: RelationDomain } = {} as O): Field<string | null, RequiredValue<string, O>> {
-    checkOptions(options, ["onDelete", "domain"]);
+  Many2one<const O extends Many2oneOptions = Record<never, never>>(target: string, options: O & { domain?: RelationDomain; candidateDomain?: RelationDomain } = {} as O): Field<string | null, RequiredValue<string, O>> {
+    checkOptions(options, ["onDelete", "domain", "candidateDomain"]);
     if (!/^[A-Z][A-Za-z0-9]*$/.test(target)) throw new Error("Many2one necesita el nombre de un modelo, por ejemplo Partner.");
     const onDelete = options.onDelete ?? "Restrict";
     if (!["Restrict", "SetNull"].includes(onDelete) || (options.required && onDelete === "SetNull")) throw new Error("La política de borrado no es compatible con esta relación.");
     const value = z.string({ error: `${options.label ?? target}: selecciona un registro.` }).min(1, `${options.label ?? target}: selecciona un registro.`).max(100);
     const schema = z.string().nullable().transform(id => nullableString(id?.trim() ?? null)).pipe(options.required ? value : value.nullable());
     const domain = declareRelationDomain(options.domain);
-    return makeField(schema as z.ZodType<RequiredValue<string, O>, string | null>, options, null, { kind: "many2one", target, onDelete, ...(domain ? { domain } : {}) });
+    const candidateDomain = declareRelationDomain(options.candidateDomain);
+    if (candidateDomain && (domainDependencies(candidateDomain).length || domainUsesRecordId(candidateDomain))) throw new Error("candidateDomain no admite referencias a borrador ni al registro actual.");
+    return makeField(schema as z.ZodType<RequiredValue<string, O>, string | null>, options, null, { kind: "many2one", target, onDelete, ...(domain ? { domain } : {}), ...(candidateDomain ? { candidateDomain } : {}) });
   },
 });

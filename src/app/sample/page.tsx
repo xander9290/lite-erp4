@@ -36,6 +36,7 @@ import CapabilitiesSample from "./CapabilitiesSample";
 import AuditSample from "./AuditSample";
 import ListGroupingSample from "./ListGroupingSample";
 import ModelDisplayNameSample from "./ModelDisplayNameSample";
+import IdentitySearchSample from "./IdentitySearchSample";
 import ImageCollectionsSample from "./ImageCollectionsSample";
 import BadgeCollectionsSample from "./BadgeCollectionsSample";
 
@@ -93,6 +94,7 @@ export default function PageSample() {
             <a className="btn btn-sm btn-outline" href="#field-many2one">FieldMany2One</a>
             <a className="btn btn-sm btn-outline" href="#relation-dropdown">Dropdown adaptable</a>
             <a className="btn btn-sm btn-outline" href="#model-display-name">Nombre desde el modelo</a>
+            <a className="btn btn-sm btn-outline" href="#identity-search">Búsqueda por SKU o nombre</a>
             <a className="btn btn-sm btn-outline" href="#field-relation-tag">FieldRelationTag</a>
             <a className="btn btn-sm btn-outline" href="#many2many-model">Many2many</a>
             <a className="btn btn-sm btn-outline" href="#model-sequences">Folios</a>
@@ -134,6 +136,7 @@ export default function PageSample() {
         <Many2OneSample />
         <RelationDropdownSample />
         <ModelDisplayNameSample />
+        <IdentitySearchSample />
         <RelationTagSample />
         <Many2manySample />
         <SequenceSample />

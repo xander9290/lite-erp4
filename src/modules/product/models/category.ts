@@ -22,7 +22,7 @@ export class Category extends Model {
     tracking: true,
   });
   parentId = Fields.Many2one("ProductCategory", {
-    label: "Categiría superior",
+    label: "Categoría superior",
     tracking: true,
     onDelete: "Restrict",
     domain: (d) => d.neq("id", d.record.id),

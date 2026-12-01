@@ -9,7 +9,8 @@ export const filterOperators: Record<ListDataType, readonly ListFilterOperator[]
   boolean: ["eq", "empty", "notEmpty"],
 };
 /** Relation IDs and selections support identity/emptiness, never textual label predicates. */
-export function columnFilterOperators(type: ListDataType, selection = false): readonly ListFilterOperator[] {
+export function columnFilterOperators(type: ListDataType, selection = false, identity = false): readonly ListFilterOperator[] {
+  if (identity) return ["contains"];
   return selection ? ["eq", "neq", "empty", "notEmpty"] : filterOperators[type];
 }
 
@@ -40,7 +41,8 @@ export function isListFilterShape(value: unknown): value is ListFilter {
     typeof filter.operator === "string" && Object.hasOwn(filterOperatorLabels, filter.operator) &&
     [filter.value, filter.to].every(value => value === undefined || (typeof value === "string" && value.length <= 120)) &&
     (filter.precision === undefined || filter.precision === "day" || filter.precision === "instant") &&
-    Object.keys(filter).every(key => ["field", "operator", "value", "to", "precision"].includes(key));
+    (filter.identity === undefined || filter.identity === true) &&
+    Object.keys(filter).every(key => ["field", "operator", "value", "to", "precision", "identity"].includes(key));
 }
 
 export function filterValueError(type: ListDataType, filter: ListFilter): string | null {
@@ -68,6 +70,7 @@ export function filterValueError(type: ListDataType, filter: ListFilter): string
 export function validateListFilters(config: ListConfig, filters: readonly ListFilter[]): string | null {
   if (filters.length > 12 || new Set(filters.map(filter => filter.field)).size !== filters.length) return "Usa un filtro por columna.";
   for (const filter of filters) {
+    if (filter.identity) return "Este proveedor no habilita filtros de identidad.";
     const column = config.columns.find(column => column.field === filter.field && column.filterable !== false);
     if (!column || !(listModels[config.model].fields as readonly string[]).includes(filter.field)) return "La columna del filtro no está habilitada.";
     const error = filterValueError(listColumnType(config.model, column), filter);
@@ -82,6 +85,7 @@ function atRelation(parts: string[], predicate: Record<string, unknown>): Record
 
 /** Compile a validated scalar predicate; relation paths use Prisma's to-one `is`. */
 export function compileColumnFilter(type: ListDataType, filter: ListFilter, nullable = false, optionalRelations: readonly string[] = []): Record<string, unknown> {
+  if (filter.identity) throw new Error("El filtro de identidad requiere su política autorizada.");
   const error = filterValueError(type, filter);
   if (error) throw new Error(error);
   const parts = filter.field.split(".");

@@ -70,9 +70,10 @@ cuatro niveles) y Productos/Servicios con SKU único, imagen opcional, unidad
 obligatoria y categoría opcional, compartidos entre empresas. Instalación y
 comprobaciones funcionales confirmadas por el usuario en desarrollo Windows;
 alcance y pendientes en [continuidad](docs/estado-proyecto.md). No asumir activación
-en otras máquinas. Primera prioridad pendiente: [búsqueda por componentes de la
-identidad mostrada](docs/ideas/busqueda-identidad-modelos.md), para consultar SKU
-o nombre desde el filtro de identidad y verificar la selección de productos.
+en otras máquinas. Implementada la [búsqueda por componentes de la
+identidad mostrada](docs/ideas/busqueda-identidad-modelos.md): Product consulta SKU
+o nombre desde Nombre → Contiene, búsqueda general y selector. El selector de
+unidad ofrece activas y conserva las unidades inactivas previamente vinculadas.
 Sin movimientos, existencias ni conversiones implementados todavía.
 
 La transición conserva contactos antiguos como archivo histórico y prepara una

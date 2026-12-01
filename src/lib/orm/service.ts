@@ -41,6 +41,7 @@ import type { ActionContext, ModelAction } from "./model";
 import { nestedWrite, readOnlyEnvironment, unavailableEnvironment, withFrame, type EnvironmentDomain, type ModelEnvironment, type ModelEnvironmentModel } from "./environment";
 import { domainBuilder, domainDependencies, domainUsesRecordId, snapshotDomain, resolveDomain, type DomainExpression } from "./domain-builder";
 import { displayProjectionPaths } from "./display";
+import { identitySearchFields, assertIdentitySearchPolicy } from "./identity-search";
 import { modelDisplayName, resolveDisplayNames } from "./display.server";
 
 import { parseActionParameters } from "./action-parameters";
@@ -52,6 +53,7 @@ import { hasPrivateFields, type ModelElementAccess } from "../access/element-pol
 
 const conflict = "El registro cambió desde que lo abriste. Recarga sus datos antes de guardar.";
 type Contract<T extends Record<string, unknown>> = CollectionComputed & {
+  readonly identitySearchFields?: readonly string[];
   readonly uniqueTogether?: readonly (readonly string[])[];
   readonly computedFields?:Readonly<Record<string,Field>>;
   readonly many2manyFields?: Readonly<Record<string, import("./fields").Many2manyField>>;
@@ -155,6 +157,7 @@ type ServicePresentation = {
 /** Admin-only baseline. The repository and list policy are fixed on the server, never selected by a client. */
 export function createModelService<T extends Record<string, unknown>>(model: Contract<T>, repository: ModelRepository<T>, presentation: ServicePresentation) {
   type Values = T & RecordIdentity;
+  const identityFields = identitySearchFields(model.metadata, model.identitySearchFields);
   const lines = presentation.lines ?? {};
   const many = model.many2manyFields ?? {};
   const hasRelationDomains = Object.values(model.metadata).some(field => field.kind === "many2one" && field.domain) || Object.values(many).some(field => field.many2many.domain);
@@ -183,6 +186,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
     columns: policy ? policy.fields.map(name => ({ ...(collectionMetadata[name] ? fieldColumn(name, collectionMetadata[name]) : { field: name, label: name, ...(auditAvatarField(name) ? { widget: "partner" as const, avatarField: auditAvatarField(name)! } : {}) }), sortable: policy.sortable?.includes(name) ?? false, groupable: policy.groupable?.includes(name) ?? false, filterable: policy.filterable?.includes(name) ?? false })) : presentation.columns!,
     searchFields: policy?.searchFields ?? presentation.searchFields!,
   };
+  assertIdentitySearchPolicy(identityFields, config.columns.map(column => column.field), config.searchFields);
   for (const [name, loader] of Object.entries(presentation.relations ?? {})) {
     // createBy (audit) is the creator Many2one to User, labelled by a fixed server provider.
     const creator = name === "createBy" && presentation.audit === true;
@@ -503,6 +507,15 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
         if (baseDomain) predicates.push(baseDomain);
         if (scope) predicates.push(scope);
         for (const filter of state.filters) {
+          if (filter.identity) {
+            const column = config.columns.find(column => column.field === filter.field && column.filterable !== false);
+            if (!identityFields || !column || !["name", "id"].includes(filter.field) || columnType(filter.field) !== "text" || filter.operator !== "contains" || filter.precision || filter.to !== undefined) throw new ModelValidationError("Este filtro de identidad no está habilitado.");
+            if (!elementPolicy.canRead(identityFields)) throw new AccessError("DENIED");
+            const error = filterValueError("text", filter);
+            if (error) throw new ModelValidationError(error);
+            predicates.push({ OR: identityFields.map(field => compileColumnFilter("text", { field, operator: "contains", value: filter.value })) });
+            continue;
+          }
           // Many2many (tags): membership/emptiness over the link table; IDs must be readable.
           if (Object.hasOwn(many, filter.field)) { predicates.push(await many2manyPredicate(tx, actor, filter)); continue; }
           const column = config.columns.find(column => column.field === filter.field && column.filterable !== false);
@@ -522,6 +535,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
           } else predicates.push(compileColumnFilter(type, filter, nullableCollection.has(filter.field) || (field ? !field.required : ["createBy", "createByUser.name"].includes(filter.field)), presentation.audit ? ["createByUser"] : []));
         }
         if (state.query) {
+          if (identityFields && !elementPolicy.canRead(identityFields)) throw new AccessError("DENIED");
           const search = config.searchFields.filter(field => elementPolicy.canRead([field]));
           if (!search.length) throw new AccessError("DENIED");
           predicates.push({ OR: search.map(field => compileColumnFilter("text", { field, operator: "contains", value: state.query })) });
@@ -682,7 +696,8 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
     if (domain) predicates.push(domain);
     if (request.id) predicates.push({ id: request.id });
     if (request.ids) predicates.push({ id: { in: request.ids } });
-    for (const word of request.query.trim().split(/\s+/).filter(Boolean)) {
+    if (request.query.trim() && identityFields && !policy.canRead(identityFields)) throw new AccessError("DENIED");
+    for (const word of (identityFields ? [request.query.trim()] : request.query.trim().split(/\s+/)).filter(Boolean)) {
       predicates.push(search.length ? { OR: search.map(field => ({ [field]: { contains: word.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } })) } : { id: { in: [] } });
     }
     const where = { AND: predicates };
