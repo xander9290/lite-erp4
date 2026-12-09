@@ -6,7 +6,95 @@ Documento de continuidad entre agentes y máquinas. Leer primero [AGENTS.md](../
 y [README](../README.md); contrastar este resumen con Git y el código relevante.
 Actualizar el estado vigente, evitando acumular una transcripción de sesiones.
 
-## Punto de retoma guardado (2026-12-09, Windows)
+## Punto de retoma guardado (2026-12-09, tras el ejercicio de traslado)
+
+- Flujo actual de envío/recepción activado en desarrollo Windows según la consulta
+  previa del historial. Ejercicio de apertura de 10 piezas a MXN 25, envío de 10 y
+  recepciones de 8 + 2 completado y confirmado por el usuario; evidencia manual,
+  sin inspección independiente ni consulta nueva de saldos por este guardado.
+- Corrección de columnas de Operaciones implementada: publicación explícita y
+  columnas compartidas con la vista. Verificaciones previas: test:inventory 13/13,
+  TypeScript y ESLint del alcance; el usuario pudo continuar el ejercicio.
+- Nuevo pendiente de pulido: **recibir varias líneas en una sola confirmación y
+  generar un documento por llegada**, conservando parciales y remanentes. Hoy la
+  recepción es por producto y cada ejecución genera su documento; con muchas
+  líneas resulta repetitivo. Propuesta y aceptación en
+  [recepción por documento](ideas/operaciones-inventario.md#pendiente-recepción-de-varias-líneas-por-documento-2026-12-09).
+  Registrar solamente, sin implementar ni cambiar la prioridad por este guardado.
+- Pendiente también la solicitud de abastecimiento iniciada por receptor hacia
+  emisor/matriz/CEDIS, con documentos visibles sólo entre las dos sucursales
+  participantes. Ninguna tercera debe descubrirlos por compartir matriz.
+- Se conservan pérdidas/recuperaciones, rechazo/retorno, cuarentena, devoluciones
+  vinculadas y correcciones sólo de valoración. Cargas masivas, valoración avanzada,
+  contabilidad y tutoría del framework continúan diferidas.
+- Rama `dev/inventory`: corrección de columnas y documentación con cambios locales
+  sin confirmar, incluidos los dos archivos nuevos de columnas/prueba. No se
+  realizó commit/push/producción. Compartir entre máquinas requiere autorización
+  de Git. Al retomar, contrastar este punto con Git y acordar el alcance del pulido.
+
+Verificación de este guardado: lectura de continuidad, contrato y Git;
+`git diff --check`. Sólo documentación, sin nuevos cambios de implementación,
+migraciones, consultas/escrituras a la BD ni repetición de pruebas funcionales.
+
+## Pendiente registrado: solicitud de traspaso desde receptor (2026-12-09)
+
+El usuario pide dejar pendiente la solicitud de abastecimiento iniciada por la
+sucursal receptora hacia otra sucursal emisora/matriz/CEDIS. Ambas participantes
+verán el avance y ejecutarán su etapa; las demás sucursales no deben descubrir
+solicitudes, traslados ni documentos vinculados, aunque compartan matriz.
+Hoy sólo origen inicia el traslado. Flujo y criterios propuestos en
+[solicitudes de traspaso](ideas/operaciones-inventario.md#pendiente-solicitudes-de-traspaso-iniciadas-por-el-receptor-2026-12-09).
+**Sólo documentado, sin implementación ni cambio de prioridad.** Al retomarlo,
+concretar estados, respuesta del emisor y permisos antes de implementar.
+Esta actualización sólo modifica documentación; `git diff --check`, sin pruebas
+funcionales nuevas, migraciones ni consultas/escrituras a datos del ERP.
+
+## Ejercicio de traslado entre sucursales completado (2026-12-09, Windows)
+
+El usuario solicita un ejercicio operativo guiado. Consulta nueva de sólo lectura
+a `_prisma_migrations`: las dos migraciones de tránsito figuran terminadas y sin
+rollback en la base local. El agente no las aplicó en esta comprobación; no se
+atribuye su ejecución ni se deduce una auditoría completa del esquema. Git estaba
+limpio al iniciar este ejercicio, a diferencia del guardado histórico siguiente.
+
+Ejercicio operativo realizado por el usuario y confirmado paso a paso mediante
+el chat, sin inspección independiente del agente: preparó tipos locales de clase
+Traslado, creó un producto físico y confirmó una apertura de 10 piezas a MXN 25
+en origen. Creó y programó el traslado entre sucursales de la misma matriz,
+envió las 10 piezas y, desde destino, recibió primero 8 y después las 2 restantes.
+Confirmó las comprobaciones indicadas: estado Completado, enviado/recibido 10,
+por llegar y pendiente en tránsito cero, 10 piezas en la ubicación de destino y
+promedio MXN 25 conservado. El recorrido incluyó los documentos locales de las
+recepciones de 8 y 2. Es evidencia manual reportada por el usuario, no consulta
+nueva a la BD ni garantía del saldo vigente en otra sesión/máquina.
+
+Este ejercicio cubre el envío completo y la recepción parcial sucesiva con el
+usuario que lo realizó; no amplía la evidencia manual a otros perfiles, envío
+parcial/backorder, concurrencia o resoluciones excepcionales. Las pruebas aisladas
+de implementación conservan su alcance propio más abajo. No se borraron ni
+revirtieron los documentos del ejercicio. Siguiente pendiente operativo:
+pérdidas/recuperaciones y rechazo/retorno; cuarentena, devoluciones vinculadas y
+correcciones sólo de valoración siguen después. Tutoría del framework aún diferida.
+
+Durante la preparación, el usuario mostró un error al abrir Operaciones:
+backorderOfId no publicado en la política de lista. Al añadir campos de tránsito,
+la derivación automática de los primeros 12 desplazó columnas que la vista seguía
+solicitando; TypeScript/build no detectan esa diferencia de metadatos en ejecución.
+Corregido con declaración explícita de columnas en el manifest, compartiendo las
+columnas visibles con OperationList en operation-columns.ts. Conserva origen/destino
+como columnas de consulta, dentro del límite de 12, y el rechazo de campos no
+publicados. Sin cambios de esquema ni permisos. Prueba de regresión con el manifest
+real y modelCollection; test:inventory 13/13, TypeScript y ESLint del alcance aprobados.
+`git diff --check` aprobado. Sin nueva integración de BD ni build para este ajuste
+de metadatos. El usuario continuó y confirmó el recorrido de apertura/traslado/
+recepciones después de esta corrección; sin nueva inspección visual del agente.
+
+Verificación de cierre de este ejercicio: confirmaciones del usuario, lectura de
+continuidad/Git y `git diff --check`. No se repitieron pruebas automatizadas ni
+consultas/escrituras a la BD por registrar los resultados. La consulta del
+historial de migraciones indicada arriba corresponde al inicio del ejercicio.
+
+## Punto de retoma anterior (2026-12-09, previo a comprobar la activación)
 
 - Envío/recepción entre sucursales implementados y verificados según el apartado
   siguiente; no están activados en la base del ERP.

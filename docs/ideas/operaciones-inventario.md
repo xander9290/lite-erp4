@@ -13,11 +13,77 @@ No asumir otras máquinas/producción; alcance propio descrito abajo.
 Conteos físicos implementados en código y comprobados en esquema aislado el
 2026-12-07; sus dos migraciones se aplicaron con aprobación en desarrollo Mac.
 
+## Pendiente: recepción de varias líneas por documento (2026-12-09)
+
+El usuario solicita dejar pendiente el pulido del flujo de recepción de traslados.
+Hoy Recibir producto confirma un solo producto y genera un documento local por
+ejecución. Con más de 10 líneas obliga a repetir el diálogo y fragmenta los
+documentos de una misma llegada; el límite actual del traslado sigue siendo 50
+productos, no 10. **Sólo documentado; no implementar por este registro.**
+
+Mejora propuesta: abrir una recepción del traslado que muestre todas las líneas
+con remanente enviado, capturar cuánto llegó de cada producto y confirmar el lote
+en un único documento local con varias líneas. Las líneas sin cantidad recibida
+en esa llegada conservan su remanente en tránsito; permitir recepciones parciales
+sucesivas. Mantener la recepción individual como alternativa para casos puntuales.
+Concretar al retomarlo los datos comunes de cabecera (ubicación/tipo local), los
+valores iniciales de captura y la experiencia de confirmación; no asumir que llegó
+todo ni confirmar automáticamente las cantidades pendientes.
+
+Criterios de aceptación: hasta el máximo vigente de 50 líneas, una confirmación
+por llegada y un solo documento con las cantidades positivas; validar producto,
+UdM y remanente de cada línea en servidor. Cantidades omitidas/cero no se convierten
+en recepción total ni generan movimientos. Actualizar stock, remanentes, previsiones,
+valoración de trazabilidad, revisiones e historial en una transacción Serializable:
+si falla una línea, revertir toda la recepción. Conservar AVCO/cantidad/valor de
+matriz, permisos exclusivos de participantes, documentos inmutables y rechazo de
+doble consumo concurrente. No incluye importación masiva de archivos.
+
+Oportunidad de simplificación: compartir validación/aplicación de remanentes entre
+recepción individual y por documento, evitando dos implementaciones del ledger.
+Aceptar sólo si ambas rutas conservan permisos, trazabilidad y atomicidad bajo
+pruebas de parciales, cantidades inválidas, fallo tardío y concurrencia. Diseño
+técnico, implementación y revisión de migraciones se harán cuando se retome.
+
+## Pendiente: solicitudes de traspaso iniciadas por el receptor (2026-12-09)
+
+Solicitud expresa del usuario: permitir que la sucursal/almacén receptor solicite
+mercancía a otra sucursal abastecedora, incluida la función de matriz/CEDIS, y que
+ésta vea y atienda la solicitud. Cualquiera de las sucursales puede asumir el papel
+de solicitante en documentos distintos. Hoy el traslado se prepara desde origen;
+la solicitud iniciada por destino **no está implementada**. Registrar solamente:
+sin nuevos modelos, permisos, migraciones ni cambios de operación por esta nota.
+
+Visibilidad acordada: exclusivamente las dos sucursales participantes, según
+sucursal activa y permisos, tanto para solicitud como para traslado y documentos
+vinculados. Una tercera sucursal no debe enterarse de lo solicitado a matriz/CEDIS
+por compartir matriz. No publicar su existencia mediante listas, búsquedas,
+selectores, contadores, accesos relacionados, auditoría ni URLs directas. Mantener
+el aislamiento vigente de saldos y catálogos; no ampliar reglas a toda la matriz.
+
+Flujo a concretar al retomarlo: solicitud del receptor → respuesta del emisor
+(aceptar, ajustar o rechazar) → traslado vinculado → envío/recepción existentes.
+Distinguir cantidades solicitadas, autorizadas, enviadas y recibidas. Precisar
+estados, permisos por etapa y tratamiento de ajustes/cancelaciones antes de
+implementar; solicitar por sí mismo no genera movimiento físico ni reserva.
+Concretar cómo se representa operativamente matriz/CEDIS respetando la jerarquía
+actual; esta nota no habilita operaciones sobre empresas raíz.
+
+Criterios de aceptación: ambos participantes ven el avance permitido; cada uno
+ejecuta sólo su etapa; una tercera sucursal no descubre los documentos por ninguna
+vía, incluido superusuario con otra sucursal activa; conservar trazabilidad y
+reutilizar envío/recepción, sin duplicar stock, valor ni pronóstico. Oportunidad
+de simplificación: vincular solicitud y coordinador existente, en lugar de crear
+otro ledger; aceptación: un solo efecto físico por ejecución y autorización de
+cada enlace. Pendiente sin prioridad nueva ni autorización de implementación.
+
 ## Diseño de traslados entre sucursales (2026-12-08)
 
 Diseño técnico preparado a petición del usuario para el siguiente caso operativo.
 El primer incremento de envío/recepción se implementó el 2026-12-09; sus dos
-migraciones están preparadas, **sin aprobación ni activación en el ERP**.
+migraciones figuran aplicadas en el historial de desarrollo Windows consultado
+posteriormente; el usuario completó el ejercicio de envío de 10 y recepción de
+8 + 2. No asumir activación en otras bases ni ampliar esa evidencia manual.
 Estado y pruebas vigentes en [continuidad](../estado-proyecto.md), uso y límites
 en [Inventory](../../src/modules/inventory/README.md#traslados-entre-sucursales).
 La recepción actual registra un producto por acción. Por llegar se conserva

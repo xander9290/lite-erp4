@@ -47,6 +47,20 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Cajón de aplicaciones
 
+- Recepción de traslados (2026-12-09): dejar pendiente el pulido para recibir
+  varias líneas en una sola confirmación y generar un documento por llegada,
+  conservando parciales/remanentes y la alternativa individual. Hoy se recibe un
+  producto por acción. Registrar solamente, sin implementar por esta decisión.
+  Alcance y aceptación en [operaciones](docs/ideas/operaciones-inventario.md#pendiente-recepción-de-varias-líneas-por-documento-2026-12-09).
+
+- Solicitudes de traspaso (2026-12-09): dejar como pendiente, sin implementar aún,
+  el inicio de solicitud por la sucursal receptora hacia la abastecedora/matriz/CEDIS.
+  Visibilidad de solicitud, traslado y documentos vinculados sólo para las dos
+  sucursales participantes, según sucursal activa y permisos; compartir matriz no
+  concede visibilidad a terceras. No revelar existencia mediante contadores,
+  búsquedas, auditoría ni enlaces directos. Flujo y criterios por concretar en
+  [operaciones](docs/ideas/operaciones-inventario.md#pendiente-solicitudes-de-traspaso-iniciadas-por-el-receptor-2026-12-09).
+
 - Conteos físicos (2026-12-07): clase count en Operation/OperationType/Movement,
   con Borrador→En conteo→Confirmado o Cancelado. Auxiliar/Administrador preparan,
   inician, reinician y cancelan; sólo Administrador confirma. Una ubicación interna

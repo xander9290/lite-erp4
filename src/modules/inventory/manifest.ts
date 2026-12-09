@@ -9,6 +9,7 @@ import { Location } from "./models/location";
 import { Warehouse } from "./models/warehouse";
 import { BranchTransfer } from "./models/branchtransfer";
 import { BranchTransferLine } from "./models/branchtransferline";
+import { operationColumns } from "./lib/operation-columns";
 import "server-only";
 import { defineModule } from "@/lib/modules/define";
 
@@ -35,7 +36,7 @@ export default defineModule({
     branchtransferline: BranchTransferLine,
 
     operationtype: OperationType,
-    operation: { model: Operation, documentTimeoutMs: 15000, views: { form: () => import("./views/OperationForm"), list: () => import("./views/OperationList") } },
+    operation: { model: Operation, documentTimeoutMs: 15000, list: { fields: [...operationColumns.map(column => column.field), "sourceLocationId", "destinationLocationId"] }, views: { form: () => import("./views/OperationForm"), list: () => import("./views/OperationList") } },
     operationline: OperationLine,
     stock: { model: Stock, views: { form: () => import("./views/LedgerForm"), list: () => import("./views/StockList") } },
     valuation: { model: Valuation, views: { form: () => import("./views/LedgerForm"), list: () => import("./views/ValuationList") } },

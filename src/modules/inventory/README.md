@@ -8,8 +8,10 @@ completo en [operaciones](../../../docs/ideas/operaciones-inventario.md).
 
 ## Traslados entre sucursales
 
-Implementados el 2026-12-09, pendientes de aprobación/aplicación de sus dos
-migraciones y revisión de interfaz en desarrollo. Ver [continuidad](../../../docs/estado-proyecto.md).
+Implementados el 2026-12-09. La consulta posterior del historial de desarrollo
+Windows confirma ambas migraciones aplicadas. El usuario completó y confirmó
+el ejercicio de envío de 10 piezas y recepciones de 8 + 2, conservando AVCO;
+evidencia manual y límites en [continuidad](../../../docs/estado-proyecto.md).
 
 1. En origen, abrir **Entre sucursales** y crear el traslado. Elegir un tipo local
    de clase Traslado, una ubicación interna de su almacén y un almacén receptor
@@ -43,6 +45,10 @@ a Stock.incoming por ubicación**. La lista de traslados y sus líneas son la co
 de esas previsiones. Máximo 50 productos únicos por traslado; la recepción actual
 captura un producto por acción. Selectores de ruta limitados a 200 opciones,
 con error explícito al exceder. No hay recepción masiva en este incremento.
+
+Pendiente de pulido registrado por el usuario: recibir varias líneas del traslado
+en una sola confirmación, con un documento por llegada y parciales conservados.
+Todavía sin implementar; [alcance y criterios](../../../docs/ideas/operaciones-inventario.md#pendiente-recepción-de-varias-líneas-por-documento-2026-12-09).
 
 Auxiliar/Administrador ejecutan su etapa con sólo su sucursal asignada. Consulta
 lee la proyección sin costos; los costos del documento/movimiento local mantienen
