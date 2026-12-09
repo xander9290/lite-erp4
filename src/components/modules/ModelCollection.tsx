@@ -64,7 +64,7 @@ function useCollectionInsertions(config: ModelClientConfig, view: CollectionView
 }
 
 export type { ModelColumn } from "@/lib/modules/collection";
-export type ModelCollectionProps = Pick<CollectionProps, "renderCard" | "titleField" | "subtitleField" | "headerActions" | "footer" | "className" | "pageSize" | "paramPrefix"> & {
+export type ModelCollectionProps = Pick<CollectionProps, "renderCard" | "titleField" | "subtitleField" | "headerActions" | "footer" | "className" | "pageSize" | "paramPrefix" | "recordHref" | "breadcrumbs"> & {
   config: ModelClientConfig;
   columns?: readonly ModelColumn[];
   view?: CollectionView;
@@ -85,7 +85,7 @@ export type ModelCollectionProps = Pick<CollectionProps, "renderCard" | "titleFi
 };
 
 /** Presentation only: shared publication, navigation and authorized data providers. */
-function CollectionBody({ config, columns: declared, view = config.view, title = config.label, create = true, open = true, delete: canDelete = true, movable = true, source: provider, renderCell, pageSize = 25, embedded = false, createDefaults, onCreate, onOpen, ...presentation }: ModelCollectionProps) {
+function CollectionBody({ config, columns: declared, view = config.view, title = config.label, create = true, open = true, delete: canDelete = true, movable = true, source: provider, renderCell, pageSize = 25, embedded = false, createDefaults, onCreate, onOpen, recordHref, breadcrumbs, ...presentation }: ModelCollectionProps) {
   const pathname = usePathname();
   const params = useSearchParams().toString();
   const returnTo = `${pathname}${params ? `?${params}` : ""}`;
@@ -117,8 +117,8 @@ function CollectionBody({ config, columns: declared, view = config.view, title =
     ...source.common, ...presentation, title, pageSize, filterLookups: source.provider.filterLookups,
     columns: source.columns, queryColumns: source.queryColumns, cardInsertions,
     createHref: create && capabilities.create ? `${source.common.createHref}?${new URLSearchParams({ ...screenQuery(config), ...Object.fromEntries(Object.entries(createDefaults ?? {}).map(([field, value]) => [`default_${field}`, value])), returnTo })}` : undefined,
-    recordHref: open ? screenHref(config, source.common.recordHref) : undefined,
-    breadcrumbs: embedded ? [] : [{ label: "Aplicaciones", href: "/erp" }, ...(config.application?.href === config.route
+    recordHref: open ? recordHref ?? screenHref(config, source.common.recordHref) : undefined,
+    breadcrumbs: embedded ? [] : breadcrumbs ?? [{ label: "Aplicaciones", href: "/erp" }, ...(config.application?.href === config.route
       ? [{ label: config.application.name }]
       : [{ label: config.application?.name ?? config.moduleName, href: config.application?.href ?? `/erp/${config.module}` }, { label: title }])],
   };

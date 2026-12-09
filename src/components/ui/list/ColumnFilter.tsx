@@ -26,7 +26,7 @@ function FilterPanel({ field, label, type, filter, onApply, options, lookup, ide
   const [to, setTo] = useState(temporal ? filterInputValue(filter?.to, filter?.precision ?? "day", filter?.precision === "day") : filter?.to ?? "");
   const [error, setError] = useState<string | null>(null);
   const needsValue = operator !== "empty" && operator !== "notEmpty";
-  const inputType = temporal ? precision === "day" ? "date" : "datetime-local" : type === "number" || type === "integer" ? "number" : "text";
+  const inputType = type === "calendar" ? "date" : temporal ? precision === "day" ? "date" : "datetime-local" : type === "number" || type === "integer" ? "number" : "text";
   const controlClass = "input input-sm w-full min-w-0 rounded-lg border-base-300 bg-base-100 focus:border-base-content/60 focus:outline-none";
 
   useEffect(() => { root.current?.querySelector<HTMLSelectElement>("select")?.focus(); }, []);

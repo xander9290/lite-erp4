@@ -12,6 +12,7 @@ import FormGroup from "@/components/ui/form/FormGroup";
 import FieldOne2many from "@/components/ui/form/FieldOne2many";
 import FieldText from "@/components/ui/form/FieldText";
 import FieldBoolean from "@/components/ui/form/FieldBoolean";
+import FieldDecimal from "@/components/ui/form/FieldDecimal";
 import FieldNumber from "@/components/ui/form/FieldNumber";
 import FieldDate from "@/components/ui/form/FieldDate";
 import FieldSelect from "@/components/ui/form/FieldSelect";
@@ -43,8 +44,10 @@ function control(ui: ModelUI, name: string, field: FieldMetadata) {
   switch (field.kind) {
     case "image": return <FieldImage<Values> key={name} name={name} widget="avatar" />;
     case "boolean": return <FieldBoolean<Values> key={name} name={name} direction="inline" />;
+    case "decimal": return <FieldDecimal<Values> key={name} name={name} direction="inline" />;
     case "integer": return <FieldNumber<Values> key={name} name={name} type="integer" direction="inline" />;
     case "datetime": return <FieldDate<Values> key={name} name={name} type="datetime" direction="inline" />;
+    case "date": return <FieldDate<Values> key={name} name={name} type="date" direction="inline" />;
     case "selection": return <FieldSelect<Values> key={name} name={name} direction="inline" />;
     case "many2one": return Object.hasOwn(ui.config.lookups, name) ? <FieldMany2One<Values> key={name} name={name} direction="inline" /> : null;
     default: return <FieldText<Values> key={name} name={name} widget={field.sequence ? "header" : field.writeOnly ? "password" : "text"} direction="inline" />;
@@ -57,8 +60,8 @@ function display(name: string, field: FieldMetadata) {
     : field.kind === "text" ? <FieldText key={name} mode="display" name={name} direction="inline" /> : null;
 }
 
-const ModelUIContext = createContext<ModelUI | null>(null);
-const ChildCollectionRefreshContext = createContext<{ version: number; refresh: () => void } | null>(null);
+export const ModelUIContext = createContext<ModelUI | null>(null);
+export const ChildCollectionRefreshContext = createContext<{ version: number; refresh: () => void } | null>(null);
 
 /** Refresh the current form's readonly collections after a separate, confirmed child save. */
 export function useModelChildCollectionsRefresh() {
@@ -73,13 +76,13 @@ export function useModelChildCollectionsRefresh() {
  * place `<ModelChildCollections />` (or `name` for one relation) where they should appear.
  * `frame={false}` drops the FormGroup/legend and the list card border, e.g. inside a NotebookPage.
  */
-export function ModelChildCollections({ name, openIn = "page", frame = true }: { name?: string; openIn?: "page" | "modal"; frame?: boolean }) {
+export function ModelChildCollections({ name, openIn = "page", frame = true, create = true }: { name?: string; openIn?: "page" | "modal"; frame?: boolean; create?: boolean }) {
   const ui = useContext(ModelUIContext);
   const recordId = useWatch({ name: "id" }) as string | undefined;
   const collections = Object.entries(ui?.config.collections ?? {}).filter(([field]) => !name || field === name);
   if (!ui || !collections.length) return null;
   return <>{collections.map(([field, collection]) => {
-    const content = recordId ? <ChildCollection parent={ui.config.id} field={field} recordId={recordId} collection={collection} openIn={openIn} frame={frame} />
+    const content = recordId ? <ChildCollection parent={ui.config.id} field={field} recordId={recordId} collection={collection} openIn={openIn} frame={frame} create={create} />
       : <p className={`text-sm text-base-content/60 ${frame ? "" : "p-3"}`}>Guarda el registro para ver {collection.label.toLowerCase()}.</p>;
     return <FieldVisibility key={field} name={field} invisible={collection.invisible}>
       {frame ? <FormGroup fullWidth legend={collection.label}>{content}</FormGroup> : <div className="col-span-full min-w-0">{content}</div>}
@@ -87,9 +90,9 @@ export function ModelChildCollections({ name, openIn = "page", frame = true }: {
   })}</>;
 }
 
-function ChildCollection({ parent, field, recordId, collection, openIn, frame }: {
+function ChildCollection({ parent, field, recordId, collection, openIn, frame, create }: {
   parent: string; field: string; recordId: string;
-  collection: NonNullable<ModelClientConfig["collections"]>[string]; openIn: "page" | "modal"; frame: boolean;
+  collection: NonNullable<ModelClientConfig["collections"]>[string]; openIn: "page" | "modal"; frame: boolean; create: boolean;
 }) {
   const [editing, setEditing] = useState<{ id?: string } | null>(null);
   const [version, setVersion] = useState(0);
@@ -104,7 +107,7 @@ function ChildCollection({ parent, field, recordId, collection, openIn, frame }:
   const inverse = collection.config.fields[collection.inverse];
   return <><ModelCollection embedded config={collection.config} view="list" title={collection.label} paramPrefix={field}
     className={frame ? undefined : "rounded-t-none! rounded-b-xl! border-0! shadow-none!"}
-    createDefaults={defaults} create={inverse?.kind === "many2one" && !inverse.readOnly} source={source} delete={false}
+    createDefaults={defaults} create={create && inverse?.kind === "many2one" && !inverse.readOnly} source={source} delete={false}
     onCreate={openIn === "modal" ? () => setEditing({}) : undefined}
     onOpen={openIn === "modal" ? record => setEditing({ id: record.id }) : undefined} />
     {editing && <ModelFormModal config={collection.config} id={editing.id} defaults={defaults}
@@ -159,12 +162,12 @@ function Editor({ ui, record, displayName, onReload, children, density }: { ui: 
   const capabilities = modelUiCapabilities(config.capabilities);
   // The selected screen survives create → save → back: list fallback and form links keep `screen`.
   const listHref = screenHref(config, config.route);
-  const returnHref = formDeleteReturnHref(params.get("returnTo"), listHref);
+  const returnHref = config.relatedNavigation?.returnHref ?? formDeleteReturnHref(params.get("returnTo"), listHref);
   const formHref = (path: string) => screenHref(config, path, { returnTo: returnHref });
   const [savedId, setSavedId] = useState(record.id as string | undefined);
   const [savedName, setSavedName] = useState(displayName);
   // Previous/next within the list page the form came from (page forms only; never modals).
-  const pager = useRecordPager(modal ? null : returnHref, savedId);
+  const pager = useRecordPager(modal || config.relatedNavigation ? null : returnHref, savedId);
   const openSibling = (id: string) => () => router.push(formHref(`${config.route}/${encodeURIComponent(id)}`));
   const [collectionVersion, setCollectionVersion] = useState(0);
   const refreshCollections = useCallback(() => setCollectionVersion(value => value + 1), []);
@@ -178,7 +181,7 @@ function Editor({ ui, record, displayName, onReload, children, density }: { ui: 
   return <ModelUIContext.Provider value={ui}><ChildCollectionRefreshContext.Provider value={collectionRefresh}><FormView
     density={density}
     layout={modal ? "content" : "page"}
-    breadcrumbs={modal ? [] : [{ label: "Aplicaciones", href: "/erp" }, { label: config.label, href: returnHref }, { label: savedId ? savedName || "Registro" : "Nuevo registro" }]}
+    breadcrumbs={modal ? [] : [{ label: "Aplicaciones", href: "/erp" }, { label: config.relatedNavigation?.returnLabel ?? config.label, href: returnHref }, { label: savedId ? savedName || "Registro" : "Nuevo registro" }]}
     title={savedId ? "Editar registro" : "Nuevo registro"}
     methods={methods}
     model={ui.recordUI as never}
@@ -186,16 +189,17 @@ function Editor({ ui, record, displayName, onReload, children, density }: { ui: 
     mode={savedId ? "edit" : "create"}
     readOnly={savedId ? !capabilities.write : !capabilities.create}
     onSubmit={values => modelSave(config.id, values)}
-    deletion={!modal && capabilities.unlink ? { action: selection => modelDelete(config.id, selection), returnHref: listHref, allowReadOnly: true } : undefined}
+    deletion={!modal && !config.relatedNavigation && capabilities.unlink ? { action: selection => modelDelete(config.id, selection), returnHref: listHref, allowReadOnly: true } : undefined}
     // FormButton: published @action names only; the server validates them and re-authorizes.
     runAction={(action, target, params) => modelAction(config.id, { action, ...target, ...(params !== undefined ? { params } : {}) })}
     actions={config.actions}
     actionModel={config.name}
     pager={pager ? { position: pager.position, total: pager.total, ...(pager.previous ? { onPrevious: openSibling(pager.previous) } : {}), ...(pager.next ? { onNext: openSibling(pager.next) } : {}) } : undefined}
-    onNew={!modal && savedId && capabilities.create ? () => router.push(formHref(`${config.route}/nuevo`)) : undefined}
+    onNew={!modal && !config.relatedNavigation && savedId && capabilities.create ? () => router.push(formHref(`${config.route}/nuevo`)) : undefined}
     onSaved={(values, _audit, name) => {
       setSavedId(values.id as string);
       setSavedName(name);
+      refreshCollections();
       if (modal) { modal.onSaved(values); return; }
       if (!record.id && values.id) router.replace(formHref(`${config.route}/${encodeURIComponent(values.id as string)}`));
       router.refresh();

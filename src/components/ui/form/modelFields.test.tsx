@@ -8,6 +8,8 @@ import { fieldFromMetadata } from "@/lib/modules/fields";
 import { FormModelContext, useModelField } from "./modelFields";
 import FieldText from "./FieldText";
 import FieldSelect from "./FieldSelect";
+import FieldDecimal from "./FieldDecimal";
+import FieldDate from "./FieldDate";
 import FieldNumber from "./FieldNumber";
 import FormGroup from "./FormGroup";
 import Stack from "./Stack";
@@ -15,6 +17,23 @@ import { FormActionsContext, FormButton } from "./formActions";
 import { defineActionReferences, type ModelActionReference } from "@/lib/orm/action-reference";
 const fields={name:Fields.Text({label:"Nombre heredado",required:true,maxLength:12}),state:Fields.Selection([{value:"draft",label:"Borrador"}],{label:"Estado",required:true}),ownerId:Fields.Many2one("Owner")};
 const load=async()=>({ok:false as const,error:"sample"});
+
+test("calendar Date inherits metadata and respects hidden and no-write policies", () => {
+  const fields = { day: Fields.Date({ label: "Fecha documental", required: true }) };
+  function Calendar({ hidden = false }: { hidden?: boolean }) {
+    const methods = useForm({ defaultValues: { day: "2026-12-04" } });
+    return <FormProvider {...methods}><FormModelContext.Provider value={{ fields, fieldAccess: { day: { noRead: hidden, noWrite: true, readOnly: false, invisible: false } } }}>
+      <FieldDate name="day" type="date" readOnly={false} />
+    </FormModelContext.Provider></FormProvider>;
+  }
+  const html = renderToStaticMarkup(<Calendar />);
+  assert.match(html, /Fecha documental/);
+  assert.match(html, /type="date"/);
+  assert.match(html, /required=""/);
+  assert.match(html, /readOnly=""/);
+  assert.match(html, /autoComplete="off"/i);
+  assert.doesNotMatch(renderToStaticMarkup(<Calendar hidden />), /name="day"|Fecha documental/);
+});
 
 test("field policies omit no-read controls and lock no-write controls even with explicit presentation overrides", () => {
   function Restricted() {
@@ -245,4 +264,22 @@ test("nested lines: paths resolve at any depth and rows render their sub-lines i
   // Collapsed sub-lines stay mounted (registered values), just hidden.
   assert.match(html, /name="lineas.0.entregas.0.cantidad"/);
   assert.match(html, /value="2"/);
+});
+
+
+test("Decimal retains exact string defaults and respects field read/write policies", () => {
+  const decimalFields = {amount:Fields.Decimal({label:"Importe exacto",precision:24,scale:6,required:true})};
+  function DecimalFixture({hidden=false}:{hidden?:boolean}) {
+    const methods = useForm({defaultValues:{amount:"9007199254740993.123456"}});
+    return <FormProvider {...methods}><FormModelContext.Provider value={{fields:decimalFields,fieldAccess:{amount:{noRead:hidden,noWrite:true,readOnly:false,invisible:false}}}}>
+      <FieldDecimal name="amount" readOnly={false} />
+    </FormModelContext.Provider></FormProvider>;
+  }
+  const html = renderToStaticMarkup(<DecimalFixture />);
+  assert.match(html,/9007199254740993\.123456/);
+  assert.match(html,/readOnly=""/i);
+  assert.match(html,/inputMode="decimal"/i);
+  assert.match(html,/autoComplete="off"/i);
+  assert.doesNotMatch(html,/precision=|scale=/);
+  assert.doesNotMatch(renderToStaticMarkup(<DecimalFixture hidden />),/9007199254740993|name="amount"/);
 });

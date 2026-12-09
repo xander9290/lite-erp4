@@ -3,6 +3,12 @@
   "module": "forms-inventory",
   "files": {
     "InventoryWarehouse.form.ts": "bbd8453f01ef7cc50e333d33b737296da5fd80bcc5613894441883d3c70e3320",
-    "InventoryLocation.form.ts": "12481e71935fd4e256d10c9f1dace7cfcc8faaf0b511b88d398c4dee487a7971"
+    "InventoryLocation.form.ts": "12481e71935fd4e256d10c9f1dace7cfcc8faaf0b511b88d398c4dee487a7971",
+    "InventoryOperationtype.form.ts": "6c719e86a76b10f9fc6533c09b5ccf1fee0d8f5c67a2a00c1b78dd3eb3f9b6a6",
+    "InventoryOperation.form.ts": "bbec4a79adcf3fd034a84f0e5be4be44f0552c6c93524687ec619fb909a1125f",
+    "InventoryOperationline.form.ts": "4bdff0369618cf7770e8a85f354222e15f25476ef2a47befbcbb9aa6496a366d",
+    "InventoryStock.form.ts": "e19e5c2b9c97862ddaf1be8ad54505822f7ead4f73ffc9998de8f511f0c9502a",
+    "InventoryValuation.form.ts": "a29c93e02ccc9617f2f8af05b825594b7e11e87107efb92b0156c1ccd3fd1a65",
+    "InventoryMovement.form.ts": "03a09cb34ee84d439e0abb4c7634f237c29eb3e7f0e5a4d6d5170d0d5335af4d"
   }
 }

@@ -3,7 +3,7 @@ export const listModels = {
 } as const;
 
 export type ListModel = keyof typeof listModels;
-export type ListDataType = "text" | "number" | "integer" | "date" | "datetime" | "boolean";
+export type ListDataType = "text" | "decimal" | "number" | "integer" | "calendar" | "date" | "datetime" | "boolean";
 /** `any`/`all`: Many2many columns; value is a comma-separated list of IDs (1–10). */
 export type ListFilterOperator = "contains" | "eq" | "neq" | "startsWith" | "endsWith" | "gt" | "gte" | "lt" | "lte" | "between" | "empty" | "notEmpty" | "any" | "all";
 export type ListFilter = { field: string; operator: ListFilterOperator; value?: string; to?: string; precision?: "day" | "instant"; identity?: true };
@@ -29,7 +29,7 @@ export type ListColumn = {
   groupable?: boolean;
   type?: ListDataType;
   align?: "left" | "center" | "right";
-  format?: "text" | "number" | "currency" | "date" | "datetime" | "boolean";
+  format?: "text" | "decimal" | "number" | "currency" | "date" | "datetime" | "boolean";
   currency?: string;
   decimals?: number;
 };
@@ -75,7 +75,7 @@ export function listColumnType(model: string, column: ListColumn): ListDataType 
 export function listDisplayColumn(model: string, column: ListColumn): ListColumn {
   const type = listColumnType(model, column);
   const avatarField = listPartnerAvatarField(model, column);
-  return { ...column, ...(avatarField ? { avatarField } : {}), format: column.format ?? (type === "integer" ? "number" : type), ...(type === "integer" && column.decimals === undefined ? { decimals: 0 } : {}) };
+  return { ...column, ...(avatarField ? { avatarField } : {}), format: column.format ?? (type === "integer" ? "number" : type === "calendar" ? "date" : type), ...(type === "integer" && column.decimals === undefined ? { decimals: 0 } : {}) };
 }
 
 export function readListValue(record: ListRecord, path: string): ListValue {

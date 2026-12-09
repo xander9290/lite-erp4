@@ -12,6 +12,8 @@ import { modelRead } from "@/lib/modules/actions";
 import { getCurrentAccessUser } from "@/lib/access/current";
 import { hasModuleGroup } from "@/lib/access/membership";
 import { modelFormContent } from "./ModelFormSlots";
+import { relatedPath } from "@/lib/modules/related-links";
+import ModelRelatedRoute from "./ModelRelatedRoute";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -33,6 +35,7 @@ export function resolveModelScreen(entry: ModuleModel, query: SearchParams) {
 
 /** Shared metadata: reuses the authorized read, so a title never reveals a restricted record. */
 export async function modelRouteMetadata(modelId: string, path: readonly string[], query: SearchParams = {}): Promise<Metadata> {
+  if (relatedPath(path)) return { title: "Accesos relacionados" };
   const { entry, collection, id } = resolveModelPath(modelId, path);
   const screen = resolveModelScreen(entry, query);
   if (collection) return { title: entry.declaration.screens ? screen.label : entry.label };
@@ -58,6 +61,8 @@ async function insertionSlots(extensions: ModuleModel["extensions"], kind: Inser
  * (Ajustes → Usuarios over core.user).
  */
 export default async function ModelRoute({ modelId, path, searchParams, application }: { modelId: string; path: readonly string[]; searchParams: Promise<SearchParams>; application?: { name: string; href: `/erp/${string}`; label: string } }) {
+  const relation = relatedPath(path);
+  if (relation) return <ModelRelatedRoute modelId={modelId} relation={relation} from={(await searchParams).from} />;
   const { entry, collection, id } = resolveModelPath(modelId, path);
   const actor = await getCurrentAccessUser();
   if (!actor) redirect("/auth");

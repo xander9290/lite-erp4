@@ -74,7 +74,7 @@ export function validateTransferSpec(spec: TransferSpec, { metadata, clientField
     if (collections.one2manyFields?.[name] && spec.lines?.[name]) continue;
     if (collections.many2manyFields?.[name] && spec.many2many?.[name]) continue;
     const field = metadata[name];
-    if (!field || !["text", "integer", "boolean", "selection", "datetime", "many2one"].includes(field.kind) || field.sensitive || ("writeOnly" in field && field.writeOnly) || field.readOnly || field.sequence || !clientFields.includes(name) || !listFields.includes(name) || (field.kind === "many2one" && !spec.relations?.[name])) throw new Error(`Campo no habilitado para transferencia: ${name}.`);
+    if (!field || !["text", "decimal", "integer", "boolean", "selection", "date", "datetime", "many2one"].includes(field.kind) || field.sensitive || ("writeOnly" in field && field.writeOnly) || field.readOnly || field.sequence || !clientFields.includes(name) || !listFields.includes(name) || (field.kind === "many2one" && !spec.relations?.[name])) throw new Error(`Campo no habilitado para transferencia: ${name}.`);
   }
   for (const [field, reference] of Object.entries(spec.relations ?? {})) if (!spec.fields.includes(field) || metadata[field]?.kind !== "many2one" || !validReference(reference, 1)) throw new Error(`Transferencia: referencia Many2one inválida (clave declarada, sin repetir y hasta ${MAX_REFERENCE_HOPS} saltos).`);
   for (const [field, reference] of Object.entries(spec.many2many ?? {})) if (!spec.fields.includes(field) || !collections.many2manyFields?.[field] || !validReference(reference, 1) || !["add", "replace"].includes(reference.mode)) throw new Error(`Transferencia: Many2many ${field} requiere clave externa y mode add o replace.`);

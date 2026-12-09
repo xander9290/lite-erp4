@@ -15,6 +15,11 @@ import { pageLayouts, type HiddenPage } from "../modules/pages";
 const layoutLabels = { form: "Formulario", modal: "Modal" } as const;
 const pageIdentity = (page: Omit<HiddenPage, "groupId">) => [page.model, page.screen, page.layout, page.notebook, page.page].join("|");
 
+function minimumFieldPolicy(groupId: string, model: string, field: string): FieldRestriction {
+  const declared = accessCatalog().fieldPolicies?.filter(policy => policy.groupId === groupId && policy.model === model && policy.field === field) ?? [];
+  return Object.fromEntries(fieldRestrictionKeys.map(key => [key, declared.some(policy => policy[key])])) as FieldRestriction;
+}
+
 /** Hideable pages of a module: its models' catalogs × screens × layouts, from the registry only. */
 function modulePageCatalog(module: string) {
   return modules.filter(definition => definition.id === module).flatMap(definition => definition.models.flatMap(model => Object.values(model.screens).flatMap(screen => pageLayouts.flatMap(layout => model.pages.map(page => ({
@@ -88,10 +93,11 @@ export async function groupDetail(prisma: PrismaClient, actor: ModelActor, group
       models, rules,
       menus: menus.map(menu => ({ ...menu, hidden: hiddenMenus.some(row => row.application === menu.application && row.menu === menu.id) })),
       pages: modulePageCatalog(group.module).map(page => ({ ...page, hidden: hiddenPageKeys.has(pageIdentity(page)) })),
-      fields: modules.filter(module => module.id === group.module).flatMap(module => module.models.flatMap(model => Object.entries(restrictionFields(model)).map(([field, label]) => ({
-        model: model.id, modelLabel: model.label, field, label,
-        policy: Object.fromEntries(fieldRestrictionKeys.map(key => [key, fieldPolicies.find(row => row.model === model.id && row.field === field)?.[key] ?? false])) as FieldRestriction,
-      })))),
+      fields: modules.filter(module => module.id === group.module).flatMap(module => module.models.flatMap(model => Object.entries(restrictionFields(model)).map(([field, label]) => {
+        const minimumPolicy = minimumFieldPolicy(groupId, model.id, field);
+        return { model: model.id, modelLabel: model.label, field, label, minimumPolicy,
+          policy: Object.fromEntries(fieldRestrictionKeys.map(key => [key, minimumPolicy[key] || (fieldPolicies.find(row => row.model === model.id && row.field === field)?.[key] ?? false)])) as FieldRestriction };
+      }))),
       actions: modules.filter(module => module.id === group.module).flatMap(module => module.models.flatMap(model => (model.contract.actions ?? []).map(action => ({ model: model.id, modelLabel: model.label, name: action.name, label: action.label, blocked: actionPolicies.some(row => row.model === model.id && row.action === action.name) })))),
     };
   }, { isolationLevel: "RepeatableRead" });
@@ -156,7 +162,10 @@ export async function setFieldRestrictions(prisma: PrismaClient, actor: ModelAct
   await prisma.$transaction(async tx => {
     await assertAdmin(tx, actor);
     for (const { model, field, policy } of changes) {
-      const data = { ...policy, noWrite: policy.noWrite || policy.noRead };
+      const minimum = minimumFieldPolicy(groupId, model, field);
+      const previous = fieldRestrictionKeys.some(key => minimum[key]) ? await tx.accessFieldRestriction.findUnique({ where: { groupId_model_field: { groupId, model, field } } }) : null;
+      const data = Object.fromEntries(fieldRestrictionKeys.map(key => [key, minimum[key] ? previous?.[key] ?? false : policy[key]])) as FieldRestriction;
+      data.noWrite ||= data.noRead;
       if (!fieldRestrictionKeys.some(key => data[key])) await tx.accessFieldRestriction.deleteMany({ where: { groupId, model, field } });
       else await tx.accessFieldRestriction.upsert({ where: { groupId_model_field: { groupId, model, field } }, create: { groupId, model, field, ...data }, update: data });
     }

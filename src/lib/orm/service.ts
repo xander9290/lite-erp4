@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizeDecimal } from "./decimal";
 import { modelSnapshot } from "./snapshot";
 import { loadLines, validateLines, persistLines, captureOwners, countDocumentRows, MAX_DOCUMENT_ROWS, type LineRelations, type OwnerRelation, type TransactionModel, type Document, type MutationOptions } from "./one2many";
 import { z } from "zod";
@@ -53,6 +54,7 @@ import { hasPrivateFields, type ModelElementAccess } from "../access/element-pol
 
 const conflict = "El registro cambió desde que lo abriste. Recarga sus datos antes de guardar.";
 type Contract<T extends Record<string, unknown>> = CollectionComputed & {
+  readonly documentTimeoutMs?: number;
   readonly identitySearchFields?: readonly string[];
   readonly uniqueTogether?: readonly (readonly string[])[];
   readonly computedFields?:Readonly<Record<string,Field>>;
@@ -79,7 +81,7 @@ type Contract<T extends Record<string, unknown>> = CollectionComputed & {
 const idSchema = z.string().trim().min(1).max(100);
 const actionRequestSchema = z.strictObject({ action: z.string().regex(/^[a-z][A-Za-z0-9]*$/).max(60), id: idSchema, revision: z.iso.datetime({ precision: 3 }), params: z.unknown().optional() });
 const codeOf = (error: unknown) => error && typeof error === "object" && "code" in error ? String(error.code) : "";
-export const fieldListType = (field: FieldMetadata): ListDataType => field.kind === "integer" ? "integer" : field.kind === "boolean" ? "boolean" : field.kind === "datetime" ? "datetime" : "text";
+export const fieldListType = (field: FieldMetadata): ListDataType => field.kind === "decimal" ? "decimal" : field.kind === "integer" ? "integer" : field.kind === "boolean" ? "boolean" : field.kind === "date" ? "calendar" : field.kind === "datetime" ? "datetime" : "text";
 
 function projectListRow(row: import("../list/types").ListRecord, paths: readonly string[]) {
   const result: import("../list/types").ListRecord = { id: row.id };
@@ -156,6 +158,7 @@ type ServicePresentation = {
 
 /** Admin-only baseline. The repository and list policy are fixed on the server, never selected by a client. */
 export function createModelService<T extends Record<string, unknown>>(model: Contract<T>, repository: ModelRepository<T>, presentation: ServicePresentation) {
+  const documentTransaction = { isolationLevel: "Serializable" as const, ...(model.documentTimeoutMs === undefined ? {} : { timeout: model.documentTimeoutMs }) };
   type Values = T & RecordIdentity;
   const identityFields = identitySearchFields(model.metadata, model.identitySearchFields);
   const lines = presentation.lines ?? {};
@@ -326,7 +329,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
       if (!current || current.revision !== metadata.revision) throw new ModelValidationError(conflict);
     }
     if (!options?.system) fields = await prepareDocumentInput(tx, actor, fields, current as Document | null);
-    const context: ModelContext<T> = Object.freeze({ tx, company: await companyFor(tx, actor), actor: Object.freeze({ ...actor }), operation: metadata.id ? "update" : "create", id: metadata.id, previous: current ? modelSnapshot(options?.previous ?? current) as ModelContext<T>["previous"] : null, env: envFor(tx, actor) });
+    const context: ModelContext<T> = Object.freeze({ tx, company: await companyFor(tx, actor), actor: Object.freeze({ ...actor }), ...(options?.action ? { action: options.action } : {}), operation: metadata.id ? "update" : "create", id: metadata.id, previous: current ? modelSnapshot(options?.previous ?? current) as ModelContext<T>["previous"] : null, env: envFor(tx, actor) });
     if (JSON.stringify(fields).length > 256000) throw new ModelValidationError("El documento supera el tamaño permitido.");
     if (!options?.skipOwner && countDocumentRows(fields, lines) > MAX_DOCUMENT_ROWS) throw new ModelValidationError(`El documento supera el máximo de ${MAX_DOCUMENT_ROWS} líneas en total.`);
     validateLines(fields, current as Document | null, lines);
@@ -347,7 +350,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
     const scalars = Object.fromEntries([...Object.keys(model.metadata), ...Object.keys(many)].map(name => [name, values[name]])) as T;
     const saved = metadata.id ? await repository.update(tx, metadata.id, metadata.revision!, scalars) : await repository.create(tx, scalars, actor.id);
     if (frame) frame.id = saved.id;
-    const aggregate = await persistLines(tx, actor, saved, values, current as Document | null, lines, model.name);
+    const aggregate = await persistLines(tx, actor, saved, values, current as Document | null, lines, model.name, options?.action);
     const canonical = formSchema.parse(aggregate.values && Object.fromEntries(Object.entries(aggregate.values).filter(([key]) => key !== "id" && key !== "revision")));
     if (Object.keys(lines).length) await model.constrain?.(canonical, constraintContext);
     await model.afterSave?.(aggregate.values, context);
@@ -381,7 +384,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
           record = await prisma.$transaction(async tx => {
             const values = await persist(tx, actor, input);
             return { values: await publicDocument(tx, actor, values), ...await readAudit(tx, values.id, actor), ...await readDisplayName(tx, actor, values) };
-          }, { isolationLevel: "Serializable" });
+          }, documentTransaction);
           break;
         } catch (error) {
           // Only a confirmed serialization abort can replay this local transaction.
@@ -420,7 +423,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
         if (!current || current.revision !== request.data.revision) throw new ModelValidationError(conflict);
         const values2 = await persistAction(tx, actor, declared, current, request.data.params);
         return { values: await publicDocument(tx, actor, values2), ...await readAudit(tx, values2.id, actor), ...await readDisplayName(tx, actor, values2) };
-      }, { isolationLevel: "Serializable" });
+      }, documentTransaction);
       return { ok: true, ...record, message: `${declared.label}: acción completada.` };
     } catch (error) { return writeFailure(error); }
   }
@@ -443,7 +446,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
     const company = await companyFor(tx, actor);
     const patch = await withFrame(tx, { model: model.name, id: (current as Document).id }, () => model.runAction!(declared.name, current, { tx, company, actor: Object.freeze({ ...actor }), action: declared.name, env: envFor(tx, actor) }, params));
     const { id, revision, ...values } = current;
-    return persist(tx, actor, { ...values, ...patch, id, revision }, declared.label, { system: true });
+    return persist(tx, actor, { ...values, ...patch, id, revision }, declared.label, { system: true, action: declared.name });
   }
 
   /** Validated Many2many filter → repository predicate (no IDs from unreadable targets). */
@@ -524,6 +527,10 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
           const type = columnType(filter.field);
           const error = filterValueError(type, filter);
           if (error) throw new ModelValidationError(error);
+          if (field?.kind === "decimal" && !["empty", "notEmpty"].includes(filter.operator)) {
+            try { for (const value of [filter.value, filter.to]) if (value !== undefined) normalizeDecimal(value, field); }
+            catch { throw new ModelValidationError("El filtro está fuera de la precisión o escala del decimal."); }
+          }
           if (field?.kind === "integer" && [filter.value, filter.to].filter(value => value !== undefined).some(value => Number(value) < INTEGER_MIN || Number(value) > INTEGER_MAX)) throw new ModelValidationError("El filtro está fuera del rango de un entero de 32 bits.");
           if (field?.kind === "selection" && !["eq", "neq", "empty", "notEmpty"].includes(filter.operator)) throw new ModelValidationError("Para una selección utiliza un filtro de igualdad o vacío.");
           if (field?.kind === "selection" && ["eq", "neq"].includes(filter.operator)) {
@@ -595,7 +602,7 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
           const saved = await persistAction(tx, actor, declared, current);
           if (saved[groupField] !== parsed.data.to) throw new ModelValidationError("La acción no dejó el registro en el estado de destino. Se revirtió el movimiento.");
         } else await persist(tx, actor, { ...await loadDocument(tx, actor, current), [groupField]: parsed.data.to });
-      }, { isolationLevel: "Serializable" });
+      }, documentTransaction);
       return { ok: true };
     } catch (error) { return { ok: false, kind: error instanceof ModelValidationError || error instanceof z.ZodError || ["P2002", "P2003", "P2025", "P2034"].includes(codeOf(error)) ? "validation" : "server", error: messageFor(error) }; }
   }

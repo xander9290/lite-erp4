@@ -30,13 +30,18 @@ models: {
 Una clave simple debe ser Text y única; una compuesta debe coincidir con
 `uniqueTogether` del modelo. Los campos deben estar publicados en el contrato
 cliente y en la política de lista; se valida al registrar el modelo. Se admiten
-Text, Integer, Boolean, Selection y DateTime persistentes, además de Many2one
+Text, Integer, Decimal, Boolean, Selection, Date y DateTime persistentes, además de Many2one
 mediante una clave externa explícita. Las colecciones se habilitan por separado
 en `many2many`/`lines`: no necesitan una columna visible en la lista. Los campos
 de cada línea deben pertenecer a su contrato público de captura; no se amplía su
 política de búsqueda/lista. Sin sensibles, writeOnly, readOnly, secuencias, IDs,
 revisiones, imágenes ni virtuales.
 Los repositorios personalizados requieren un contrato posterior.
+
+Decimal viaja como cadena canónica y exige celdas XLSX de texto; no se aceptan
+celdas numéricas que podrían haber perdido precisión. CSV conserva el texto
+al exportar/importar desde el ERP; al abrirlo con Excel, elegir tipo texto para
+esas columnas. Véase [Campos decimales exactos](campos-decimales.md).
 
 País sí declara Estados como One2many: no se transfiere ese campo. Al actualizar
 se carga el documento autorizado completo y se conservan sus líneas; al crear
@@ -91,7 +96,13 @@ Para un Field DateTime:
   números seriales sin formato de fecha y fórmulas se rechazan. Vacío solicita null
   y el esquema del Field decide si es obligatorio.
 
-No se añade un Field Date distinto de DateTime ni se infiere la zona del navegador.
+DateTime no infiere la zona del navegador al importar.
+
+Desde el 2026-12-04, `Fields.Date` representa días sin hora: sólo acepta texto
+YYYY-MM-DD válido, tanto en CSV como en XLSX, y exporta el mismo formato. Rechaza
+fechas nativas de Excel, seriales numéricos y timestamps para no inferir una
+conversión de zona horaria. Vacío solicita null y required se valida por el Field.
+[Contrato de fechas de calendario](campos-fecha.md).
 
 ## Many2many: claves externas y modo explícito
 

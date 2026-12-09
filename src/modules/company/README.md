@@ -31,6 +31,13 @@ usar esta versión. [Contrato y activación](../../../docs/contexto-empresa.md).
 
 ## Acceso y presentación
 
+Integración de inventario acordada el 2026-12-03, aún sin implementar: una sucursal
+con movimientos de inventario confirmados no podrá cambiar ni quitar parentId,
+incluso con saldo cero. Antes de operar podrá cambiar según permisos/jerarquía.
+Preservar costo/historial por matriz; la integración deberá pertenecer a Inventario
+sin añadir una dependencia inversa de Company. Alcance en el
+[diseño de costeo](../../../docs/ideas/costeo-inventario.md).
+
 Grupos declarados: Administrador (crud), Auxiliar (cru) y Consulta (r), sólo sobre
 company.company. Se asignan desde Ajustes → Grupos; declarar los perfiles no asigna
 usuarios ni modifica sus overrides. Admin conserva bypass. No se concede entrada
@@ -76,3 +83,11 @@ Las pruebas del instalador comprueban la preparación de ambos retiros de índic
 y la conservación de propiedad/ledger en un proyecto temporal sin base de datos.
 La evidencia de ejecución y las limitaciones están en
 [continuidad](../../../docs/estado-proyecto.md).
+
+## Matriz con actividad de inventario (2026-12-06)
+
+Inventory aporta una extensión sólo de métodos que impide cambiar/quitar matriz
+a una sucursal con movimientos confirmados o planes Programados, incluso con
+saldo cero. Company sigue sin depender de Inventory; la extensión mantiene el
+hook base mediante super. El AVCO se comparte por matriz, conservando el alcance
+por sucursal de cantidades/operaciones. [Contrato](../inventory/README.md).

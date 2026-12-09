@@ -3,6 +3,9 @@
 ERP modular con Next.js, React, TypeScript, Prisma ORM 7 y PostgreSQL.
 Las aplicaciones se componen con modelos declarativos y vistas TSX editables.
 
+`Fields.Date` representa fechas sin hora con valores YYYY-MM-DD y SQL DATE;
+`Fields.DateTime` conserva instantes. [Contrato y ejemplo](docs/campos-fecha.md).
+
 Los modelos del servidor concentran negocio, métodos y cálculos; React presenta
 resultados y gestiona interacción. Para imágenes y textos derivados de relaciones,
 declarar `related` sin consultas manuales: [Campos relacionados](docs/campos-relacionados.md).
@@ -74,7 +77,51 @@ en otras máquinas. Implementada la [búsqueda por componentes de la
 identidad mostrada](docs/ideas/busqueda-identidad-modelos.md): Product consulta SKU
 o nombre desde Nombre → Contiene, búsqueda general y selector. El selector de
 unidad ofrece activas y conserva las unidades inactivas previamente vinculadas.
-Sin movimientos, existencias ni conversiones implementados todavía.
+Categoría de producto y categoría superior siguen esa política: nuevas
+asignaciones sólo a activas, vínculos previos conservados y estados sin cascada.
+Los nombres de categorías son únicos entre hermanos y entre raíces, incluyendo
+inactivas e ignorando mayúsculas/espacios exteriores al guardar por el servicio.
+[Reglas y límites de Productos](src/modules/product/README.md).
+Implementado el 2026-12-06 el primer flujo de inventario: operaciones con líneas
+inline, programación, recepción de compra, entrega a cliente y traslado interno
+entre ubicaciones/almacenes de la misma sucursal. La confirmación actualiza
+existencias, movimientos inmutables y AVCO por producto/matriz en MXN dentro de
+una transacción. Bloquea stock negativo, resuelve parciales según la política del
+tipo y conserva trazabilidad. Borradores sin efecto; programados alimentan
+por llegar/por salir y pronóstico, sin reservar mercancía.
+
+Los formularios pueden declarar un dropdown [Accesos relacionados](docs/lineas-one2many.md#accesos-relacionados-2026-12-06)
+con contadores autorizados y navegación a registros/listas filtradas. Operation
+lo usa para Pendientes y Movimientos, sin desplegar esas colecciones en el cuerpo.
+
+Auxiliar/Administrador operan y consultan costos; Consulta lee cantidades sin
+costos. El AVCO compartido no concede acceso a cantidades ni operaciones de otras
+sucursales. Cantidades/costo capturado con seis decimales, valoración interna con
+doce y presentación monetaria exacta con dos. UdM sin conversiones y fracción
+mínima validada en servidor. [Uso y alcance](src/modules/inventory/README.md),
+[contrato operativo](docs/ideas/operaciones-inventario.md) y
+[Decimal exacto](docs/campos-decimales.md).
+
+Comprobado en PostgreSQL mediante un esquema desechable, además de compilación y
+pruebas del framework. Migración aditiva de cinco tablas aplicada en desarrollo Mac; consultar
+[activación local y verificaciones](docs/estado-proyecto.md) antes de usar la app.
+Las aperturas iniciales están implementadas en código desde el 2026-12-07:
+confirmación completa desde Borrador por Administrador, fecha de corte/motivo,
+cantidad/costo explícitos y bloqueo de duplicados o cargas tras movimientos
+ordinarios del producto en su matriz. Las dos migraciones se aplicaron con
+aprobación el 2026-12-07 en desarrollo Mac; no asumir otras máquinas/producción.
+[Configuración y uso](src/modules/inventory/README.md#aperturas-iniciales).
+
+Conteos físicos implementados y sus dos migraciones aplicadas con aprobación
+en desarrollo Mac el 2026-12-07. Iniciar conteo captura base/revisión física; Auxiliar
+prepara y Administrador confirma sobrantes/faltantes al costo vigente. Un cambio
+físico invalida el conteo; diferencias cero dejan historial sin movimiento.
+[Uso y límites](src/modules/inventory/README.md#conteos-y-ajustes-físicos).
+
+Tránsito entre sucursales, cuarentena, devoluciones vinculadas
+y correcciones de valoración siguen para siguientes fases operativas.
+Deterioro/VNR y contabilidad permanecen diferidos en el
+[diseño de costeo](docs/ideas/costeo-inventario.md).
 
 La transición conserva contactos antiguos como archivo histórico y prepara una
 migración que copia el perfil a users. Antes de ejecutar esta versión contra una

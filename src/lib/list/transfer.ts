@@ -211,5 +211,5 @@ export async function exportTransfer(prisma: PrismaClient, actor: ModelActor, mo
     if (selected.size && exported.size !== selected.size) throw new ModelValidationError("La selección cambió o contiene registros fuera de tus filtros/permisos. Actualiza la lista.");
     return output;
   }, { isolationLevel: "RepeatableRead", timeout: 30_000 });
-  return writeTransferFile(request.format as TransferFormat, transferHeaders(spec), rows, `${entry.key}${request.template ? "-plantilla" : ""}`);
+  return writeTransferFile(request.format as TransferFormat, transferHeaders(spec), rows, `${entry.key}${request.template ? "-plantilla" : ""}`, transferColumnKinds(entry, spec));
 }

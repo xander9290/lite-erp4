@@ -53,7 +53,7 @@ export function useModelReadField(name:string, kind:string) {
   return {metadata:descriptor.metadata,value:model?.reactionState?.preview[name],state:model?.reactionState,retry:model?.retryReaction};
 }
 /** Explicit props (including false/empty labels) override inherited presentation. */
-export function useModelField<P extends { name: string; direction?: FieldDirection }>(props: P, kind: string): P {
+export function useModelField<P extends { name: string; direction?: FieldDirection }>(props: P, kind: string | readonly string[]): P {
   const model = useContext(FormModelContext);
   const direction = useFieldDirection(props.direction);
   const owner = lineField(model, props.name);
@@ -70,12 +70,13 @@ export function useModelField<P extends { name: string; direction?: FieldDirecti
   // Sensitive values never reach the form; a write-only secret is the exception: it is always
   // received empty and only carries a new value typed by the user (e.g. a password).
   const secret = metadata.kind === "text" && metadata.writeOnly === true;
-  if ((metadata.sensitive && !secret) || metadata.kind !== kind) throw new Error(`Contrato incompatible: ${props.name} (${kind}).`);
+  if ((metadata.sensitive && !secret) || !(typeof kind === "string" ? metadata.kind === kind : kind.includes(metadata.kind))) throw new Error(`Contrato incompatible: ${props.name} (${kind}).`);
   const defaults: Record<string, unknown> = { label: metadata.label, required: metadata.kind === "boolean" ? undefined : metadata.required };
   if (metadata.kind === "text") { defaults.maxLength = metadata.maxLength; defaults.minLength = metadata.minLength; }
   if (metadata.kind === "selection") defaults.options = metadata.choices;
   if (metadata.kind === "many2one" && !("model" in props && props.model !== undefined)) defaults.load = (line?.lookups ?? model?.lookups)?.[key];
   if (metadata.kind === "image") defaults.upload = (line?.uploads ?? model?.uploads)?.[key];
+  if (metadata.kind === "decimal") { defaults.precision = metadata.precision; defaults.scale = metadata.scale; }
   if (metadata.kind === "integer") defaults.allowNegative = (metadata.min ?? -2147483648) < 0;
   return { ...defaults, ...Object.fromEntries(Object.entries(layoutProps).filter(([, value]) => value !== undefined)), ...(metadata.sequence ? { required: false, placeholder: (props as { placeholder?: string }).placeholder ?? "Nuevo" } : {}) } as P;
 }

@@ -1,0 +1,262 @@
+{
+  "module": "inventory",
+  "depends": [
+    "company",
+    "product"
+  ],
+  "relations": [
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryWarehouseCompanyIdRecords",
+      "declaration": "  inventoryWarehouseCompanyIdRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_companyId\")",
+      "owner": "company"
+    },
+    {
+      "target": "User",
+      "field": "inventoryWarehouseCreatedRecords",
+      "declaration": "  inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "InventoryWarehouse",
+      "field": "inventoryLocationWarehouseIdRecords",
+      "declaration": "  inventoryLocationWarehouseIdRecords InventoryLocation[] @relation(\"InventoryLocation_warehouseId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryLocationCompanyIdRecords",
+      "declaration": "  inventoryLocationCompanyIdRecords InventoryLocation[] @relation(\"InventoryLocation_companyId\")",
+      "owner": "company"
+    },
+    {
+      "target": "User",
+      "field": "inventoryLocationCreatedRecords",
+      "declaration": "  inventoryLocationCreatedRecords InventoryLocation[] @relation(\"InventoryLocation_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "InventoryWarehouse",
+      "field": "inventoryOperationtypeWarehouseIdRecords",
+      "declaration": "  inventoryOperationtypeWarehouseIdRecords InventoryOperationtype[] @relation(\"InventoryOperationtype_warehouseId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryOperationtypeCompanyIdRecords",
+      "declaration": "  inventoryOperationtypeCompanyIdRecords InventoryOperationtype[] @relation(\"InventoryOperationtype_companyId\")",
+      "owner": "company"
+    },
+    {
+      "target": "InventoryLocation",
+      "field": "inventoryOperationtypeSourceLocationIdRecords",
+      "declaration": "  inventoryOperationtypeSourceLocationIdRecords InventoryOperationtype[] @relation(\"InventoryOperationtype_sourceLocationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryLocation",
+      "field": "inventoryOperationtypeDestinationLocationIdRecords",
+      "declaration": "  inventoryOperationtypeDestinationLocationIdRecords InventoryOperationtype[] @relation(\"InventoryOperationtype_destinationLocationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "User",
+      "field": "inventoryOperationtypeCreatedRecords",
+      "declaration": "  inventoryOperationtypeCreatedRecords InventoryOperationtype[] @relation(\"InventoryOperationtype_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "InventoryOperationtype",
+      "field": "inventoryOperationOperationTypeIdRecords",
+      "declaration": "  inventoryOperationOperationTypeIdRecords InventoryOperation[] @relation(\"InventoryOperation_operationTypeId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryOperationCompanyIdRecords",
+      "declaration": "  inventoryOperationCompanyIdRecords InventoryOperation[] @relation(\"InventoryOperation_companyId\")",
+      "owner": "company"
+    },
+    {
+      "target": "InventoryWarehouse",
+      "field": "inventoryOperationWarehouseIdRecords",
+      "declaration": "  inventoryOperationWarehouseIdRecords InventoryOperation[] @relation(\"InventoryOperation_warehouseId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryLocation",
+      "field": "inventoryOperationSourceLocationIdRecords",
+      "declaration": "  inventoryOperationSourceLocationIdRecords InventoryOperation[] @relation(\"InventoryOperation_sourceLocationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryLocation",
+      "field": "inventoryOperationDestinationLocationIdRecords",
+      "declaration": "  inventoryOperationDestinationLocationIdRecords InventoryOperation[] @relation(\"InventoryOperation_destinationLocationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryOperation",
+      "field": "inventoryOperationBackorderOfIdRecords",
+      "declaration": "  inventoryOperationBackorderOfIdRecords InventoryOperation[] @relation(\"InventoryOperation_backorderOfId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "User",
+      "field": "inventoryOperationCreatedRecords",
+      "declaration": "  inventoryOperationCreatedRecords InventoryOperation[] @relation(\"InventoryOperation_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "InventoryOperation",
+      "field": "inventoryOperationlineOperationIdRecords",
+      "declaration": "  inventoryOperationlineOperationIdRecords InventoryOperationline[] @relation(\"InventoryOperationline_operationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "ProductProduct",
+      "field": "inventoryOperationlineProductIdRecords",
+      "declaration": "  inventoryOperationlineProductIdRecords InventoryOperationline[] @relation(\"InventoryOperationline_productId\")",
+      "owner": "product"
+    },
+    {
+      "target": "ProductUom",
+      "field": "inventoryOperationlineUomIdRecords",
+      "declaration": "  inventoryOperationlineUomIdRecords InventoryOperationline[] @relation(\"InventoryOperationline_uomId\")",
+      "owner": "product"
+    },
+    {
+      "target": "User",
+      "field": "inventoryOperationlineCreatedRecords",
+      "declaration": "  inventoryOperationlineCreatedRecords InventoryOperationline[] @relation(\"InventoryOperationline_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "ProductProduct",
+      "field": "inventoryStockProductIdRecords",
+      "declaration": "  inventoryStockProductIdRecords InventoryStock[] @relation(\"InventoryStock_productId\")",
+      "owner": "product"
+    },
+    {
+      "target": "InventoryLocation",
+      "field": "inventoryStockLocationIdRecords",
+      "declaration": "  inventoryStockLocationIdRecords InventoryStock[] @relation(\"InventoryStock_locationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryStockCompanyIdRecords",
+      "declaration": "  inventoryStockCompanyIdRecords InventoryStock[] @relation(\"InventoryStock_companyId\")",
+      "owner": "company"
+    },
+    {
+      "target": "User",
+      "field": "inventoryStockCreatedRecords",
+      "declaration": "  inventoryStockCreatedRecords InventoryStock[] @relation(\"InventoryStock_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "ProductProduct",
+      "field": "inventoryValuationProductIdRecords",
+      "declaration": "  inventoryValuationProductIdRecords InventoryValuation[] @relation(\"InventoryValuation_productId\")",
+      "owner": "product"
+    },
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryValuationMatrixIdRecords",
+      "declaration": "  inventoryValuationMatrixIdRecords InventoryValuation[] @relation(\"InventoryValuation_matrixId\")",
+      "owner": "company"
+    },
+    {
+      "target": "User",
+      "field": "inventoryValuationCreatedRecords",
+      "declaration": "  inventoryValuationCreatedRecords InventoryValuation[] @relation(\"InventoryValuation_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "InventoryOperation",
+      "field": "inventoryMovementOperationIdRecords",
+      "declaration": "  inventoryMovementOperationIdRecords InventoryMovement[] @relation(\"InventoryMovement_operationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryOperationline",
+      "field": "inventoryMovementLineIdRecords",
+      "declaration": "  inventoryMovementLineIdRecords InventoryMovement? @relation(\"InventoryMovement_lineId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "ProductProduct",
+      "field": "inventoryMovementProductIdRecords",
+      "declaration": "  inventoryMovementProductIdRecords InventoryMovement[] @relation(\"InventoryMovement_productId\")",
+      "owner": "product"
+    },
+    {
+      "target": "ProductUom",
+      "field": "inventoryMovementUomIdRecords",
+      "declaration": "  inventoryMovementUomIdRecords InventoryMovement[] @relation(\"InventoryMovement_uomId\")",
+      "owner": "product"
+    },
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryMovementCompanyIdRecords",
+      "declaration": "  inventoryMovementCompanyIdRecords InventoryMovement[] @relation(\"InventoryMovement_companyId\")",
+      "owner": "company"
+    },
+    {
+      "target": "InventoryLocation",
+      "field": "inventoryMovementSourceLocationIdRecords",
+      "declaration": "  inventoryMovementSourceLocationIdRecords InventoryMovement[] @relation(\"InventoryMovement_sourceLocationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryLocation",
+      "field": "inventoryMovementDestinationLocationIdRecords",
+      "declaration": "  inventoryMovementDestinationLocationIdRecords InventoryMovement[] @relation(\"InventoryMovement_destinationLocationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryValuation",
+      "field": "inventoryMovementValuationIdRecords",
+      "declaration": "  inventoryMovementValuationIdRecords InventoryMovement[] @relation(\"InventoryMovement_valuationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "User",
+      "field": "inventoryMovementCreatedRecords",
+      "declaration": "  inventoryMovementCreatedRecords InventoryMovement[] @relation(\"InventoryMovement_createBy\")",
+      "owner": "@core"
+    }
+  ],
+  "validationOnly": [
+    "InventoryWarehouse.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryWarehouse.code: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryLocation.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperationtype.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperationtype.code: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperation.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperation.reference: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperation.openingReason: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperation.countReason: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperationline.plannedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperationline.doneQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperationline.inputUnitCost: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperationline.costReason: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperationline.baseQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperationline.baseStockVersion: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperationline.countedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryStock.quantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryStock.incoming: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryStock.outgoing: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryStock.physicalVersion: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryValuation.quantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryValuation.value: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryValuation.averageCost: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryValuation.posting: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryMovement.quantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryMovement.unitCost: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryMovement.value: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryMovement.posting: min/max se validan con Zod; no son CHECKs SQL."
+  ],
+  "note": "Propuesta; no se han modificado modelos existentes ni aplicado migraciones."
+}

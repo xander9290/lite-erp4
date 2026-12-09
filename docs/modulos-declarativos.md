@@ -138,14 +138,23 @@ Many2one entre modelos de módulos usa el nombre Prisma (`"DemoCategoria"`) y ob
 búsqueda y etiquetas autorizadas sin configurar nada. User es el destino
 nativo de core y utiliza su lookup autorizado.
 
+`Fields.Decimal({precision:24,scale:6})` declara un decimal persistente exacto.
+Los valores, defaults y límites min/max son cadenas; Zod normaliza la escala sin
+redondear, y ModelForm elige FieldDecimal. No usar number para sus cálculos o
+comparaciones. [Contrato y límites](campos-decimales.md).
+
 ### Opciones de colección en cada Field
+
+`Fields.Date` declara un día sin hora (YYYY-MM-DD y SQL DATE), separado de
+DateTime. Formularios reutilizan FieldDate type=date; listas usan calendar.
+[Contrato, transferencias y límites](campos-fecha.md).
 
 | Opción | Si no se declara | Restricciones |
 | --- | --- | --- |
 | `list` | `true` (máximo 12 columnas) | campos virtuales sólo admiten esta |
 | `searchable` | `name` o el primer Text | sólo Text; si algún campo la declara, se usan sólo las `true` |
 | `sortable` / `filterable` | todos menos Image | no Image |
-| `groupable` | Boolean, Selection, Many2one | no Image ni DateTime |
+| `groupable` | Boolean, Selection, Many2one | no Image, Date ni DateTime |
 
 Un campo con `list: false` no puede ser buscable, ordenable, filtrable ni agrupable.
 Los campos `sensitive` nunca se publican. El servicio sigue fijando y validando la
@@ -495,7 +504,7 @@ ejecutarse; los dominios estáticos se validan al declarar cada módulo. Los gru
 locales de una @action de la extensión pertenecen al extensor, incluso al ejecutar
 la acción desde el base. El superusuario conserva el bypass existente.
 
-Límites vigentes: al menos un campo persistente por extensión; campos obligatorios
+Límites vigentes: las extensiones que almacenan datos requieren campos persistentes; campos obligatorios
 con default literal; sin One2many, sensitive, unique obligatorio/con default ni
 extensión de líneas One2many. User admite extensiones según el contrato de core. No se edita el
 esquema/propiedad del base para almacenar campos extendidos. Diseño e historial en
@@ -583,3 +592,14 @@ ModelFormButton usa referencias generadas por orm:sync o
 hijos; para destinos adicionales, componer ModelFormTargets en servidor.
 [Contrato](formularios-modal.md#apertura-de-formularios-desde-tsx) y
 [ejemplo completo](crear-modulos.md#abrir-formularios-desde-un-boton-tsx).
+
+## Extensiones sólo de comportamiento (2026-12-06)
+
+Una clase de extensión puede aportar únicamente métodos propios, sin campos ni
+Many2many. Se compone en orden de dependencias y no genera tabla/fila compañera;
+un hook sobrescrito debe llamar super para preservar comportamiento previo.
+Inventory lo usa sobre Product/Uom/Company para proteger historial sin dependencia
+inversa. No usar un campo ficticio para activar esos hooks. Verificado con un
+módulo que también publica modelos propios; instalar un módulo sin ningún modelo
+propio sigue fuera del alcance comprobado. No amplía los tipos de campos ni las
+acciones generadas de una extensión sin contrato persistente.

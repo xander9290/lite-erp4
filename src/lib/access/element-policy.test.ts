@@ -2,9 +2,24 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Prisma } from "@/generated/prisma/client";
 import { loadElementPolicies } from "./element-policy.server";
+import { declareAccess } from "./declare";
+import { Fields } from "../orm/fields";
 import { prepareFieldInput, publicFieldValues } from "../orm/element-access";
 import { unrestrictedElements } from "../orm/element-access";
 import { loadHiddenMenus } from "./menu-policy.server";
+
+test("module field policies set a server floor and stored false flags cannot expose protected costs", async () => {
+  const declaration = declareAccess("inventory", {
+    groups: { read: "Consulta" },
+    fieldPolicies: [{ group: "read", model: "line", fields: ["cost"], noRead: true }],
+  }, { line: { cost: Fields.Decimal({ precision: 24, scale: 6 }).metadata } });
+  const tx = { accessFieldRestriction: { findMany: async () => [{ groupId: "inventory.read", model: "inventory.line", field: "cost", noRead: false, noWrite: false, invisible: false, readOnly: false }] }, accessActionRestriction: { findMany: async () => [] } } as unknown as Prisma.TransactionClient;
+  const policies = await loadElementPolicies(tx, new Set(["inventory.read"]), declaration.fieldPolicies);
+  assert.equal(policies.fieldAccess["inventory.line"].cost.noRead, true);
+  assert.equal(policies.fieldAccess["inventory.line"].cost.noWrite, true);
+  assert.deepEqual(await loadElementPolicies(tx, new Set(), declaration.fieldPolicies), { fieldAccess: {}, blockedActions: {} });
+  assert.throws(() => declareAccess("inventory", { groups: { read: "Read" }, fieldPolicies: [{ group: "read", model: "line", fields: ["missing"], noRead: true }] }, { line: {} }), /campo/);
+});
 
 test("policies accumulate restrictions, ignore foreign models, and never grant writing from no-read", async () => {
   const tx = {

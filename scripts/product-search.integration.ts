@@ -91,7 +91,166 @@ try {
     const rejected = await service.save(prisma, actor, { name: "Nueva asignación inválida", sku: "BAD-UNIT", type: "goods", uomId: unit.id, categoryId: null, image: null, active: true });
     assert.equal(rejected.ok, false);
     assert.equal(await prisma.productProduct.count({ where: { sku: "BAD-UNIT" } }), 0);
-    console.log("PASS: identity filter/search/lookup, canonical labels, paging, rules, export query, and inactive candidate filtering with preserved historical Uom.");
+    // Categories: only new assignments require an active target; states remain independent.
+    const categories = modelService("product.category");
+    const root = await prisma.productCategory.create({ data: { name: "Raíz" } });
+    const inactive = await prisma.productCategory.create({ data: { name: "Otra inactiva", active: false } });
+    const activeRoot = await prisma.productCategory.create({ data: { name: "Otra activa" } });
+    const child = await categories.save(prisma, actor, { name: "Hija", parentId: root.id, active: true });
+    assert.ok(child.ok, JSON.stringify(child));
+    const childId = child.values.id as string;
+    const linked = await service.save(prisma, actor, { ...edit.values, categoryId: root.id });
+    assert.ok(linked.ok, JSON.stringify(linked));
+
+    async function updateCategory(id: string, patch: Record<string, unknown>) {
+      const record = await categories.read(prisma, actor, id);
+      assert.ok(record.ok && record.values, JSON.stringify(record));
+      return categories.save(prisma, actor, { ...record.values, ...patch });
+    }
+    assert.ok((await updateCategory(root.id, { active: false })).ok);
+    assert.equal((await prisma.productCategory.findUniqueOrThrow({ where: { id: childId } })).active, true);
+    assert.equal((await prisma.productProduct.findUniqueOrThrow({ where: { id: a.id } })).active, true);
+    for (const [model, field, record] of [
+      ["product.product", "categoryId", undefined],
+      ["product.category", "parentId", { id: childId }],
+    ] as const) {
+      const envelope = { draft: {}, ...(record ? { record } : {}) };
+      const candidates = await relationLookup(model, field, actor, { ...envelope, request: {} });
+      assert.ok(candidates.ok, JSON.stringify(candidates));
+      assert.ok(candidates.items.some(item => item.value === activeRoot.id));
+      assert.ok(!candidates.items.some(item => [root.id, inactive.id, ...(record ? [childId] : [])].includes(item.value)));
+      const historical = await relationLookup(model, field, actor, { ...envelope, request: { ids: [root.id, inactive.id] } });
+      assert.ok(historical.ok && historical.items.length === 2 && historical.items.every(item => item.domainValid));
+      const filter = await relationLookup(model, field, actor, { request: { id: root.id }, draft: {}, filter: true });
+      assert.ok(filter.ok && filter.items[0].value === root.id, "collection filters can still query inactive history");
+    }
+    assert.ok((await updateCategory(childId, { name: "Hija editada" })).ok, "editing keeps an inactive parent");
+    const preserved = await service.save(prisma, actor, { ...linked.values, name: "Producto con categoría histórica" });
+    assert.ok(preserved.ok, JSON.stringify(preserved));
+
+    // A forged selection is rejected on create and on a change of an existing relation.
+    const newProduct = { name: "Categoría inválida", sku: "BAD-CATEGORY", type: "goods", uomId: alternate.id, categoryId: root.id, image: null, active: true };
+    const badProduct = await service.save(prisma, actor, newProduct);
+    assert.ok(!badProduct.ok && badProduct.fieldErrors?.categoryId, JSON.stringify(badProduct));
+    const changedProduct = await service.save(prisma, actor, { ...preserved.values, categoryId: inactive.id });
+    assert.ok(!changedProduct.ok && changedProduct.fieldErrors?.categoryId, JSON.stringify(changedProduct));
+    const changedParent = await updateCategory(childId, { parentId: inactive.id });
+    assert.ok(!changedParent.ok && changedParent.fieldErrors?.parentId, JSON.stringify(changedParent));
+    for (const active of [true, false]) {
+      const badChild = await categories.save(prisma, actor, { name: `Padre inválido ${active}`, parentId: root.id, active });
+      assert.ok(!badChild.ok && badChild.fieldErrors?.parentId, JSON.stringify(badChild));
+    }
+    assert.equal(await prisma.productProduct.count({ where: { sku: "BAD-CATEGORY" } }), 0);
+    const persistedProduct = await prisma.productProduct.findUniqueOrThrow({ where: { id: a.id } });
+    assert.equal(persistedProduct.categoryId, root.id);
+    assert.equal(persistedProduct.updatedAt.toISOString(), preserved.values.revision);
+    assert.equal((await prisma.productCategory.findUniqueOrThrow({ where: { id: childId } })).parentId, root.id);
+
+    // An active child remains selectable even when an ancestor is inactive.
+    const movedProduct = await service.save(prisma, actor, { ...preserved.values, categoryId: childId });
+    assert.ok(movedProduct.ok, JSON.stringify(movedProduct));
+    const grandchild = await categories.save(prisma, actor, { name: "Nieta", parentId: childId, active: true });
+    assert.ok(grandchild.ok, JSON.stringify(grandchild));
+    const leaf = await categories.save(prisma, actor, { name: "Cuarto nivel", parentId: grandchild.values.id, active: true });
+    assert.ok(leaf.ok, JSON.stringify(leaf));
+    assert.equal((await categories.save(prisma, actor, { name: "Quinto nivel", parentId: leaf.values.id, active: true })).ok, false);
+    assert.equal((await updateCategory(childId, { parentId: leaf.values.id })).ok, false, "historical allowance never skips cycle checks");
+
+    const clearedProduct = await service.save(prisma, actor, { ...movedProduct.values, categoryId: null });
+    assert.ok(clearedProduct.ok, JSON.stringify(clearedProduct));
+    assert.ok((await updateCategory(childId, { parentId: null, active: false })).ok, "optional historical links may be cleared");
+    assert.ok((await updateCategory(root.id, { active: true })).ok);
+    assert.equal((await prisma.productCategory.findUniqueOrThrow({ where: { id: childId } })).active, false, "reactivation does not cascade either");
+    assert.equal((await prisma.productCategory.findUniqueOrThrow({ where: { id: grandchild.values.id as string } })).active, true);
+    // Name uniqueness is scoped to the immediate parent, with NULL as the root scope.
+    const saveCategory = (name: string, parentId: string | null = null, active = true) => categories.save(prisma, actor, { name, parentId, active });
+    const tools = await saveCategory("  Herramientas  ");
+    const electrical = await saveCategory("Electricidad");
+    assert.ok(tools.ok && electrical.ok, JSON.stringify({ tools, electrical }));
+    assert.equal(tools.values.name, "Herramientas", "trim exterior spaces while retaining presentation case");
+    async function expectNameConflict(result: Awaited<ReturnType<typeof saveCategory>>) {
+      assert.ok(!result.ok && result.kind === "validation" && result.fieldErrors?.name, JSON.stringify(result));
+    }
+    await expectNameConflict(await saveCategory(" herramientas "));
+    await expectNameConflict(await updateCategory(electrical.values.id as string, { name: "HERRAMIENTAS" }));
+    const accessoryA = await saveCategory("Accesorios", tools.values.id as string);
+    const accessoryB = await saveCategory("Accesorios", electrical.values.id as string);
+    const accessoryRoot = await saveCategory("Accesorios");
+    assert.ok(accessoryA.ok && accessoryB.ok && accessoryRoot.ok, "different parents and the root are different scopes");
+    await expectNameConflict(await saveCategory("  accesorios  ", tools.values.id as string));
+    await expectNameConflict(await updateCategory(accessoryB.values.id as string, { parentId: tools.values.id }));
+    await expectNameConflict(await updateCategory(accessoryA.values.id as string, { parentId: null }));
+    const afterMove = await prisma.productCategory.findUniqueOrThrow({ where: { id: accessoryB.values.id as string } });
+    assert.equal(afterMove.parentId, electrical.values.id);
+    assert.equal(afterMove.updatedAt.toISOString(), accessoryB.values.revision, "rejected move preserves the revision");
+    assert.ok((await updateCategory(accessoryA.values.id as string, { name: "  aCCESORIOS  " })).ok, "exclude own ID on case-only edits");
+    const archived = await saveCategory("Archivados", tools.values.id as string, false);
+    assert.ok(archived.ok);
+    await expectNameConflict(await saveCategory("ARCHIVADOS", tools.values.id as string));
+    assert.ok((await updateCategory(archived.values.id as string, { active: true })).ok, "reactivating the same category remains possible");
+
+    // SQL pattern characters are literal; accents and interior spaces remain significant.
+    for (const name of ["A_B", "AXB", "A%B", "AXXB", "A\\B", "AB", "%", "_", "Café", "Cafe", "Doble espacio", "Doble  espacio"]) {
+      const literal = await saveCategory(name, electrical.values.id as string);
+      assert.ok(literal.ok, JSON.stringify({ name, literal }));
+      await expectNameConflict(await saveCategory(` ${name.toLowerCase()} `, electrical.values.id as string));
+    }
+
+    // Global integrity includes an inactive category that this actor cannot list/read.
+    const hidden = await saveCategory("Reserva oculta", null, false);
+    assert.ok(hidden.ok);
+    const categoryRules = accessCatalog().rules.get("product.category");
+    accessCatalog().rules.set("product.category", [{ id: "product.category.fixture", module: "product", label: "Active categories only", models: ["product.category"], operations: ["read", "write", "create", "unlink"], domain: [{ field: "active", operator: "eq", value: true }] }]);
+    try {
+      const hiddenLookup = await categories.lookup(prisma, actor, { id: hidden.values.id as string });
+      assert.ok(hiddenLookup.ok && hiddenLookup.items.length === 0);
+      await expectNameConflict(await saveCategory("RESERVA OCULTA"));
+    } finally {
+      if (categoryRules) accessCatalog().rules.set("product.category", categoryRules); else accessCatalog().rules.delete("product.category");
+    }
+
+    // Force both transactions to finish the duplicate read before either writes.
+    // Serializable must abort one writer even though no duplicate was visible to either.
+    for (const parentId of [null, tools.values.id as string]) {
+      const name = parentId ? "Carrera hermanas" : "Carrera raíces";
+      let arrived = 0;
+      let release!: () => void;
+      let expire!: (error: Error) => void;
+      const barrier = new Promise<void>((resolve, reject) => { release = resolve; expire = reject; });
+      const deadline = setTimeout(() => expire(new Error("Concurrent category reads did not overlap")), 4000);
+      const concurrent = prisma.$extends({ query: { productCategory: {
+        async findFirst({ args, query }) {
+          const result = await query(args);
+          const field = args.where?.name;
+          if (field && typeof field !== "string" && typeof field.equals === "string" && field.equals.toLowerCase() === name.toLowerCase()) {
+            arrived += 1;
+            if (arrived === 2) release();
+            await barrier;
+          }
+          return result;
+        },
+      } } });
+      const transactionErrors: unknown[] = [];
+      const observed = new Proxy(concurrent, {
+        get(target, key, receiver) {
+          if (key !== "$transaction") return Reflect.get(target, key, receiver);
+          return async (...args: unknown[]) => {
+            try { return await Reflect.apply(target.$transaction, target, args); }
+            catch (error) { transactionErrors.push(error); throw error; }
+          };
+        },
+      });
+      try {
+        const results = await Promise.all([name, ` ${name.toUpperCase()} `].map(value => categories.save(observed as unknown as PrismaClient, actor, { name: value, parentId, active: true })));
+        assert.equal(arrived, 2);
+        assert.equal(results.filter(result => result.ok).length, 1, JSON.stringify(results));
+        assert.ok(results.some(result => !result.ok && /Recarga/i.test(result.error)), JSON.stringify(results));
+        const aborted = transactionErrors[0] as { code?: string; cause?: { kind?: string; originalCode?: string } };
+        assert.ok(aborted?.code === "P2034" || aborted?.cause?.kind === "TransactionWriteConflict" && aborted.cause.originalCode === "40001", "the losing transaction must be a confirmed serialization abort");
+        assert.equal(await prisma.productCategory.count({ where: { parentId, name: { equals: name, mode: "insensitive" } } }), 1);
+      } finally { clearTimeout(deadline); }
+    }
+    console.log("PASS: identity search, inactive relations, independent states, hierarchy, scoped case-insensitive category names and simultaneous writes.");
   } finally {
     if (rules) accessCatalog().rules.set("product.product", rules); else accessCatalog().rules.delete("product.product");
   }

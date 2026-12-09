@@ -45,7 +45,7 @@ function DateControl<TFieldValues extends FieldValues = FieldValues>(props: Fiel
     direction = "block", onFocus, onBlur, id, disabled, required, readOnly, autoFocus,
     className = "", style, "aria-label": ariaLabel, "aria-labelledby": labelledBy,
     "aria-describedby": describedBy, ...inputProps
-  } = useModelField(props, "datetime");
+  } = useModelField(props, props.type === "datetime" ? "datetime" : ["date", "datetime"]);
   delete inputProps.onChange;
   const generatedId = useId();
   const inputId = id ?? generatedId;

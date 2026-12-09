@@ -26,6 +26,7 @@ export class Category extends Model {
     tracking: true,
     onDelete: "Restrict",
     domain: (d) => d.neq("id", d.record.id),
+    candidateDomain: d => d.eq("active", true),
   });
   childIds = Fields.One2many("ProductCategory", {
     label: "Subcategorías",
@@ -50,6 +51,54 @@ export class Category extends Model {
     ]
       .filter((name): name is string => typeof name === "string")
       .join(" / ");
+  }
+
+  @constraint("name", "parentId")
+  async validarNombreUnico(
+    values: Readonly<Record<string, unknown>>,
+    context: ModelContext,
+  ): Promise<void> {
+    if (typeof values.name !== "string" || !values.name.trim()) return;
+
+    // Text normaliza los espacios exteriores antes de las constraints.
+    // equals + insensitive usa ILIKE: los comodines del nombre deben ser literales.
+    const nombre = values.name.trim().replace(/[\\%_]/g, "\\$&");
+    // Unicidad global, incluidas inactivas/no legibles. Sólo consulta existencia;
+    // no devuelve datos ajenos. La lectura y escritura comparten Serializable.
+    const repetida = await context.tx.productCategory.findFirst({
+      where: {
+        parentId: typeof values.parentId === "string" ? values.parentId : null,
+        name: { equals: nombre, mode: "insensitive" },
+        ...(context.id ? { id: { not: context.id } } : {}),
+      },
+      select: { id: true },
+    });
+    if (repetida) {
+      throw new ModelValidationError("Revisa el nombre de la categoría.", {
+        name: "Ya existe una categoría con este nombre bajo la misma categoría superior.",
+      });
+    }
+  }
+
+  @constraint("parentId")
+  async validarCategoriaSuperiorActiva(
+    values: Readonly<Record<string, unknown>>,
+    context: ModelContext,
+  ): Promise<void> {
+    if (typeof values.parentId !== "string" || !values.parentId) return;
+
+    // El estado del padre no invalida una relación existente.
+    if (
+      context.operation === "update" &&
+      context.previous?.parentId === values.parentId
+    ) return;
+
+    const categoria = await context.env.ProductCategory.read(values.parentId, ["active"]);
+    if (!categoria || !categoria.active) {
+      throw new ModelValidationError("Revisa la categoría superior.", {
+        parentId: "Selecciona una categoría superior activa y disponible.",
+      });
+    }
   }
 
   @constraint("parentId")

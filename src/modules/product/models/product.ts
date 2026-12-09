@@ -52,6 +52,7 @@ export class Product extends Model {
     label: "Categoría",
     onDelete: "Restrict",
     tracking: true,
+    candidateDomain: d => d.eq("active", true),
   });
   active = Fields.Boolean({ label: "Activo", default: true, tracking: true });
 
@@ -93,6 +94,27 @@ export class Product extends Model {
     if (!unidad || !unidad.active) {
       throw new ModelValidationError("Revisa la unidad de medida.", {
         uomId: "Selecciona una unidad de medida activa y disponible.",
+      });
+    }
+  }
+
+  @constraint("categoryId")
+  async validarCategoria(
+    values: Readonly<Record<string, unknown>>,
+    context: ModelContext,
+  ): Promise<void> {
+    if (typeof values.categoryId !== "string" || !values.categoryId) return;
+
+    // Conserva una categoría que se desactivó después de asignarla.
+    if (
+      context.operation === "update" &&
+      context.previous?.categoryId === values.categoryId
+    ) return;
+
+    const categoria = await context.env.ProductCategory.read(values.categoryId, ["active"]);
+    if (!categoria || !categoria.active) {
+      throw new ModelValidationError("Revisa la categoría.", {
+        categoryId: "Selecciona una categoría activa y disponible.",
       });
     }
   }

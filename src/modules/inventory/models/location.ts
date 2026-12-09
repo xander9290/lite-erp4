@@ -1,6 +1,7 @@
 import "server-only";
 import { constraint, Fields, Model, ModelValidationError, type DisplayRecord } from "@/lib/orm";
 import { ModelTypes } from "@/types/model-types";
+import { protectLocation } from "../lib/history";
 
 export class Location extends Model {
   name = Fields.Text({ label: "Nombre", required: true, maxLength: 120, tracking: true });
@@ -32,6 +33,10 @@ export class Location extends Model {
   active = Fields.Boolean({ label: "Activo", default: true, tracking: true });
   displayName(record: DisplayRecord<Location, "name">): string {
     return record.name;
+  }
+
+  async beforeSave(values: Record<string, unknown>, context: ModelTypes["context"]) {
+    await protectLocation(values, context); return values;
   }
 
   @constraint("type", "warehouseId")

@@ -11,6 +11,82 @@ declare module "@/lib/orm/environment" {
       type: "internal" | "supplier" | "customer" | "adjustment";
       warehouseId: string | null;
     };
+    InventoryMovement: {
+      companyId: string;
+      confirmedAt: string;
+      destinationLocationId: string;
+      lineId: string;
+      operationId: string;
+      posting: number;
+      productId: string;
+      quantity: string;
+      sourceLocationId: string | null;
+      type: "receipt" | "delivery" | "transfer" | "opening" | "count";
+      unitCost: string;
+      uomId: string;
+      valuationId: string;
+      value: string;
+    };
+    InventoryOperation: {
+      backorderOfId: string | null;
+      backorderPolicy: "ask" | "always" | "never";
+      companyId: string;
+      confirmedAt: string | null;
+      countReason: string | null;
+      countStartedAt: string | null;
+      destinationLocationId: string | null;
+      documentDate: string | null;
+      name: string;
+      openingReason: string | null;
+      operationTypeId: string;
+      reference: string | null;
+      scheduledDate: string | null;
+      sourceLocationId: string | null;
+      state: "draft" | "scheduled" | "counting" | "confirmed" | "cancelled";
+      type: "receipt" | "delivery" | "transfer" | "opening" | "count";
+      warehouseId: string;
+    };
+    InventoryOperationline: {
+      baseQuantity: string | null;
+      baseStockVersion: number | null;
+      costReason: string | null;
+      countedQuantity: string | null;
+      doneQuantity: string;
+      inputUnitCost: string | null;
+      operationId: string;
+      plannedQuantity: string;
+      productId: string;
+      uomId: string;
+    };
+    InventoryOperationtype: {
+      active: boolean;
+      backorderPolicy: "ask" | "always" | "never";
+      code: string;
+      companyId: string;
+      destinationLocationId: string | null;
+      name: string;
+      sourceLocationId: string | null;
+      type: "receipt" | "delivery" | "transfer" | "opening" | "count";
+      warehouseId: string;
+    };
+    InventoryStock: {
+      companyId: string;
+      forecast: string;
+      incoming: string;
+      locationId: string;
+      outgoing: string;
+      physicalVersion: number;
+      productId: string;
+      quantity: string;
+    };
+    InventoryValuation: {
+      averageCost: string;
+      matrixId: string;
+      posting: number;
+      productId: string;
+      quantity: string;
+      value: string;
+    };
     InventoryWarehouse: {
       active: boolean;
       code: string;

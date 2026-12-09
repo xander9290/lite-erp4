@@ -1,5 +1,6 @@
 import type { ListDataType, ListFilter, ListFilterOperator } from "../../../lib/list/types";
 import { columnOperatorLabel } from "../../../lib/list/filters";
+import { formatCalendarDate } from "../../../lib/orm/date";
 
 function localDate(value: string, instant: boolean) {
   const pattern = instant ? /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/ : /^\d{4}-\d{2}-\d{2}$/;
@@ -38,6 +39,10 @@ export function filterDescription(type: ListDataType, filter: ListFilter) {
   const label = columnOperatorLabel(type, filter.operator);
   if (filter.operator === "empty" || filter.operator === "notEmpty") return label;
   if (type === "boolean") return filter.value === "true" ? "Sí" : "No";
+  if (type === "calendar") {
+    try { return `${label}: ${formatCalendarDate(filter.value!)}${filter.operator === "between" ? ` – ${formatCalendarDate(filter.to!)}` : ""}`; }
+    catch { return `${label}: Fecha inválida`; }
+  }
   if (type === "date" || type === "datetime") {
     const format = (value?: string, end = false) => {
       const date = new Date(Date.parse(value ?? "") - (end && filter.precision === "day" ? 1 : 0));

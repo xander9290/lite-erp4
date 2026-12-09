@@ -16,7 +16,7 @@ import type { KanbanConfig, KanbanTransition } from "../kanban/types";
 import { auditCollectionFields, defaultAuditFields } from "../orm/audit";
 import type { NativeRepositoryOptions } from "./repository";
 import { MAX_LINE_DEPTH } from "../orm/one2many";
-import { declaredNames, extensionFields, extensionMany2many, isModelExtension, type ModelExtension } from "./extend";
+import { declaredNames, extensionFields, extensionMany2many, extensionHasMethods, isModelExtension, type ModelExtension } from "./extend";
 import { relationFieldName } from "../orm/display";
 import type { CollectionDomain } from "../orm/domain";
 import { validateTransferSpec, type TransferSpec } from "../list/transfer-contract";
@@ -35,6 +35,8 @@ export type ModuleModelSpec =
       readonly domain?: CollectionDomain;
       /** Snake-case table override; defaults to `<module>_<key>`. */
       readonly table?: string;
+      /** Server-only deadline for document saves/actions/kanban; integer 1–30 seconds. */
+      readonly documentTimeoutMs?: number;
       /**
        * Native modules only: existing Prisma model name (`User`) instead of `<Module><Key>`.
        * Its schema stays hand-written infrastructure; the framework adapts to it.
@@ -341,7 +343,7 @@ export function compileModuleModel(id: string, modelKey: string, options: Module
   if (options.name !== undefined && !/^[A-Z][A-Za-z0-9]*$/.test(options.name)) throw new Error(`${id}.${modelKey}: name debe ser un modelo Prisma PascalCase.`);
   if (options.route !== undefined && !/^\/erp(?:\/[a-z][a-z0-9-]*)+$/.test(options.route)) throw new Error(`${id}.${modelKey}: route debe ser /erp/<ruta>.`);
   const name = options.name ?? `${pascal(id)}${pascal(modelKey)}`;
-  const contract = defineModel(options.model, { name, table: options.table ?? `${id}_${modelKey}` });
+  const contract = defineModel(options.model, { name, table: options.table ?? `${id}_${modelKey}`, documentTimeoutMs: options.documentTimeoutMs });
   const clientFields = Object.keys(contract.metadata);
   if (options.inherits) {
     const { relation, label, fields } = options.inherits;
@@ -451,9 +453,10 @@ function compileExtensions(spec: ModuleSpec): { extensions: ModuleExtension[]; c
     }
     const persistent = Object.keys(fields).filter((name) => !fields[name].metadata.compute && !fields[name].metadata.related);
     const computed = Object.keys(fields).filter((name) => fields[name].metadata.compute || fields[name].metadata.related);
-    if (!persistent.length && !Object.keys(many).length) throw new Error(`${id}: la extensión de ${target} necesita al menos un campo persistente o Many2many.`);
+    const behaviorOnly = !Object.keys(fields).length && !Object.keys(many).length && extensionHasMethods(extension);
+    if (!persistent.length && !Object.keys(many).length && !behaviorOnly) throw new Error(`${id}: la extensión de ${target} necesita campos persistentes, Many2many o métodos propios.`);
     let companion: ModuleExtension["companion"];
-    {
+    if (!behaviorOnly) {
       const name = `${pascal(id)}${pascal(baseModule)}${pascal(baseKey)}`;
       const table = `${id}_${baseModule}_${baseKey}`;
       const actionModel = nativeModelNames[target] ?? `${pascal(baseModule)}${pascal(baseKey)}`;

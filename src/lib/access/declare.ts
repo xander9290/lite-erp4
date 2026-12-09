@@ -12,6 +12,8 @@ export const accessPermissionKeys = [...accessOperations, "import", "export"] as
 
 /** Manifest declarations (like Odoo's res.groups, ir.model.access and ir.rule). */
 export type AccessSpec = {
+  /** Minimum field restrictions supplied by the module; stored restrictions may add to them. */
+  readonly fieldPolicies?: readonly { readonly group: string; readonly model: string; readonly fields: readonly string[]; readonly noRead?: boolean; readonly noWrite?: boolean; readonly invisible?: boolean; readonly readOnly?: boolean }[];
   /** Local key → label, or `{ label, implies }`; implies takes local keys or `<module>.<group>` ids. */
   readonly groups?: Readonly<Record<string, string | { readonly label: string; readonly implies?: readonly string[] }>>;
   /** Grants per group and model; `perms` is a subset of "crud" (create, read, update=write, delete=unlink). */
@@ -37,7 +39,8 @@ export type AccessRule = {
   readonly bypassAdmin?: boolean;
   readonly domain: RuleDomain;
 };
-export type ModuleAccess = { readonly groups: readonly AccessGroup[]; readonly grants: readonly AccessGrant[]; readonly rules: readonly AccessRule[] };
+export type DeclaredFieldPolicy = { readonly groupId: string; readonly model: string; readonly field: string; readonly noRead: boolean; readonly noWrite: boolean; readonly invisible: boolean; readonly readOnly: boolean };
+export type ModuleAccess = { readonly groups: readonly AccessGroup[]; readonly grants: readonly AccessGrant[]; readonly rules: readonly AccessRule[]; readonly fieldPolicies?: readonly DeclaredFieldPolicy[] };
 
 const key = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const groupId = (module: string, value: string) => value.includes(".") ? value : `${module}.${value}`;
@@ -97,7 +100,17 @@ export function declareAccess(module: string, spec: AccessSpec, models: Readonly
       ...(rule.groups ? { groups: Object.freeze(rule.groups.map(item => known(groupId(module, item)))) } : {}),
       ...(rule.bypassAdmin !== undefined ? { bypassAdmin: rule.bypassAdmin } : {}), domain: rule.domain });
   });
-  return Object.freeze({ groups: Object.freeze(groups), grants: Object.freeze(grants), rules: Object.freeze(rules) });
+  const fieldPolicies = (spec.fieldPolicies ?? []).flatMap(policy => {
+    const group = known(groupId(module, policy.group));
+    const model = modelId(policy.model);
+    const flags = [policy.noRead, policy.noWrite, policy.invisible, policy.readOnly];
+    if (!policy.fields.length || new Set(policy.fields).size !== policy.fields.length || flags.some(value => value !== undefined && typeof value !== "boolean") || !flags.some(Boolean)) throw new Error(`${module}: política de campos inválida.`);
+    return policy.fields.map(field => {
+      if (!Object.hasOwn(models[policy.model], field) || models[policy.model][field].sensitive) throw new Error(`${model}: campo de política no publicado: ${field}.`);
+      return Object.freeze({ groupId: group, model, field, noRead: policy.noRead === true, noWrite: policy.noRead === true || policy.noWrite === true, invisible: policy.invisible === true, readOnly: policy.readOnly === true });
+    });
+  });
+  return Object.freeze({ groups: Object.freeze(groups), grants: Object.freeze(grants), rules: Object.freeze(rules), ...(fieldPolicies.length ? { fieldPolicies: Object.freeze(fieldPolicies) } : {}) });
 }
 
 /** Groups that grant `read` on a model in code (used for menu visibility only; the server decides access). */

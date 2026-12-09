@@ -11,7 +11,7 @@ export type Document = Record<string, unknown> & { id: string; revision: string 
  * `withLines`: the deletion comes from the owner's document (a removed line), so the line's own
  * lines go with it, bottom-up and through their services. A standalone deletion keeps Restrict.
  */
-export type MutationOptions = { skipOwner?: { model: string; id: string }; previous?: Document; withLines?: boolean; system?: boolean };
+export type MutationOptions = { skipOwner?: { model: string; id: string }; previous?: Document; withLines?: boolean; system?: boolean; action?: string };
 /** Nested documents: document → line → sub-line, and a bounded total for the whole tree. */
 export const MAX_LINE_DEPTH = 3;
 export const MAX_DOCUMENT_ROWS = 500;
@@ -65,14 +65,14 @@ export function validateLines(input: Record<string, unknown>, previous: Document
   }
 }
 
-export async function persistLines(tx: Prisma.TransactionClient, actor: ModelActor, parent: Document, input: Record<string, unknown>, previous: Document | null, relations: LineRelations, model: string) {
+export async function persistLines(tx: Prisma.TransactionClient, actor: ModelActor, parent: Document, input: Record<string, unknown>, previous: Document | null, relations: LineRelations, model: string, action?: string) {
   let changed = false;
   for (const [name, relation] of Object.entries(relations)) {
     const child = relation.child(), inverse = relation.metadata.inverse;
     const owned = (previous?.[name] ?? []) as Document[];
     const changes = planOne2manyChanges(owned, input[name] as (Record<string, unknown> & { id?: string })[]);
     // The owner has already hydrated/revalidated every child's protected input before its schema/hooks.
-    const options = { skipOwner: { model, id: parent.id }, system: true };
+    const options = { skipOwner: { model, id: parent.id }, system: true, ...(action ? { action } : {}) };
     for (const item of changes.create) {
       try { await child.persist(tx, actor, { ...item.values, [inverse]: parent.id }, undefined, options); changed = true; }
       catch (error) { lineFailure(error, `${name}.${item.index}`, inverse); }

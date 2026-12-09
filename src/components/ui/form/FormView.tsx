@@ -118,6 +118,7 @@ export default function FormView<TValues extends FieldValues, TContext = unknown
     finish?.(values);
   };
   const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
+  const [relatedSlot, setRelatedSlot] = useState<HTMLDivElement | null>(null);
   // Save → action coordination: the action's own submit bypasses the lock it holds.
   const actionSubmit = useRef(false);
   const saveWaiter = useRef<((saved: Extract<FormViewResult<TValues>, { ok: true }> | null) => void) | null>(null);
@@ -274,7 +275,7 @@ export default function FormView<TValues extends FieldValues, TContext = unknown
     }
   }
 
-  return <FormActionsContext.Provider value={{ model: actionModel, header: headerSlot, locked, readOnly, actions: publishedActions, run: runAction ? runFormAction : null, running: acting }}>
+  return <FormActionsContext.Provider value={{ model: actionModel, header: headerSlot, relatedHeader: relatedSlot, locked, readOnly, actions: publishedActions, run: runAction ? runFormAction : null, running: acting }}>
   <FormLayout {...formProps} id={id} methods={methods} aria-labelledby={titleId} aria-busy={busy} silentErrorTypes={serverErrorTypes}
     className={`card w-full ${pageLayout ? "flex min-h-0 flex-1 flex-col" : `mx-auto shrink-0 ${width === "wide" ? "max-w-7xl" : "max-w-5xl"}`} rounded-2xl border border-base-300 bg-base-100 shadow-sm ${className}`} contentClassName={`flex min-w-0 flex-col ${pageLayout ? "min-h-0 flex-1" : ""}`}
     onSubmitCapture={event => {
@@ -356,7 +357,8 @@ export default function FormView<TValues extends FieldValues, TContext = unknown
           <button type="button" className="btn btn-ghost btn-sm btn-square" aria-label="Registro anterior" title="Registro anterior" disabled={locked || !pager.onPrevious} onClick={() => { if (pager.onPrevious) void navigation.run(pager.onPrevious).catch(() => undefined); }}><ChevronLeft size={17} aria-hidden="true" /></button>
           <button type="button" className="btn btn-ghost btn-sm btn-square" aria-label="Registro siguiente" title="Registro siguiente" disabled={locked || !pager.onNext} onClick={() => { if (pager.onNext) void navigation.run(pager.onNext).catch(() => undefined); }}><ChevronRight size={17} aria-hidden="true" /></button>
         </nav>}
-        {(!readOnly || onNew || hasSecondaryActions) && <fieldset disabled={locked} className="m-0 ml-auto flex min-w-0 flex-wrap items-center gap-1 border-0 p-0 sm:gap-2">
+        <fieldset disabled={locked} className="m-0 ml-auto flex min-w-0 flex-wrap items-center gap-1 border-0 p-0 sm:gap-2">
+          <div ref={setRelatedSlot} className="min-w-0 empty:hidden" />
           {onNew && <button type="button" disabled={locked} className="btn btn-soft btn-primary btn-sm gap-1.5" onClick={async () => {
             if (locked) return;
             setStartingNew(true);
@@ -369,7 +371,7 @@ export default function FormView<TValues extends FieldValues, TContext = unknown
           <button type="button" disabled={locked || !isDirty} className="btn btn-ghost btn-sm gap-1.5 px-2" onClick={() => { methods.reset(); markClean(); onRevert?.(); }}><RotateCcw size={15} aria-hidden="true" />{revertLabel}</button>
           </>}
           {hasSecondaryActions && <FormViewActionMenu actions={secondaryActions} disabled={locked} />}
-        </fieldset>}
+        </fieldset>
       </div>
       {/* FormHeader portal target: hidden while empty. */}
       <div ref={setHeaderSlot} className="flex min-w-0 flex-wrap items-center gap-2 border-t border-base-300/70 pt-2 empty:hidden" />

@@ -10,6 +10,7 @@ model ProductUom {
   name String @db.VarChar(120)
   code String @unique @db.VarChar(10)
   symbol String? @db.VarChar(10)
+  quantityStep Decimal @default("1.000000") @map("quantity_step") @db.Decimal(24, 6)
   active Boolean @default(true)
   createBy String? @map("create_by")
   createByUser User? @relation("ProductUom_createBy", fields: [createBy], references: [id], onDelete: Restrict)
@@ -18,6 +19,11 @@ model ProductUom {
   @@index([createBy])
   @@map("product_uom")
   productProductUomIdRecords ProductProduct[] @relation("ProductProduct_uomId")
+
+  // BEGIN lite-erp:inventory:ProductUom
+  inventoryOperationlineUomIdRecords InventoryOperationline[] @relation("InventoryOperationline_uomId")
+  inventoryMovementUomIdRecords InventoryMovement[] @relation("InventoryMovement_uomId")
+  // END lite-erp:inventory:ProductUom
 }
 
 model ProductCategory {
@@ -56,4 +62,11 @@ model ProductProduct {
   @@index([categoryId])
   @@index([createBy])
   @@map("product_product")
+
+  // BEGIN lite-erp:inventory:ProductProduct
+  inventoryOperationlineProductIdRecords InventoryOperationline[] @relation("InventoryOperationline_productId")
+  inventoryStockProductIdRecords InventoryStock[] @relation("InventoryStock_productId")
+  inventoryValuationProductIdRecords InventoryValuation[] @relation("InventoryValuation_productId")
+  inventoryMovementProductIdRecords InventoryMovement[] @relation("InventoryMovement_productId")
+  // END lite-erp:inventory:ProductProduct
 }

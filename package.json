@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test:inventory": "node --conditions=react-server --import tsx --test src/modules/inventory/lib/*.test.ts",
+    "test:inventory:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts",
     "test:product-search:integration": "node --conditions=react-server --import tsx scripts/product-search.integration.ts",
     "test:inventory-company:integration": "node --conditions=react-server --import tsx scripts/inventory-company.integration.ts",
     "test:company-session:integration": "node --conditions=react-server --import tsx scripts/company-session.integration.ts",
@@ -22,6 +24,7 @@
     "test:applications": "node --import tsx --test src/lib/applications/manifest.test.ts",
     "test:access": "node --conditions=react-server --import tsx --test src/lib/access/*.test.ts",
     "test:capabilities:integration": "node --conditions=react-server --import tsx scripts/modules.integration.ts --capabilities-only",
+    "test:decimal:integration": "node --conditions=react-server --import tsx scripts/decimal.integration.ts",
     "test:orm": "node --conditions=react-server --import tsx --test src/lib/orm/*.test.ts",
     "test:images": "node --conditions=react-server --import tsx --test src/lib/orm/image.test.ts src/lib/uploads/model-image.test.ts src/components/ui/form/imageProcessing.test.mjs",
     "orm:generate": "node --conditions=react-server --import tsx scripts/orm-generate.ts",

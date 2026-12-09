@@ -14,10 +14,10 @@ import { domainBuilder, domainDependencies, domainUsesCompany, domainUsesRecordI
 import { actorCompany } from "../company/context";
 import { relationFieldName } from "../orm/display";
 import type { FieldMetadata } from "../orm/fields";
-import { accessOperations, type AccessGrant, type AccessGroup, type AccessOperation, type AccessPerms, type AccessRule } from "./declare";
+import { accessOperations, type AccessGrant, type AccessGroup, type AccessOperation, type AccessPerms, type AccessRule, type DeclaredFieldPolicy } from "./declare";
 
 type Predicate = Record<string, unknown>;
-export type AccessCatalog = { owners?: Map<string, { model: string; relation: string }>; groups: Map<string, AccessGroup>; grants: Map<string, AccessGrant[]>; rules: Map<string, AccessRule[]>; models: Map<string, Readonly<Record<string, FieldMetadata>>> };
+export type AccessCatalog = { owners?: Map<string, { model: string; relation: string }>; fieldPolicies?: DeclaredFieldPolicy[]; groups: Map<string, AccessGroup>; grants: Map<string, AccessGrant[]>; rules: Map<string, AccessRule[]>; models: Map<string, Readonly<Record<string, FieldMetadata>>> };
 type Catalog = AccessCatalog;
 let catalog: Catalog | undefined;
 const installed = registeredModules;
@@ -29,6 +29,7 @@ export function accessCatalog(): Catalog {
   const owners = new Map<string, { model: string; relation: string }>();
   const next: Catalog = { owners, groups: new Map(), grants: new Map(), rules: new Map(), models: new Map() };
   for (const definition of installed) {
+    if (definition.access.fieldPolicies?.length) (next.fieldPolicies ??= []).push(...definition.access.fieldPolicies);
     for (const group of definition.access.groups) next.groups.set(group.id, group);
     for (const grant of definition.access.grants) next.grants.set(grant.model, [...next.grants.get(grant.model) ?? [], grant]);
     for (const rule of definition.access.rules) for (const model of rule.models) next.rules.set(model, [...next.rules.get(model) ?? [], rule]);
@@ -127,7 +128,7 @@ export async function readAccessCapabilities(tx: Prisma.TransactionClient, actor
   if (!user.isAdmin) for (const [child, owner] of catalog.owners ?? []) {
     if (!permissions.get(owner.model)?.read) permissions.set(child, { read: false, create: false, write: false, unlink: false });
   }
-  const [elementPolicies, hiddenMenus, hiddenPages] = await Promise.all([loadElementPolicies(tx, groups), loadHiddenMenus(tx, groups), loadHiddenPages(tx, groups)]);
+  const [elementPolicies, hiddenMenus, hiddenPages] = await Promise.all([loadElementPolicies(tx, groups, catalog.fieldPolicies), loadHiddenMenus(tx, groups), loadHiddenPages(tx, groups)]);
   return {
     isAdmin: user.isAdmin,
     ...elementPolicies,
@@ -143,7 +144,7 @@ export async function readAccessCapabilities(tx: Prisma.TransactionClient, actor
 export async function readActorElementPolicies(tx: Prisma.TransactionClient, actor: ModelActor) {
   const user = await tx.user.findUnique({ where: { id: actor.id }, select: { active: true, isAdmin: true, sessionVersion: true } });
   if (!user?.active || user.sessionVersion !== actor.sessionVersion) throw new AccessError("UNAUTHENTICATED");
-  return loadElementPolicies(tx, user.isAdmin ? new Set<string>() : await userGroups(tx, actor.id));
+  return loadElementPolicies(tx, user.isAdmin ? new Set<string>() : await userGroups(tx, actor.id), accessCatalog().fieldPolicies);
 }
 
 /**

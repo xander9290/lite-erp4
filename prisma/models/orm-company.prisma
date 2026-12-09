@@ -39,6 +39,11 @@ model CompanyCompany {
   // BEGIN lite-erp:inventory:CompanyCompany
   inventoryWarehouseCompanyIdRecords InventoryWarehouse[] @relation("InventoryWarehouse_companyId")
   inventoryLocationCompanyIdRecords InventoryLocation[] @relation("InventoryLocation_companyId")
+  inventoryOperationtypeCompanyIdRecords InventoryOperationtype[] @relation("InventoryOperationtype_companyId")
+  inventoryOperationCompanyIdRecords InventoryOperation[] @relation("InventoryOperation_companyId")
+  inventoryStockCompanyIdRecords InventoryStock[] @relation("InventoryStock_companyId")
+  inventoryValuationMatrixIdRecords InventoryValuation[] @relation("InventoryValuation_matrixId")
+  inventoryMovementCompanyIdRecords InventoryMovement[] @relation("InventoryMovement_companyId")
   // END lite-erp:inventory:CompanyCompany
 }
 

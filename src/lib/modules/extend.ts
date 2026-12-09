@@ -32,6 +32,13 @@ export function isModelExtension(value: unknown): value is ModelExtension {
   return typeof value === "object" && value !== null && (value as Record<symbol, unknown>)[extensionTag] === true;
 }
 
+/** Behavior-only extensions need no dummy field or companion table. */
+export function extensionHasMethods(extension: ModelExtension): boolean {
+  class Probe extends Model {}
+  const Extended = extension.apply(Probe);
+  return Object.getOwnPropertyNames(Extended.prototype).some(name => name !== "constructor" && typeof Object.getOwnPropertyDescriptor(Extended.prototype, name)?.value === "function");
+}
+
 /** Fields an extension declares itself, read by applying it to an empty model (no base rules run). */
 export function extensionFields(extension: ModelExtension): Readonly<Record<string, Field>> {
   class Probe extends Model {}

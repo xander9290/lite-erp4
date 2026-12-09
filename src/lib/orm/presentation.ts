@@ -8,7 +8,7 @@ export function fieldColumn(name: string, field: FieldMetadata): ListColumn {
   if (field.sensitive) throw new Error(`No se puede presentar el campo sensible ${name}.`);
   return { field: name, label: field.label ?? name,
     ...(field.readOnly ? {sortable:false,filterable:false,groupable:false} : {}),
-    type: field.kind === "integer" ? "integer" : field.kind === "boolean" ? "boolean" : field.kind === "datetime" ? "datetime" : "text",
+    type: field.kind === "decimal" ? "decimal" : field.kind === "integer" ? "integer" : field.kind === "boolean" ? "boolean" : field.kind === "date" ? "calendar" : field.kind === "datetime" ? "datetime" : "text",
     ...(field.kind === "selection" ? { options: field.choices } : {}),
     ...(field.kind === "many2one" ? { widget: "many2one" as const } : {}),
     ...(field.kind === "image" ? { widget: "image" as const, imageSize: "sm" as const, imageShape: "rounded" as const, filterable: false } : {}),

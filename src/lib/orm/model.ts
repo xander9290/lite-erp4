@@ -42,11 +42,12 @@ type RelationFields<I> = { [K in keyof I as I[K] extends One2manyField | Many2ma
 type RelationShape<I> = { [K in keyof RelationFields<I>]: RelationFields<I>[K]["schema"] };
 type RelationInput<I> = { [K in keyof RelationFields<I>]: z.input<RelationFields<I>[K]["schema"]> };
 type Input<I> = { [K in keyof DeclaredFields<I>]: z.input<DeclaredFields<I>[K]["schema"]> };
-export type ModelOptions = { readonly name: string; readonly table: string };
+export type ModelOptions = { readonly name: string; readonly table: string; readonly documentTimeoutMs?: number };
 const reservedFields = new Set(["id", "revision", "createdAt", "updatedAt", "createBy", "createByUser", "constructor", "prototype"]);
 
 export function defineModel<C extends Constructor>(Declaration: C, options: ModelOptions) {
   if (!options || typeof options.name !== "string" || typeof options.table !== "string" || !/^[A-Z][A-Za-z0-9]*$/.test(options.name) || !/^[a-z][a-z0-9_]*$/.test(options.table)) throw new Error("El modelo necesita un nombre PascalCase y una tabla snake_case válidos.");
+  if (options.documentTimeoutMs !== undefined && (!Number.isInteger(options.documentTimeoutMs) || options.documentTimeoutMs < 1000 || options.documentTimeoutMs > 30000)) throw new Error("documentTimeoutMs debe ser un entero entre 1000 y 30000.");
   const instance = new Declaration();
   if (!(instance instanceof Model)) throw new Error("La declaración debe extender Model.");
   const fields: Record<string, Field> = {};
@@ -100,6 +101,7 @@ export function defineModel<C extends Constructor>(Declaration: C, options: Mode
   const formSchema = z.strictObject({ ...Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, fieldInputSchema(field)])), ...Object.fromEntries(Object.entries({ ...one2manyFields, ...many2manyFields }).map(([name, field]) => [name, field.schema])) } as Shape<InstanceType<C>> & RelationShape<InstanceType<C>>);
   return Object.freeze({
     name: options.name, table: options.table,
+    ...(options.documentTimeoutMs === undefined ? {} : { documentTimeoutMs: options.documentTimeoutMs }),
     uniqueTogether: Object.freeze(uniqueTogether),
     fields: Object.freeze(fields) as Readonly<DeclaredFields<InstanceType<C>>>,
     metadata: Object.freeze(metadata) as Readonly<{ [K in keyof DeclaredFields<InstanceType<C>>]: FieldMetadata }>,

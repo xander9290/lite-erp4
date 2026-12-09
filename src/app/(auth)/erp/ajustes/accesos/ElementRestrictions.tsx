@@ -8,7 +8,7 @@ const labels = { noRead: "No leer", noWrite: "No escribir", invisible: "Invisibl
 
 export function FieldRestrictions({ group, fields }: { group: string; fields: Detail["fields"] }) {
   return <section className="col-span-full space-y-3 p-3" aria-label="Restricciones de campos">
-    <p className="text-sm text-base-content/70">Sin marcar conserva el comportamiento normal. No leer impide entregar el valor e implica no escribir. Invisible y sólo lectura son presentación.</p>
+    <p className="text-sm text-base-content/70">Sin marcar conserva el comportamiento normal. No leer impide entregar el valor e implica no escribir. Invisible y sólo lectura son presentación. Las restricciones obligatorias de la aplicación aparecen bloqueadas.</p>
     <ActionForm action={saveFieldRestrictions} label="Guardar campos">
       <input type="hidden" name="group" value={group} />
       <div className="overflow-x-auto"><table className="table table-sm">
@@ -16,7 +16,7 @@ export function FieldRestrictions({ group, fields }: { group: string; fields: De
         <tbody>{fields.map(field => {
           const identity = `${field.model}|${field.field}`;
           return <tr key={identity}><td>{field.modelLabel}<input type="hidden" name="field" value={identity} /></td><td>{field.label}</td>
-            {fieldRestrictionKeys.map(key => <td key={key}><input type="checkbox" className="checkbox checkbox-sm" name={`${identity}|${key}`} defaultChecked={field.policy[key]} aria-label={`${labels[key]} ${field.modelLabel}: ${field.label}`} /></td>)}
+            {fieldRestrictionKeys.map(key => <td key={key}><input type="checkbox" className="checkbox checkbox-sm" name={`${identity}|${key}`} defaultChecked={field.policy[key]} disabled={field.minimumPolicy[key]} title={field.minimumPolicy[key] ? "Restricción obligatoria de la aplicación" : undefined} aria-label={`${labels[key]} ${field.modelLabel}: ${field.label}`} /></td>)}
           </tr>;
         })}</tbody>
       </table></div>

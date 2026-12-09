@@ -346,3 +346,12 @@ al volver de los diálogos se comprueba que el registro y la acción sigan vigen
 Confirm es presentación; el servidor conserva autorización y revisión. No se
 reintentan mutaciones automáticamente. Ejemplos en /sample#form-actions,
 /sample#action-parameters y [el contrato](../../../../docs/ideas/acciones-formulario.md#confirmación-en-formbutton-2026-11-23).
+
+### Accesos relacionados (2026-12-06)
+
+FormView publica un slot `relatedHeader` de navegación en FormActionsContext,
+junto a las acciones generales. Se bloquea durante guardado/acción, conserva
+navegación en modo sólo lectura y no cambia el fieldset de FormHeader. Lo usa
+ModelRelatedLinks para un único dropdown «Accesos relacionados»; las declaraciones
+de relaciones permanecen en TSX y los contadores/destinos se autorizan en servidor.
+[Contrato y ejemplo](../../../../docs/lineas-one2many.md#accesos-relacionados-2026-12-06).

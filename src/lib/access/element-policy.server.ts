@@ -1,16 +1,17 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { fieldRestrictionKeys, type FieldRestriction, type ElementPolicies } from "./element-policy";
+import type { DeclaredFieldPolicy } from "./declare";
 
 /** Restrictions accumulate through group implication; false/omitted never adds a grant. */
-export async function loadElementPolicies(tx: Prisma.TransactionClient, groups: ReadonlySet<string>): Promise<ElementPolicies> {
+export async function loadElementPolicies(tx: Prisma.TransactionClient, groups: ReadonlySet<string>, declared: readonly DeclaredFieldPolicy[] = []): Promise<ElementPolicies> {
   if (!groups.size) return { fieldAccess: {}, blockedActions: {} };
   const where = { groupId: { in: [...groups] } };
   const [fields, actions] = await Promise.all([
     tx.accessFieldRestriction.findMany({ where }), tx.accessActionRestriction.findMany({ where }),
   ]);
   const fieldAccess: Record<string, Record<string, FieldRestriction>> = {};
-  for (const row of fields) {
+  for (const row of [...declared.filter(policy => groups.has(policy.groupId)), ...fields]) {
     // Policies cannot configure models owned by another module.
     if (row.groupId.split(".")[0] !== row.model.split(".")[0]) continue;
     const model = fieldAccess[row.model] ??= {};

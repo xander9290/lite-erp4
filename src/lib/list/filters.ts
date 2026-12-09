@@ -1,10 +1,14 @@
+import { compareDecimals } from "../orm/decimal";
+import { calendarDateSchema, dateToStorage } from "../orm/date";
 import { listColumnType, listModels, type ListConfig, type ListDataType, type ListFilter, type ListFilterOperator } from "./types";
 
 export const filterOperators: Record<ListDataType, readonly ListFilterOperator[]> = {
   text: ["contains", "eq", "neq", "startsWith", "endsWith", "empty", "notEmpty"],
+  decimal: ["eq", "neq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
   number: ["eq", "neq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
   integer: ["eq", "neq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
   date: ["eq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
+  calendar: ["eq", "neq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
   datetime: ["eq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"],
   boolean: ["eq", "empty", "notEmpty"],
 };
@@ -31,7 +35,7 @@ export function many2manyFilterIds(value: string | undefined): string[] {
 export function columnOperatorLabel(type: ListDataType, operator: ListFilterOperator) {
   const temporal: Partial<Record<ListFilterOperator, string>> = { eq: "En", gt: "Después de", gte: "Desde", lt: "Antes de", lte: "Hasta" };
   const numeric: Partial<Record<ListFilterOperator, string>> = { eq: "Igual (=)", neq: "Distinto (≠)", gt: "Mayor que (>)", gte: "Mayor o igual (≥)", lt: "Menor que (<)", lte: "Menor o igual (≤)" };
-  return ((type === "date" || type === "datetime") ? temporal[operator] : (type === "number" || type === "integer") ? numeric[operator] : undefined) ?? filterOperatorLabels[operator];
+  return ((type === "calendar" || type === "date" || type === "datetime") ? temporal[operator] : (type === "decimal" || type === "number" || type === "integer") ? numeric[operator] : undefined) ?? filterOperatorLabels[operator];
 }
 
 export function isListFilterShape(value: unknown): value is ListFilter {
@@ -53,6 +57,20 @@ export function filterValueError(type: ListDataType, filter: ListFilter): string
   if (!filter.value?.trim() || filter.value.length > 120) return "Introduce un valor para el filtro.";
   if (type === "text") return null;
   if (type === "boolean") return ["true", "false"].includes(filter.value) ? null : "Selecciona Sí o No.";
+  if (type === "calendar") {
+    if (filter.precision !== undefined || !calendarDateSchema.safeParse(filter.value).success || (filter.operator === "between" && !calendarDateSchema.safeParse(filter.to).success)) return "Usa fechas YYYY-MM-DD sin hora.";
+    return filter.operator === "between" && filter.value > filter.to! ? "La fecha final no puede ser anterior a la inicial." : null;
+  }
+  if (type === "decimal") {
+    try {
+      const check = (value: string | undefined) => {
+        if (!value || value.length > 120 || !/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) || value.replace(/[^0-9]/g, "").length > 76) throw new Error();
+        return value;
+      };
+      const from = check(filter.value);
+      return filter.operator === "between" && compareDecimals(from, check(filter.to)) > 0 ? "El mínimo no puede ser mayor que el máximo." : null;
+    } catch { return "Introduce decimales con punto y sin exponentes."; }
+  }
   if (type === "number" || type === "integer") {
     const values = filter.operator === "between" ? [filter.value, filter.to] : [filter.value];
     if (values.some(value => !value || !/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(Number(value)) || (type === "integer" && !Number.isSafeInteger(Number(value))))) return type === "integer" ? "Introduce números enteros válidos." : "Introduce números válidos.";
@@ -106,6 +124,8 @@ export function compileColumnFilter(type: ListDataType, filter: ListFilter, null
     return nest({ [operator]: value, mode: "insensitive" });
   }
   if (type === "boolean") return nest(filter.value === "true");
+  if (type === "calendar") return nest(filter.operator === "between" ? { gte: dateToStorage(filter.value), lte: dateToStorage(filter.to) } : { [filter.operator === "eq" ? "equals" : filter.operator === "neq" ? "not" : filter.operator]: dateToStorage(filter.value) });
+  if (type === "decimal") return nest(filter.operator === "between" ? { gte: filter.value, lte: filter.to } : { [filter.operator === "eq" ? "equals" : filter.operator === "neq" ? "not" : filter.operator]: filter.value });
   if (type === "number" || type === "integer") {
     const value = Number(filter.value);
     return nest(filter.operator === "between" ? { gte: value, lte: Number(filter.to) } : { [filter.operator === "eq" ? "equals" : filter.operator === "neq" ? "not" : filter.operator]: value });

@@ -47,14 +47,20 @@ model User {
   companyCoreUserCreatedRecords CompanyCoreUser[] @relation("CompanyCoreUser_createBy")
   // END lite-erp:company:User
 
-  // BEGIN lite-erp:inventory:User
-  inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation("InventoryWarehouse_createBy")
-  inventoryLocationCreatedRecords InventoryLocation[] @relation("InventoryLocation_createBy")
-  // END lite-erp:inventory:User
-
   // BEGIN lite-erp:product:User
   productUomCreatedRecords ProductUom[] @relation("ProductUom_createBy")
   productCategoryCreatedRecords ProductCategory[] @relation("ProductCategory_createBy")
   productProductCreatedRecords ProductProduct[] @relation("ProductProduct_createBy")
   // END lite-erp:product:User
+
+  // BEGIN lite-erp:inventory:User
+  inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation("InventoryWarehouse_createBy")
+  inventoryLocationCreatedRecords InventoryLocation[] @relation("InventoryLocation_createBy")
+  inventoryOperationtypeCreatedRecords InventoryOperationtype[] @relation("InventoryOperationtype_createBy")
+  inventoryOperationCreatedRecords InventoryOperation[] @relation("InventoryOperation_createBy")
+  inventoryOperationlineCreatedRecords InventoryOperationline[] @relation("InventoryOperationline_createBy")
+  inventoryStockCreatedRecords InventoryStock[] @relation("InventoryStock_createBy")
+  inventoryValuationCreatedRecords InventoryValuation[] @relation("InventoryValuation_createBy")
+  inventoryMovementCreatedRecords InventoryMovement[] @relation("InventoryMovement_createBy")
+  // END lite-erp:inventory:User
 }

@@ -73,4 +73,7 @@ Fuera del alcance: buscar literalmente la cadena concatenada `[TAL-001] Taladro
 eléctrico`, ejecutar el formateador en SQL, igualdad/negaciones/vacío de identidad,
 rutas relacionales arbitrarias y ordenar/agrupar por el texto calculado.
 No se activó en Uom/Category, ni se crearon cotizaciones/facturas para probarlo.
-Las decisiones de categoría inactiva/unicidad por padre siguen pendientes.
+La política de categorías inactivas se acordó e implementó el 2026-12-01;
+ver [dominios](../dominios-modelos.md#filtro-exclusivo-de-candidatos-many2one).
+La unicidad de nombres por padre también se aceptó e implementó el 2026-12-01;
+[contrato y límites](../../src/modules/product/README.md#unicidad-de-nombres-por-padre).

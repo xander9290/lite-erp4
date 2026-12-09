@@ -31,7 +31,9 @@ function control(name: string, field: FieldMetadata, lookups: readonly string[])
   switch (field.kind) {
     case "image": return ["FieldImage", `<FieldImage${attr} widget="avatar" />`];
     case "boolean": return ["FieldBoolean", `<FieldBoolean${attr} direction="inline" />`];
+    case "decimal": return ["FieldDecimal", `<FieldDecimal${attr} direction="inline" />`];
     case "integer": return ["FieldNumber", `<FieldNumber${attr} type="integer" direction="inline" />`];
+    case "date": return ["FieldDate", `<FieldDate${attr} type="date" direction="inline" />`];
     case "datetime": return ["FieldDate", `<FieldDate${attr} type="datetime" direction="inline" />`];
     case "selection": return ["FieldSelect", `<FieldSelect${attr} direction="inline" />`];
     case "many2one": return lookups.includes(name) ? ["FieldMany2One", `<FieldMany2One${attr} direction="inline" />`] : null;

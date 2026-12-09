@@ -12,6 +12,7 @@ import Modal from "../alerts/Modal";
 import FormLayout from "./FormLayout";
 import FormGroup from "./FormGroup";
 import FieldText from "./FieldText";
+import FieldDecimal from "./FieldDecimal";
 import FieldNumber from "./FieldNumber";
 import FieldBoolean from "./FieldBoolean";
 import FieldSelect from "./FieldSelect";
@@ -37,10 +38,12 @@ export default function ActionParametersDialog({ action, initialValues, errors, 
         {Object.entries(action.params ?? {}).map(([name, field]) => {
           switch (field.kind) {
             case "text": return <FieldText key={name} name={name} widget={(field.maxLength ?? 0) > 250 ? "long" : "text"} />;
+            case "decimal": return <FieldDecimal key={name} name={name} />;
             case "integer": return <FieldNumber key={name} name={name} type="integer" />;
             case "boolean": return <FieldBoolean key={name} name={name} />;
             case "selection": return <FieldSelect key={name} name={name} />;
             case "datetime": return <FieldDate key={name} name={name} type="datetime" />;
+            case "date": return <FieldDate key={name} name={name} type="date" />;
             case "many2one": return <FieldMany2One key={name} name={name} />;
             default: return null;
           }

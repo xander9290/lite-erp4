@@ -14,7 +14,7 @@ function fieldName(node: ts.JsxElement | ts.JsxSelfClosingElement) {
   const attribute = attributes.find(item => ts.isJsxAttribute(item) && item.name.getText() === "name");
   return attribute && ts.isJsxAttribute(attribute) && attribute.initializer && ts.isStringLiteral(attribute.initializer) ? attribute.initializer.text : null;
 }
-const component = (field: FieldMetadata) => ({ text: "FieldText", boolean: "FieldBoolean", integer: "FieldNumber", datetime: "FieldDate", selection: "FieldSelect", image: "FieldImage", many2one: "FieldMany2One" })[field.kind];
+const component = (field: FieldMetadata) => ({ text: "FieldText", boolean: "FieldBoolean", integer: "FieldNumber", decimal: "FieldDecimal", date: "FieldDate", datetime: "FieldDate", selection: "FieldSelect", image: "FieldImage", many2one: "FieldMany2One" })[field.kind];
 
 /** Narrow source edits only. Custom structures are rejected instead of regenerated. */
 export function planViewUpdates(sources: { form: string | null; list: string | null; service: string; ui: string }, fields: Readonly<Record<string, FieldMetadata>>) {
@@ -50,7 +50,7 @@ export function planViewUpdates(sources: { form: string | null; list: string | n
       if (dynamic || containers.length !== 1 || groups !== 1) throw new Error("Formulario ambiguo: se necesita un único FormGroup y nombres literales para proponer campos.");
       const controls = missing.map(name => {
         const field = fields[name], control = component(field);
-        return `      <${control}<RecordInput> name=${JSON.stringify(name)} direction="inline"${field.kind === "integer" ? ' type="integer"' : field.kind === "datetime" ? ' type="datetime"' : ""} />`;
+        return `      <${control}<RecordInput> name=${JSON.stringify(name)} direction="inline"${field.kind === "integer" ? ' type="integer"' : field.kind === "datetime" ? ' type="datetime"' : field.kind === "date" ? ' type="date"' : ""} />`;
       });
       const at = containers[0].closingElement.getStart(file);
       form = form.slice(0, at) + controls.join("\n") + "\n    " + form.slice(at);

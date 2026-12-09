@@ -4,11 +4,13 @@ import { MessageSquareText, RefreshCw } from "lucide-react";
 import type { ActivityChange, ActivityResult, FormActivity as ActivitySource } from "@/lib/orm/activity";
 import { useFormLeaveGuard } from "./FormNavigationProvider";
 import PartnerAvatar from "../PartnerAvatar";
+import { formatCalendarDate } from "@/lib/orm/date";
 
 function ActivityValue({ change, side }: { change: ActivityChange; side: "before" | "after" }) {
   const value = change[side], label = change[side === "before" ? "beforeLabel" : "afterLabel"];
   if (value === null) return <span className="italic text-base-content/45">Sin valor</span>;
   if (typeof value === "boolean") return <>{value ? "Sí" : "No"}</>;
+  if (change.type === "date" && typeof value === "string") return <time dateTime={value}>{formatCalendarDate(value)}</time>;
   if (change.type === "datetime" && typeof value === "string") return <time dateTime={value}>{new Date(value).toLocaleString("es-MX")}</time>;
   return <>{label ?? String(value)}</>;
 }

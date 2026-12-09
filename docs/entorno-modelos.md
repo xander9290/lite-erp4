@@ -101,3 +101,11 @@ Código: `src/lib/orm/environment.ts` (contrato, guardas, solo lectura), fachada
 `src/lib/modules/environment.ts`, tipos en `src/lib/orm/generator/environment-types.ts`.
 Pruebas: `src/lib/orm/environment.test.ts`, `environment-write.test.ts`,
 `src/lib/modules/environment.test.ts` y `action-references.test.ts`.
+
+## Documento pendiente de Inventory (2026-12-06)
+
+El backorder con líneas se guarda mediante el servicio interno de documentos en
+la misma transacción autorizada. No amplía la API escalar de context.env ni omite
+CRUD de cabecera/líneas, reglas, secuencia, revisión o auditoría. Una falla al
+crear el pendiente revierte también la ejecución, saldos y movimientos originales.
+`context.action` lo establece el servicio autorizado y no los valores enviados.

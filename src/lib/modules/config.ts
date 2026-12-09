@@ -48,6 +48,8 @@ export type ModelChildCollectionConfig = {
   readonly config: ModelClientConfig;
 };
 export type ModelClientConfig = {
+  /** Server-validated related navigation. Does not grant access or choose query domains. */
+  readonly relatedNavigation?: { readonly returnHref: string; readonly returnLabel: string; readonly recordHref: string };
   readonly fieldAccess?: import("../access/element-policy").FieldRestrictions;
   /**
    * Notebook pages (`<notebook>/<page>`) hidden for the actor in this screen, per layout.

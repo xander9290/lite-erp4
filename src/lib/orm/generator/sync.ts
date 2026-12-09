@@ -102,12 +102,12 @@ export async function syncApplication(root: string, id: string, options: SyncOpt
   if (options.plan) {
     const plan = await installModels(root, profile, false, true, options.force);
     const uploadDirectory = join(root, "src/generated/orm/uploads", id);
-    const uploads = await artifactPlan(uploadDirectory, `uploads-${id}`, profile.runtime ? {} : imageUploadFiles(profile.module));
+    const uploads = profile.runtime ? null : await artifactPlan(uploadDirectory, `uploads-${id}`, imageUploadFiles(profile.module));
     for (const change of formPlan.changes.filter(change => change.action !== "unchanged")) options.log(`${change.action}: ${relative(root, join(formDirectory, change.name))}`);
     options.log(`Plan de fuentes de ${id} (sin consultar la base):`);
     for (const change of plan.changes) options.log(relative(root, change.path));
     for (const change of registration) options.log(`update: ${relative(root, change.path)}`);
-    for (const change of uploads.changes.filter(change => change.action !== "unchanged")) options.log(`${change.action}: ${relative(root, join(uploadDirectory, change.name))}`);
+    for (const change of uploads?.changes.filter(change => change.action !== "unchanged") ?? []) options.log(`${change.action}: ${relative(root, join(uploadDirectory, change.name))}`);
     for (const change of actionPlan.changes.filter(change => change.action !== "unchanged")) options.log(`${change.action}: ${relative(root, join(actionDirectory, change.name))}`);
     options.log(plan.sql);
     if (options.force) options.log("--force: plan de restricciones; los datos se comprobarán al sincronizar con la base.");

@@ -143,3 +143,11 @@ Restrict y rollback, y elimina sólo ese esquema. No aplica migraciones ni
 modifica registros del ERP. Las pruebas unitarias cubren contexto vacío,
 asignaciones múltiples, matrices/inactivos y dominios sin selección.
 Evidencia local y limitaciones vigentes en [continuidad](estado-proyecto.md).
+
+## Referencia a matriz (2026-12-06)
+
+Los dominios admiten `d.company.parentId`, resuelto a partir de la sucursal activa
+revalidada dentro de la transacción; no se confía en parentId proporcionado por
+el cliente/actor. No amplía permisos ni selecciona una matriz como empresa activa.
+Inventory lo usa sólo para AVCO compartido; cantidades y operaciones siguen
+limitadas por d.company.id. Sin matriz válida, la resolución falla cerrada.

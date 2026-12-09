@@ -22,6 +22,7 @@ declare module "@/lib/orm/environment" {
       active: boolean;
       code: string;
       name: string;
+      quantityStep: string;
       symbol: string | null;
     };
   }

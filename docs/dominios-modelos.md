@@ -162,6 +162,17 @@ previa. candidateDomain es una política de selección, no sustituye esa regla d
 negocio ni permisos. Sin SQL adicional; no se admite en bindings legacy,
 Many2many ni parámetros de acciones. Demo ficticia `/sample#identity-search`.
 
+Desde 2026-12-01, Product.categoryId y Category.parentId aplican la misma
+política de candidatos y constraints de servidor: altas y cambios requieren
+categoría activa/disponible; una relación previa inactiva puede conservarse al
+editar o quitarse por ser opcional. Category.parentId conserva además domain
+que excluye el registro propio y sus constraints de ciclos/cuatro niveles.
+Desactivar/reactivar una categoría no cambia hijos ni productos. El estado
+es individual: un hijo activo de padre inactivo continúa siendo candidato válido.
+No se comprueba actividad de todos los ancestros ni se filtran históricos de
+las colecciones. La unicidad de nombres por padre se valida mediante una
+constraint independiente: [reglas y límites](../src/modules/product/README.md#unicidad-de-nombres-por-padre).
+
 ## Lista, Card y Kanban
 
 Declarar el dominio en la entrada del modelo del manifest, junto a su fuente:
@@ -239,3 +250,12 @@ Oportunidad pendiente: inferir nombres y tipos de destino/borrador entre clases
 declarativas sin exigir repetir los tipos en cada Field. Aceptación: errores de
 referencia detectados por TypeScript, extensiones compatibles y ningún ciclo de
 inferencia ni importación de modelos server-only al cliente.
+
+## Matriz de la sucursal activa (2026-12-06)
+
+`d.company.parentId` representa la matriz de la sucursal activa revalidada en la
+transacción. Admite referencias en eq/neq como d.company.id; no toma parentId de
+un dato enviado por cliente ni de una pista del actor. Sin sucursal/matriz válida
+falla cerrado. Caso Inventory: `d.eq("matrixId", d.company.parentId)` limita AVCO
+a la matriz actual; compartir promedio no concede acceso a movimientos/saldos de
+otras sucursales. `bypassAdmin:false` mantiene ese límite también para admin.

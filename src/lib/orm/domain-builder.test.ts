@@ -13,6 +13,14 @@ import type { Prisma } from "@/generated/prisma/client";
 const target = { paisId: Fields.Many2one("GeoPais", { required: true }).metadata, active: Fields.Boolean().metadata, secret: Fields.Text({ sensitive: true }).metadata };
 const owner = { paisId: Fields.Many2one("GeoPais").metadata, wrong: Fields.Integer().metadata, hidden: Fields.Text({ sensitive: true }).metadata };
 
+test("matrix reference comes only from the resolved branch and fails closed without a parent", () => {
+  const expression = snapshotDomain(d.eq("paisId", d.company.parentId));
+  assert.deepEqual(expression, { field: "paisId", operator: "eq", value: { company: "parentId" } });
+  assert.deepEqual(resolveDomain(expression, {}, { company: { id: "branch", parentId: "matrix" } }), { field: "paisId", operator: "eq", value: "matrix" });
+  assert.throws(() => resolveDomain(expression, {}, { company: { id: "branch" } }), /matriz/);
+  assert.throws(() => resolveDomain(expression, {}, {}), /empresa/);
+});
+
 test("company operand is serialized, server resolved and mandatory even inside OR/NOT or an empty draft", async () => {
   const expression = snapshotDomain(d.eq("paisId", d.company.id));
   assert.deepEqual(expression, { field: "paisId", operator: "eq", value: { company: "id" } });

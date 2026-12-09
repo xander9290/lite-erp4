@@ -14,6 +14,21 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Continuidad entre agentes y máquinas
 
+- Delegación vigente (2026-12-06): el usuario encarga al agente completar los
+  pendientes del inventario básico; ya no requiere ejercicios manuales campo por
+  campo en este módulo. La tutoría del framework se retomará al crear un módulo
+  personalizado. Implementar y verificar el alcance operativo/AVCO acordado;
+  conservar valoración avanzada diferida, revisión de migraciones y autorización
+  separada de commit/push/producción. Esta decisión sustituye las pausas de tutoría
+  de Inventario descritas en los estados anteriores.
+
+- Aprendizaje posterior (2026-12-06): al finalizar Inventario y Productos,
+  realizar ejercicios prácticos guiados para conocer el flujo del framework,
+  retomando la creación de un módulo personalizado. Recorrer modelos/relaciones,
+  permisos, vistas, hooks/validaciones, acciones y sincronización; el usuario
+  participa en los ejercicios. Conservar la delegación actual de implementación
+  hasta completar ambos módulos; no iniciar todavía esa nueva tutoría.
+
 - Criterio de producto (2026-11-30): desde esta fecha, pensar cada desarrollo
   como parte de un ERP básico adaptable a distintos tipos de empresa, no sólo al
   ejemplo de tutoría. Sugerir proactivamente también los detalles pequeños que
@@ -32,6 +47,97 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Cajón de aplicaciones
 
+- Conteos físicos (2026-12-07): clase count en Operation/OperationType/Movement,
+  con Borrador→En conteo→Confirmado o Cancelado. Auxiliar/Administrador preparan,
+  inician, reinician y cancelan; sólo Administrador confirma. Una ubicación interna
+  por documento, hasta 50 productos únicos y contraparte de tipo Ajuste de la
+  sucursal. Iniciar captura cantidad base, versión física y fecha real; contado
+  null es pendiente y cero es explícito. Volver a Borrador borra base/contados con
+  confirmación; no hay recálculo silencioso ni reservas/backorders/pronóstico de
+  conteos. physicalVersion sólo cambia al variar el físico: movimientos de esa
+  combinación invalidan la base incluso si el saldo vuelve al mismo número;
+  cambios sólo de pronóstico/costo u otras ubicaciones no la invalidan. Confirmar
+  revalida todo bajo los mismos locks de saldo/AVCO y Serializable. Faltantes al
+  AVCO vigente y consumo del residuo al agotar matriz; sobrantes al mismo promedio
+  de doce decimales, o costo explícito de seis si la matriz no tiene existencias,
+  cero con motivo. Promedio existente cero es válido. Diferencia cero confirma
+  historial sin movimiento ni cambio de valoración. Guardas de identidad incluyen
+  conteos activos/confirmados sin movimientos. Dos migraciones aplicadas con
+  aprobación en desarrollo Mac el 2026-12-07; pruebas aisladas aprobadas. Contrato
+  y estado por máquina en docs/ideas/operaciones-inventario.md y docs/estado-proyecto.md.
+  Inventory.operation usa documentTimeoutMs=15000 para guardar/ejecutar lotes de
+  hasta 50 líneas; no cambia el default de otros modelos, Serializable ni rollback.
+  Configuración del servidor, límites y alcance en [ciclo de modelos](docs/ciclo-modelos.md#límite-transaccional-de-documentos-2026-12-07).
+
+- Aperturas de Inventario (2026-12-07): clase opening en Operation/OperationType/
+  Movement, reutilizando líneas, folio INV-, historial y ejecución transaccional.
+  Borrador→Confirmado completo mediante confirmarApertura, sólo grupo Administrador
+  (Auxiliar prepara/cancela); sin Programado, pronóstico ni backorder. Sin origen,
+  destino interno del almacén/sucursal, producto único por documento, cantidad
+  inicial positiva por UdM y costo explícito; cero exige motivo. Fecha de corte
+  documental y motivo de apertura obligatorios al confirmar; ejecución real del
+  servidor, sin retroactividad. Una apertura confirmada por producto/ubicación;
+  no se admiten aperturas tras cualquier movimiento ordinario del producto en su
+  matriz, incluso con stock agotado. Bloqueo compartido con operaciones normales
+  e índice SQL parcial único; costos/alcance conservan las políticas existentes.
+  Confirmadas inmutables; correcciones sólo de valoración siguen pendientes.
+  Correcciones físicas mediante conteos según el alcance anterior. Dos migraciones
+  aplicadas con aprobación el 2026-12-07 sólo en
+  desarrollo Mac; ver docs/estado-proyecto.md. No asumir activación en otras bases.
+
+- Inventario (2026-12-06): primer flujo ordinario implementado: compra proveedor→
+  interna, entrega interna→cliente y traslado entre internas de la misma sucursal,
+  incluso entre almacenes. Operation/Operationline, Stock, Valuation y Movement;
+  transacción Serializable, sin reservas ni stock físico negativo. Programado
+  aporta pronóstico (actual + entradas − salidas); no garantiza disponibilidad.
+  Parciales Preguntar/Siempre/Nunca según copia de política, con backorder
+  Programado y ejecución atómicos. Documento confirmado/cancelado, movimientos y
+  saldos no se editan directamente. Folio INV-/6/none y fecha real del servidor.
+  AVCO por producto+matriz en MXN: seis decimales capturados, doce internos,
+  mitades alejándose de cero y consumo del valor restante al agotar existencia.
+  Compra exige costo explícito no negativo; cero requiere motivo. Consulta sin
+  costos; Auxiliar/Administrador operan y ven AVCO de su matriz sin cantidades/
+  valor total ni acceso a otras sucursales. Regla de sucursal/matriz también para
+  superusuarios. Product tipo/UdM, pasos UdM (sólo refinamientos), matriz de
+  sucursal e identidad de ubicación/almacén se protegen con historial o planes
+  Programados mediante extensiones de Inventory, sin dependencias inversas.
+  OperationType con documentos conserva empresa/almacén; copias de clase/política
+  no cambian al editar el catálogo. Warehouse sigue creando Existencias incluso
+  inactivo. No asignar grupos ni sucursales automáticamente.
+  Tránsito entre sucursales, cuarentena, devoluciones vinculadas,
+  correcciones de valoración siguen pendientes; conteos activados en desarrollo
+  Mac según la sección anterior. Diseño técnico de envío/recepción entre sucursales
+  preparado el 2026-12-08, sin implementación ni SQL por ese diseño: ver
+  [operaciones](docs/ideas/operaciones-inventario.md#diseño-de-traslados-entre-sucursales-2026-12-08).
+  Deterioro/VNR,
+  reversiones/recálculos/grupos de evaluación y asientos son fase posterior.
+  Se conservan todas sus reglas acordadas en [diseño de costeo](docs/ideas/costeo-inventario.md),
+  sin reinterpretarlas como implementadas. Contrato vigente en
+  [operaciones](docs/ideas/operaciones-inventario.md); comprobación y activación
+  por máquina en [continuidad](docs/estado-proyecto.md).
+
+- Framework por el caso Inventory (2026-12-06): ModelContext.action identifica
+  sólo la acción autorizada por servidor y se propaga a líneas, nunca desde JSON.
+  access.fieldPolicies declara restricciones mínimas por grupo/campo combinadas
+  con OR con las almacenadas; Accesos muestra los mínimos bloqueados. NoRead
+  implica NoWrite y conserva bypass de superusuario. d.company.parentId se
+  resuelve desde la sucursal revalidada en la transacción; no concede alcance.
+  Extensiones sólo de métodos admitidas sin tabla compañera: llaman super en
+  hooks para preservar composición. Caso comprobado: Inventory tiene modelos
+  propios; no asumir instalación de módulos sin ningún modelo propio.
+  Decimal permite formato number/currency exacto con BigInt, sin Number(value).
+  ModelChildCollections create=false sólo oculta creación; servidor reautoriza.
+
+- Accesos relacionados (2026-12-06): nombre elegido por el usuario, presentado
+  como un único dropdown en cabecera de ModelForm. ModelRelatedLinks contiene
+  ModelRelationLink name/label sobre colecciones readonly ya publicadas, opt-in
+  en TSX. Cero deshabilitado, uno formulario y varios lista con inversa fija de
+  servidor; sin ID/permisos/opciones se oculta. Contadores y destinos reautorizados,
+  guard de borrador y retorno al origen; readonly no impide navegar. No ampliar
+  permisos ni enviar domains desde cliente. Piloto Operation reemplaza pendientes/
+  movimientos visibles, conserva líneas inline y acciones FormButton. Sin SQL;
+  alcance, límites y ejemplo en [colecciones](docs/lineas-one2many.md#accesos-relacionados-2026-12-06).
+
 - Productos compartidos (2026-11-29): ID real del módulo `product`, nombre
   Productos; conservarlo aunque la guía inicial propusiera producto. Catálogo
   compartido entre empresas, sin companyId ni dominio por empresa. Primer catálogo
@@ -45,6 +151,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   código único global. Display nombre (símbolo), con fallback nombre; tracking
   también en código/símbolo. Aplicación de nulabilidad y verificaciones vigentes
   en docs/estado-proyecto.md; no asumir migración aplicada por la decisión.
+  Unidad del producto (2026-12-03): bloquear Product.uomId tras el primer
+  movimiento confirmado del producto en cualquier matriz; catálogo compartido.
+  Antes del uso puede cambiarse según permisos. Implementado en Inventory el
+  2026-12-06, también ante planes Programados. quantityStep: antes de uso,
+  cualquier valor válido; con movimientos confirmados de cualquier producto/matriz,
+  sólo refinamientos donde el paso anterior sea múltiplo exacto del nuevo
+  (2026-12-03). Validación exacta en servidor; sin conversiones ni reescritura histórica.
+  Tipo (2026-12-03): sólo goods genera movimientos/existencias; service queda
+  fuera del inventario. Bloquear Product.type tras el primer movimiento confirmado
+  en cualquier matriz o planes Programados; antes permitir según permisos. Implementado el 2026-12-06;
+  integración desde Inventario, sin dependencia inversa del catálogo Product.
 
 - Categorías de Productos (2026-11-30): el usuario acepta limitar la jerarquía
   a tres saltos padre, cuatro niveles contando la raíz, para facilitar la gestión
@@ -53,6 +170,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   también al mover ramas con descendientes, además de impedir ciclos; nunca
   truncar silenciosamente una ruta más profunda. Implementado y confirmado por
   el usuario en desarrollo Windows; alcance en docs/estado-proyecto.md.
+  Política aceptada e implementada el 2026-12-01: nuevas asignaciones de
+  Product.categoryId y Category.parentId requieren categoría activa; conservar
+  una relación previa con categoría inactiva permite editar. candidateDomain
+  limita candidatos, constraints revalidan asignaciones nuevas en servidor.
+  Estados independientes sin cascada: un hijo activo sigue siendo utilizable
+  aunque su padre esté inactivo. Ciclos y máximo de niveles siguen vigentes.
+  Unicidad aceptada e implementada el 2026-12-01: name único entre hermanos y
+  entre raíces, incluyendo inactivas y sin distinguir mayúsculas/espacios exteriores.
+  Constraint global de existencia sin publicar datos ajenos, ID propio excluido,
+  dentro de Serializable; concurrencia comprobada. Sin índice SQL nuevo: escrituras
+  deben pasar por servicios/context.env. No limpia duplicados antiguos automáticamente.
+  Contrato y límites en [Productos](src/modules/product/README.md).
 
 - Almacenes por empresa activa (2026-11-29): InventoryWarehouse conserva nombre,
   código único por companyId, empresa obligatoria y activo; type se retiró mediante
@@ -271,6 +400,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Maduración continua del framework
 
+- Fecha documental de Inventario (2026-12-04): documentDate acordada como día
+  sin hora. Fields.Date implementado con cadenas YYYY-MM-DD, validación de
+  calendario y SQL DATE (@db.Date), distinto de DateTime/instantes. Reutiliza
+  FieldDate type=date con valor de calendario; listas publican calendar para no
+  cambiar los filtros históricos date/datetime. Transfer exige texto YYYY-MM-DD
+  también en XLSX; no fechas nativas de Excel para Date. Sin convertir columnas,
+  aplicar SQL ni adelantar documentDate de la tutoría. Contrato y límites en
+  docs/campos-fecha.md; verificaciones locales en docs/estado-proyecto.md.
+
 - Búsqueda de identidad implementada (2026-11-30): identitySearchFields opt-in
   fija 1–6 Text locales públicos/persistentes/consultables; Product usa sku/name.
   Nombre → Contiene, búsqueda general y lookup usan OR sobre los mismos campos,
@@ -300,13 +438,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Acciones con parámetros (2026-11-17): `@action({label,params:{nota:Fields.Text(...)}})` deriva esquema estricto y metadatos; tipo ActionParams<typeof params>. Nuevas firmas `(record,params,context)` y antiguas `(record,context)` intactas. FormButton/ModelForm abren ActionParametersDialog con RHF separado, antes de guardar; cancelar no escribe. Confirmar: guardar si nuevo/dirty y ejecutar con ID/revisión persistidos bajo un lock. Servidor revalida actor/write/reglas/grupos/revisión y parámetros/referencias antes del método; patch por el pipeline habitual. ActionParameterError/parameterErrors separados de fieldErrors; reintento conserva argumentos en memoria de la instancia, sin persistencia ni reintentos automáticos de acciones. Escalares/Many2one a destinos declarativos registrados (depends); sin User nativo, uploads, arrays, virtuales, sequence ni defaults de función. Máximo 8 parámetros/16.000 caracteres JSON; sin transiciones Kanban con params. No requiere SQL por sí mismo. [Contrato](docs/acciones-parametros.md), demo /sample#action-parameters e integración temporal test:action-parameters:integration.
 
-- Folios (2026-11-17): Text admite `sequence:{prefix,padding,reset:"none"|"year"}`; servidor asigna al crear, obligatorio/unique, default vacío y placeholder Nuevo. Desde 2026-11-18 sequence no impone readOnly ni bloquea consultas: el folio permite búsqueda/filtro/orden; los campos con secuencia usan FieldText widget="header" en formularios, sin input editable; ModelForm y nuevos eject:view lo eligen por convención. FieldText conserva readOnly explícito para otras presentaciones. Servidor conserva el rechazo de cambios manuales. `formSchema`/fieldInputSchema admiten borrador vacío; schema persistido estricto. Contador central ModelSequence con BIGINT/clave modelo.campo+período y hash de formato, en la transacción Serializable del registro. Crear acepta sólo vacío/omitido; editar/hooks/actions conservan el folio. Hasta cinco intentos sólo de altas con secuencia abortadas con P2034; nunca red/commit desconocido ni efectos externos en hooks. Año UTC y reset anual exige {year}; no reservar desde onchange. No sequence nuevo en extensiones/bindings legacy ni asignación al confirmar, UI de reset o series por empresa todavía. Migración core 20261117233000_add_model_sequences preparada, no aplicada al ERP: en la Mac también están pendientes las de Flota, incluida su retirada destructiva. Demo ficticia /sample#model-sequences y [contrato](docs/folios-secuencias.md).
+- Folios (2026-11-17): Text admite `sequence:{prefix,padding,reset:"none"|"year"}`; servidor asigna al crear, obligatorio/unique, default vacío y placeholder Nuevo. Desde 2026-11-18 sequence no impone readOnly ni bloquea consultas: el folio permite búsqueda/filtro/orden; los campos con secuencia usan FieldText widget="header" en formularios, sin input editable; ModelForm y nuevos eject:view lo eligen por convención. FieldText conserva readOnly explícito para otras presentaciones. Servidor conserva el rechazo de cambios manuales. `formSchema`/fieldInputSchema admiten borrador vacío; schema persistido estricto. Contador central ModelSequence con BIGINT/clave modelo.campo+período y hash de formato, en la transacción Serializable del registro. Crear acepta sólo vacío/omitido; editar/hooks/actions conservan el folio. Hasta cinco intentos sólo de altas con secuencia abortadas con P2034; nunca red/commit desconocido ni efectos externos en hooks. Año UTC y reset anual exige {year}; no reservar desde onchange. No sequence nuevo en extensiones/bindings legacy ni asignación al confirmar, UI de reset o series por empresa todavía. Migración core 20261117233000_add_model_sequences; la indicación antigua de pendientes de folios/Flota quedó obsoleta: en la revisión Mac del 2026-12-06 no estaban pendientes. Consultar aplicación por máquina en continuidad, sin asumir otras bases. Demo ficticia /sample#model-sequences y [contrato](docs/folios-secuencias.md).
 
 - Many2many declarativo (2026-11-17): `Fields.Many2many("ModuloModelo", {label,minSelected,maxSelected,invisible})`, hasta 4 campos y 100 IDs únicos por campo; destino declarativo registrado (depends si externo), sin User manual. Tabla intermedia gestionada con PK compuesta, source Cascade/target Restrict. ModelForm/eject:view usan FieldRelationTag y lookup autorizado; defaults/formSchema/FormValues incluyen arrays separados de metadata escalar. Guardado, hooks/constraints/actions, vínculos, revisión e historial en una transacción; seleccionar exige lectura relacional autorizada del destino y create/write del dueño (desde 2026-11-21 no exige entrada directa al catálogo). Si un vínculo existente no es legible, apertura/edición se rechaza sin publicar IDs ni descartar vínculos. Colecciones (2026-11-20): columnas widget tags y filtros alguna/todas/sin/con (1–10 IDs legibles; some/every/none sobre vínculos, vía compañera en extensiones), IDs legibles y nombres por fila; sin orden ni grupos. `create: true` (2026-11-20, sólo Many2many, no con domain) ofrece «Crear "texto"» en FieldRelationTag vía modelQuickCreate: reutiliza nombre existente o crea sólo `name` por el servicio del destino; publicado sólo si el actor puede crear el destino. Desde 2026-11-20 sí en extensiones (tabla del extensor colgada de su fila compañera, escritura dentro de ella; core.user admitido desde 2026-11-28; ver docs/relaciones-many2many.md#many2many-en-extensiones). No en hijos One2many, ni inversa editable, filtros/columnas/domains ni onchange/compute sobre arrays; bindings legacy rechazados. Demo /sample#many2many-model, integración temporal test:many2many:integration y [contrato](docs/relaciones-many2many.md). No crear Tickets por anticipación.
 
 - Fields.Integer/Text/Image admiten compute con nombre de método y dependencias @depends("campo", ...) o declaración de lectura explícita. Se excluyen de persistencia/defaults/ModelInput/Zod de guardado/clientFields y publican en PreviewFields/readFields. Un método de un Field devuelve el escalar; varios Fields comparten método y devuelven objeto completo. FieldText/Number/Image mode=display presentan sin RHF; scaffold genera estos controles. Sólo dependencias locales persistentes no sensibles, sin cadenas/ciclos, store ni inverse; las colecciones los proyectan por página autorizada, sin incorporarlos automáticamente a read/lookup. Contrato y demo en docs/campos-calculados.md y /sample#model-reactions. Conservar constraints definitivas y transacciones readonly; no añadir cálculos a Flota por adelantado.
 
-- Dirección acordada: reglas de negocio, métodos, cálculos y resolución de relaciones en modelos/servicios del backend; React para presentación, interacción y validación rápida sin sustituir la del servidor. Ante una necesidad real, tomar Odoo como referencia funcional y adaptar sus ideas al ecosistema Next.js/React/TypeScript/Prisma del proyecto (criterio reafirmado el 2026-11-23). Priorizar ergonomía propia y composición React/TSX explícita; adoptar directamente un patrón cuando encaje y sea sencillo, y simplificarlo o elegir una solución propia cuando añada verbosidad o dificultad innecesarias. No copiar su arquitectura por inercia ni refactorizar globalmente para imitarlo. Se conservan decoradores e inserciones por elección del usuario. Cada mejora debe reducir lógica repetida con un caso real; no reescribir todo ni esconder permisos/transacciones.
+- Dirección acordada: reglas de negocio, métodos, cálculos y resolución de relaciones en modelos/servicios del backend; React para presentación, interacción y validación rápida sin sustituir la del servidor. Ante una necesidad real, tomar Odoo como referencia funcional y adaptar sus ideas al ecosistema Next.js/React/TypeScript/Prisma del proyecto (criterio reafirmado el 2026-11-23 y 2026-12-02). Priorizar ergonomía propia y composición React/TSX explícita; adoptar directamente un patrón cuando encaje y sea sencillo, y simplificarlo o elegir una solución propia cuando añada verbosidad o dificultad innecesarias. No copiar su arquitectura por inercia ni refactorizar globalmente para imitarlo. Se conservan decoradores e inserciones por elección del usuario. Cada mejora debe reducir lógica repetida con un caso real; no reescribir todo ni esconder permisos/transacciones.
 - Fields.Image/Text con related son virtuales de lectura y se excluyen de fields persistentes, defaults, valores/tipos RHF, SQL y clientFields. Se publican como PreviewFields/readFields y reutilizan reacciones readonly. Rutas Many2one de hasta tres saltos del mismo perfil, publicadas y no sensibles; generación/binding con delegates explícitos y proyecciones mínimas agrupadas por raíz. FieldImage mode=display los presenta sin registrar RHF ni subir archivos. No son computed almacenados; la proyección related en colecciones usa CollectionFields y relatedMany, según las reglas de colecciones. Contrato y pendientes en docs/campos-relacionados.md; demo /sample#related-image. El caso anterior de Vehicle era un ejemplo de related; no recrearlo por anticipación ni restaurar los componentes retirados.
 
 - Metodología vigente para modelos nuevos dentro de apps: create:model -- app Modelo, personalizar clase/reglas y clientFields explícitos, create:views -- app Modelo, orm:sync -- app. create:model registra declaración/import/perfil/manifest; create:views genera TSX editable (list/form por defecto, card/kanban y form modal opcionales), servicio, acciones, reexports, rutas y menús. No SQL ni hashes gestionados desde esos create; ambos admiten --dry-run, preflight y rechazo de colisiones/symlinks/configuración ambigua. No --force ni regeneración de vistas personalizadas. Guía [docs/modelos-y-vistas.md](docs/modelos-y-vistas.md).
@@ -322,6 +460,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - La distribución como paquete npm es una dirección futura, conservando Next.js y Prisma. Primero consolidar el framework mediante aplicaciones reales y contratos estables. Idea documentada en [docs/ideas/aplicaciones-modulares.md](docs/ideas/aplicaciones-modulares.md).
 
 ## Ideas pendientes
+
+- Cargas masivas diferidas (2026-12-07): acuerdo con el usuario de implementarlas
+  después de madurar Productos e Inventario; no adelantarlas durante el desarrollo
+  operativo actual. Distinguir carga inicial de catálogo + existencias por
+  ubicación + valoración/AVCO por producto/matriz, e importación/exportación de
+  operaciones por layout como función operativa separada. Antes de desarrollar,
+  concretar formatos, claves, permisos, duplicados/reanudación, estados y precisión
+  de costos/valor total de origen; evaluar reutilizar transfer sin habilitar modelos
+  por anticipación. Conservar inmutabilidad: cargar inventario mediante aperturas
+  y acciones autorizadas, nunca escribir directamente Movement/Stock/Valuation.
+  Alcance y límites en docs/ideas/operaciones-inventario.md#pendiente-cargas-masivas-tras-madurar-productos-e-inventario-2026-12-07.
 
 - **Páginas por grupo (implementado 2026-11-26).** El modelo declara en el
   manifest `pages: { <Notebook id>: { <name>: "Etiqueta" } }` (también extensiones);
@@ -485,7 +634,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Simplificación de relaciones/vistas pendiente a petición del usuario: priorizar lookup por convención y etiquetas centralizadas en el servicio; después evaluar presentación desde Fields, tipos de displayName y actualización revisable de vistas existentes. Alcance y aceptación en [el pendiente](docs/ideas/simplificar-relaciones-y-vistas.md). Es una propuesta, no una API implementada ni autorización para adelantar cambios en Flota.
 
 - Fields.Image({folder, ...}) ya declara URLs HTTPS sin credenciales (máximo 2048), con null opcional y Prisma String/VarChar. orm:sync y orm:generate generan uploaders/acciones admin en src/generated/orm/uploads con hashes; create:views los importa sin reescribir vistas personalizadas. El servidor fija la carpeta según el campo Image publicado. Las colecciones admiten widget image con imageSize sm/md/lg e imageShape rounded/squared sólo para Image no sensible; no ampliar legacy a rutas arbitrarias. Secretos sólo en servidor; no callbacks en metadata. CLOUDINARY_FOLDER_MODE usa dynamic/asset_folder por defecto o fixed/folder para cuentas antiguas. FieldImage mantiene upload personalizado y añade shape="rounded"|"squared", independiente del style CSS y del archivo exportado. Contrato/configuración/límites en [docs/ideas/campos-imagen.md](docs/ideas/campos-imagen.md), demos RHF/Zod en /sample. La aplicación Fabricante de la tutoría anterior fue retirada; este contrato compartido permanece. No convertir avatarUrl por adelantado; retirar una URL no elimina el archivo remoto. La limpieza requiere inventario/referencias según docs/ideas/limpieza-imagenes.md.
-- Dirección del scaffold: fidelidad a JS/TS. Clases Model/Fields inspiradas en Django derivan Prisma/Zod/tipos/defaults; vistas libres TSX con los componentes existentes, sin XML ni renderizado automático. Herencia de declaraciones y tipos inferidos; Model/defineModel son server-only, importar Fields browser-safe en cliente. Partner sigue siendo la entidad base de contactos. Campos iniciales: Text, Image (URL HTTPS), Integer (Int 32 bits), Boolean, Selection, DateTime UTC y Many2one String. One2many declarativo está disponible en módulos defineModule (contrato docs/lineas-one2many.md); Many2many declarativo está disponible en defineModule (docs/relaciones-many2many.md); no hay Float ni defaults de funciones serializables.
+- Dirección del scaffold: fidelidad a JS/TS. Clases Model/Fields inspiradas en Django derivan Prisma/Zod/tipos/defaults; vistas libres TSX con los componentes existentes, sin XML ni renderizado automático. Herencia de declaraciones y tipos inferidos; Model/defineModel son server-only, importar Fields browser-safe en cliente. Sólo core.user es nativo; Partner pertenece a Directorio como modelo de negocio separado. Campos persistentes: Text, Image (URL HTTPS), Integer (Int 32 bits), Decimal exacto (cadena canónica/NUMERIC), Boolean, Selection, Date/DateTime y Many2one String. One2many declarativo está disponible en módulos defineModule (contrato docs/lineas-one2many.md); Many2many declarativo está disponible en defineModule (docs/relaciones-many2many.md); no hay Fields.Float ni defaults de funciones serializables. Fields.Decimal exige precision/scale, acepta valores y límites como cadenas y no redondea; no convertirlos a number. Contrato en docs/campos-decimales.md. Uom/fracción mínima y aritmética AVCO implementadas; alcance operativo y valoración posterior en docs/ideas/costeo-inventario.md.
 - Flujo base del framework ya operativo: `create:app -- Nombre [--dry-run]` crea archivos TS/TSX editables, manifest y registro estático admin; `orm:generate -- id [--write|--check]` genera artefactos en src/generated/orm/apps/id. `orm:install -- id [--update] [--write]` incorpora modelos/inversas al esquema con propiedad/hashes en prisma/.orm-installations.json; sólo revisa sin --write. --update permite adiciones que conservan definiciones existentes, campos opcionales o con default SQL literal y valores de enum, además de ampliar VARCHAR(n) conservando todos los demás atributos; rechazar reducciones, renombrados, retiradas y otros cambios de tipo. Preservar inversas de dependientes y campos manuales. Versionar registro y esquemas juntos; no borrar hashes para forzar cambios. El instalador no ejecuta SQL ni genera Prisma Client: revisar migración, db:migrate y db:generate son pasos explícitos. `orm:bind -- id [--write]` compila y genera adaptadores con delegates Prisma explícitos en src/generated/orm/bindings/id, separados de los contratos cliente. Los ejemplos no se instalan; --example conserva el ejemplo declarativo original de Flota.
 - Los cascarones nuevos contienen ListView con acción propia load(state), FormView/loader/guard/revertir/nuevo y acciones con requireAdmin. El servicio compartido revalida active/isAdmin/sessionVersion dentro de la transacción; validación estricta, ID/revisión emparejados, avance de updatedAt y Serializable para guardar. Errores de unicidad/FK/concurrencia se traducen a validación y no limpian el borrador. Antes de enlazar, el repositorio placeholder rechaza explícitamente; nunca simular guardados. La lista fija campos y repositorio del lado servidor y sólo recibe estado, sin ampliar la whitelist legacy. El adaptador inicial exige publicar todos los campos; para privacidad/contratos parciales usar servicio propio, nunca exponerlos por evitar un rechazo. Cambiar manifest.access no modifica la política admin del servicio.
 - Hooks de clase opcionales beforeSave(values, context) y afterSave(record, context), con actor/tx/operation/id. El primero devuelve datos que se revalidan con Zod; ambos corren en la transacción y sus errores revierten la escritura. ModelValidationError expresa rechazos de negocio. No hacer efectos externos desde estos hooks; no son afterCommit ni se publican como métodos remotos. Las vistas escuchan eventos mediante callbacks/RHF/useWatch. No hay permisos granulares, catálogo frontend, relaciones declarativas m2m/o2m, ni migraciones destructivas automáticas en este alcance.

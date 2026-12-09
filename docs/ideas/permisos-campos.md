@@ -262,3 +262,22 @@ actuales en [Estado del proyecto](../estado-proyecto.md).
 Oportunidad de simplificación: compartir una proyección de políticas por actor y
 transacción para evitar lecturas repetidas en documentos grandes. Aceptación:
 misma revalidación y aislamiento, sin cachés globales ni pérdida de revocaciones.
+
+## Restricciones mínimas del módulo (2026-12-06)
+
+`access.fieldPolicies` declara mínimos por grupo/modelo/campos:
+
+```ts
+fieldPolicies: [{ group: "read", model: "inventory.operationline",
+  fields: ["inputUnitCost", "costReason"], noRead: true }]
+```
+
+Admite noRead/noWrite/invisible/readOnly; NoRead implica NoWrite. Se validan grupos,
+modelos y campos y se combinan con OR con las restricciones persistidas y las de
+otros grupos. Una configuración almacenada false no rebaja el mínimo declarado.
+Accesos muestra esos flags activos y bloqueados, conservando restricciones previas
+al guardar los demás. Bypass de superusuario y autorización de registros intactos.
+Caso real: Consulta de Inventory no recibe costos de líneas/movimientos, incluidas
+lecturas anidadas e historial. Auxiliar/Administrador ven AVCO sin cantidad/valor
+total ni secuencia de matriz, evitando exponer actividad de otras sucursales.
+Esta declaración no concede CRUD ni sustituye la regla global de empresa.

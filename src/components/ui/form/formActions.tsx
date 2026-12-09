@@ -16,6 +16,8 @@ type FormActionsContextValue = {
   model?: string;
   /** Header slot rendered by FormView (portal target for FormHeader). */
   header: HTMLElement | null;
+  /** Navigation remains available in a read-only form, outside the action fieldset. */
+  relatedHeader?: HTMLElement | null;
   locked: boolean;
   readOnly: boolean;
   /** Labels of the actions the server publishes for this form, when known. */

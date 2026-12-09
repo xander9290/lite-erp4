@@ -11,6 +11,7 @@ import { formErrorPaths } from "./notebookErrors";
 import { useFieldDirection } from "./fieldDirection";
 import { FormModelContext, lineAt, lineField } from "./modelFields";
 import FieldText from "./FieldText";
+import FieldDecimal from "./FieldDecimal";
 import FieldNumber from "./FieldNumber";
 import FieldDate from "./FieldDate";
 import FieldBoolean from "./FieldBoolean";
@@ -221,8 +222,10 @@ function renderField(field: FieldMetadata, column: ColumnDeclaration, context: O
   if (column.render) return column.render(context);
   switch (field.kind) {
     case "text": return <FieldText {...props} widget={column.widget as "text" | "long" | "password" | "email" | "phone" | undefined} />;
+    case "decimal": return <FieldDecimal {...props} />;
     case "integer": return <FieldNumber {...props} type="integer" />;
     case "datetime": return <FieldDate {...props} type="datetime" />;
+    case "date": return <FieldDate {...props} type="date" />;
     case "boolean": return <FieldBoolean {...props} />;
     case "selection": return <FieldSelect {...props} widget={column.widget as "statebar" | undefined} />;
     case "many2one": return <FieldMany2One {...props} />;

@@ -1,0 +1,22 @@
+{
+  "generator": "lite-erp-orm-v1",
+  "module": "uploads-inventory",
+  "files": {
+    "InventoryWarehouse.images.actions.ts": "69a9808978b76f1318977c72faf16200f4f21282b5aa1649ef46bd5f56c08118",
+    "InventoryWarehouse.images.ts": "2275c008a38e887fa43333ef3cb20eae4691cb9a10ea8300b530b3f2858962d8",
+    "InventoryLocation.images.actions.ts": "69a9808978b76f1318977c72faf16200f4f21282b5aa1649ef46bd5f56c08118",
+    "InventoryLocation.images.ts": "2275c008a38e887fa43333ef3cb20eae4691cb9a10ea8300b530b3f2858962d8",
+    "InventoryOperationtype.images.actions.ts": "69a9808978b76f1318977c72faf16200f4f21282b5aa1649ef46bd5f56c08118",
+    "InventoryOperationtype.images.ts": "2275c008a38e887fa43333ef3cb20eae4691cb9a10ea8300b530b3f2858962d8",
+    "InventoryOperation.images.actions.ts": "69a9808978b76f1318977c72faf16200f4f21282b5aa1649ef46bd5f56c08118",
+    "InventoryOperation.images.ts": "2275c008a38e887fa43333ef3cb20eae4691cb9a10ea8300b530b3f2858962d8",
+    "InventoryOperationline.images.actions.ts": "69a9808978b76f1318977c72faf16200f4f21282b5aa1649ef46bd5f56c08118",
+    "InventoryOperationline.images.ts": "2275c008a38e887fa43333ef3cb20eae4691cb9a10ea8300b530b3f2858962d8",
+    "InventoryStock.images.actions.ts": "69a9808978b76f1318977c72faf16200f4f21282b5aa1649ef46bd5f56c08118",
+    "InventoryStock.images.ts": "2275c008a38e887fa43333ef3cb20eae4691cb9a10ea8300b530b3f2858962d8",
+    "InventoryValuation.images.actions.ts": "69a9808978b76f1318977c72faf16200f4f21282b5aa1649ef46bd5f56c08118",
+    "InventoryValuation.images.ts": "2275c008a38e887fa43333ef3cb20eae4691cb9a10ea8300b530b3f2858962d8",
+    "InventoryMovement.images.actions.ts": "69a9808978b76f1318977c72faf16200f4f21282b5aa1649ef46bd5f56c08118",
+    "InventoryMovement.images.ts": "2275c008a38e887fa43333ef3cb20eae4691cb9a10ea8300b530b3f2858962d8"
+  }
+}

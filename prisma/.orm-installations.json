@@ -76,23 +76,33 @@
     },
     "inventory": {
       "file": "orm-inventory.prisma",
-      "hash": "a12cc3455686b3eeebbd436982504e900cb143ca91bb12e1412a254f0bff4461",
+      "hash": "7a8e7dce4433fb625af8da14c70149250f216d2463e48dbe69096c10c5b4bb11",
       "inverses": [
         {
           "file": "orm-company.prisma",
           "target": "CompanyCompany",
-          "text": "\n  // BEGIN lite-erp:inventory:CompanyCompany\n  inventoryWarehouseCompanyIdRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_companyId\")\n  inventoryLocationCompanyIdRecords InventoryLocation[] @relation(\"InventoryLocation_companyId\")\n  // END lite-erp:inventory:CompanyCompany\n"
+          "text": "\n  // BEGIN lite-erp:inventory:CompanyCompany\n  inventoryWarehouseCompanyIdRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_companyId\")\n  inventoryLocationCompanyIdRecords InventoryLocation[] @relation(\"InventoryLocation_companyId\")\n  inventoryOperationtypeCompanyIdRecords InventoryOperationtype[] @relation(\"InventoryOperationtype_companyId\")\n  inventoryOperationCompanyIdRecords InventoryOperation[] @relation(\"InventoryOperation_companyId\")\n  inventoryStockCompanyIdRecords InventoryStock[] @relation(\"InventoryStock_companyId\")\n  inventoryValuationMatrixIdRecords InventoryValuation[] @relation(\"InventoryValuation_matrixId\")\n  inventoryMovementCompanyIdRecords InventoryMovement[] @relation(\"InventoryMovement_companyId\")\n  // END lite-erp:inventory:CompanyCompany\n"
         },
         {
           "file": "user.prisma",
           "target": "User",
-          "text": "\n  // BEGIN lite-erp:inventory:User\n  inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_createBy\")\n  inventoryLocationCreatedRecords InventoryLocation[] @relation(\"InventoryLocation_createBy\")\n  // END lite-erp:inventory:User\n"
+          "text": "\n  // BEGIN lite-erp:inventory:User\n  inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_createBy\")\n  inventoryLocationCreatedRecords InventoryLocation[] @relation(\"InventoryLocation_createBy\")\n  inventoryOperationtypeCreatedRecords InventoryOperationtype[] @relation(\"InventoryOperationtype_createBy\")\n  inventoryOperationCreatedRecords InventoryOperation[] @relation(\"InventoryOperation_createBy\")\n  inventoryOperationlineCreatedRecords InventoryOperationline[] @relation(\"InventoryOperationline_createBy\")\n  inventoryStockCreatedRecords InventoryStock[] @relation(\"InventoryStock_createBy\")\n  inventoryValuationCreatedRecords InventoryValuation[] @relation(\"InventoryValuation_createBy\")\n  inventoryMovementCreatedRecords InventoryMovement[] @relation(\"InventoryMovement_createBy\")\n  // END lite-erp:inventory:User\n"
+        },
+        {
+          "file": "orm-product.prisma",
+          "target": "ProductProduct",
+          "text": "\n  // BEGIN lite-erp:inventory:ProductProduct\n  inventoryOperationlineProductIdRecords InventoryOperationline[] @relation(\"InventoryOperationline_productId\")\n  inventoryStockProductIdRecords InventoryStock[] @relation(\"InventoryStock_productId\")\n  inventoryValuationProductIdRecords InventoryValuation[] @relation(\"InventoryValuation_productId\")\n  inventoryMovementProductIdRecords InventoryMovement[] @relation(\"InventoryMovement_productId\")\n  // END lite-erp:inventory:ProductProduct\n"
+        },
+        {
+          "file": "orm-product.prisma",
+          "target": "ProductUom",
+          "text": "\n  // BEGIN lite-erp:inventory:ProductUom\n  inventoryOperationlineUomIdRecords InventoryOperationline[] @relation(\"InventoryOperationline_uomId\")\n  inventoryMovementUomIdRecords InventoryMovement[] @relation(\"InventoryMovement_uomId\")\n  // END lite-erp:inventory:ProductUom\n"
         }
       ]
     },
     "product": {
       "file": "orm-product.prisma",
-      "hash": "023c866bcf73b423a6d79c3d0270bd461b51e3573a9a2805bcbb8b6f0a1ef0f2",
+      "hash": "7c41f0f33935fe08b1842b9df314b5b1f0fa60ec8786e665f8d7b7bf305bf533",
       "inverses": [
         {
           "file": "user.prisma",

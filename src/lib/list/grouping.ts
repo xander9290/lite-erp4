@@ -2,7 +2,7 @@ import type { ListColumn, ListGroup, ListGroupValue, ListPage, ListState } from 
 
 /** No relation paths or temporal buckets in the scalar grouping contract. */
 export function scalarGroupingColumn(column: ListColumn) {
-  return column.groupable === true && /^[A-Za-z][A-Za-z0-9_]*$/.test(column.field) && !["date", "datetime"].includes(column.type ?? column.format ?? "text");
+  return column.groupable === true && /^[A-Za-z][A-Za-z0-9_]*$/.test(column.field) && !["calendar", "date", "datetime"].includes(column.type ?? column.format ?? "text");
 }
 
 export function groupingPlan(columns: readonly ListColumn[], state: ListState) {
@@ -16,6 +16,7 @@ export function groupingPlan(columns: readonly ListColumn[], state: ListState) {
   const predicates = path.map((value, index) => {
     const column = selected[index], type = column.type ?? "text";
     if (value !== null && (type === "boolean" ? typeof value !== "boolean" : ["integer", "number"].includes(type) ? typeof value !== "number" || !Number.isFinite(value) || (type === "integer" && !Number.isSafeInteger(value)) : typeof value !== "string" || value.length > 1000)) throw new Error("El valor del grupo no corresponde a su columna.");
+    if (type === "decimal" && value !== null && (typeof value !== "string" || value.length > 160 || !/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value))) throw new Error("Grupo decimal inválido.");
     // Exact equality, including case and null. Never use case-insensitive text filters here.
     return { [column.field]: value };
   });

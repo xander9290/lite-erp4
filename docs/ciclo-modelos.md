@@ -1,5 +1,27 @@
 # Normalización, estado anterior y consultas compartidas
 
+## Límite transaccional de documentos (2026-12-07)
+
+Un modelo declarativo puede configurar `documentTimeoutMs` en el manifest:
+`operation: { model: Operation, documentTimeoutMs: 15000 }`. También existe en
+las opciones de `defineModel`. Debe ser un entero de 1.000 a 30.000 ms; omitido
+conserva el default de Prisma. Es configuración de servidor, sin campo, parámetro
+de acción ni opción pública del formulario; JSON adicional sigue rechazándose.
+
+Aplica a la transacción completa de guardar/crear documento, acciones y movimientos
+Kanban del modelo, incluidos permisos, líneas, hooks, constraints, historial y
+respuesta. Mantiene Serializable, `maxWait` y las reglas de reintento existentes;
+no introduce reintentos. Consultas, notas, eliminación por listas y transacciones
+externas (p. ej. importación/env en una transacción de otro dueño) conservan sus
+propios límites. Una llamada anidada no amplía ni reinicia la transacción exterior.
+
+Inventory.operation usa 15 segundos: el lote de 50 líneas agotó el default de
+cinco al guardar en una comprobación con carga concurrente, y confirmar 50
+productos se acercaba a ese límite. Los demás modelos mantienen su configuración
+actual. No requiere SQL. Validación/defaults, guardado, acciones, Kanban y rechazo
+de JSON comprobados en `src/lib/orm/document-timeout.test.ts`; propagación desde
+el manifest comprobada y regresión de Inventory en PostgreSQL temporal.
+
 ## Normalizar entradas
 
 Los modelos pueden implementar `normalize(values)` para conversiones puras:
@@ -113,3 +135,14 @@ permisos del usuario: `context.env.DirectoryPartner.search(d => ..., { fields })
 `read`, `readMany` y `count`, y desde hooks/acciones `create`, `write` y `unlink` por el
 servicio del destino (las constraints y reacciones sólo consultan). Contrato, límites y
 seguridad en [Entorno de modelos](entorno-modelos.md).
+
+## Acción autorizada en hooks (2026-12-06)
+
+`context.action` contiene el nombre de la acción reautorizada por el servicio al
+persistir su resultado y se propaga a hooks de líneas. Una escritura CRUD común
+no lo recibe; un campo JSON llamado action no lo establece. Sirve para validar
+transiciones de estado sin confiar en inputs readonly. No omite permisos,
+revisión, reglas ni constraints. Caso: Inventory sólo admite las transiciones
+correspondientes a programar/confirmar/cancelar y conserva confirmados inmutables.
+El backorder usa el servicio interno con el mismo actor/transacción y contexto;
+no habilita escritura de documentos One2many en context.env.

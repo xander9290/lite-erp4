@@ -90,7 +90,10 @@ test("extension declarations are validated", () => {
   assert.throws(() => defineModule({ ...spec, extends: { "basex.equipo": extendModel(Equipo, Base => class extends Base { codigo = Fields.Text({ label: "Código", required: true }); }) } }), /necesita default/);
   assert.throws(() => defineModule({ ...spec, extends: { "basex.equipo": extendModel(Equipo, Base => class extends Base { recordId = Fields.Text({ label: "X" }); }) } }), /reservado/);
   assert.throws(() => defineModule({ ...spec, extends: { "basex.equipo": extendModel(Equipo, Base => class extends Base { codigo = Fields.Text({ label: "X", unique: true, default: "duplicado" }); }) } }), /opcional sin default/);
-  assert.throws(() => defineModule({ ...spec, extends: { "basex.equipo": extendModel(Equipo, Base => class extends Base { beforeSave(values: Record<string, unknown>) { return super.beforeSave(values); } }) } }), /persistente/);
+  const behavior = defineModule({ ...spec, extends: { "basex.equipo": extendModel(Equipo, Base => class extends Base { beforeSave(values: Record<string, unknown>) { return super.beforeSave(values); } }) } });
+  assert.equal(behavior.extensions[0].companion, undefined, "behavior-only extensions need no companion or dummy field");
+  assert.equal(behavior.profile.module.models.length, 0);
+  assert.doesNotThrow(() => composeModules([base, behavior]));
   assert.throws(() => defineModule({ ...spec, extends: { "basex.equipo": Equipo as never } }), /extendModel/);
   class Otro extends Model { name = Fields.Text({ label: "Nombre" }); }
   const wrong = defineModule({ ...spec, extends: { "basex.equipo": extendModel(Otro, Base => class extends Base { extra = Fields.Text({ label: "Extra" }); }) } });

@@ -1,5 +1,7 @@
+import { normalizeDecimal } from "./decimal";
 import "server-only";
 import { z } from "zod";
+import { calendarDateSchema, dateToStorage } from "./date";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ModelActor } from "./context";
 import { INTEGER_MAX, INTEGER_MIN, type FieldMetadata } from "./fields";
@@ -41,7 +43,7 @@ export function validateRelationDomain(expression: DomainExpression, target: Rea
       if (!dependency || dependency.sensitive || dependency.related || dependency.compute || dependency.kind === "image" || !destination || scalarKind(dependency) !== scalarKind(destination)) throw new Error("Dependencia de dominio inválida o incompatible.");
       if (dependency.kind === "many2one" && destination.kind === "many2one" && dependency.target !== destination.target) throw new Error("Las dependencias Many2one del dominio deben referirse al mismo modelo.");
       // Validate operator and destination even when the dependency is empty.
-      const example = destination.kind === "boolean" ? false : destination.kind === "integer" ? 0 : destination.kind === "datetime" ? "2026-01-01T00:00:00.000Z" : destination.kind === "selection" ? destination.choices[0].value : "domain-value";
+      const example = destination.kind === "boolean" ? false : destination.kind === "integer" ? 0 : destination.kind === "decimal" ? "0" : destination.kind === "date" ? "2026-01-01" : destination.kind === "datetime" ? "2026-01-01T00:00:00.000Z" : destination.kind === "selection" ? destination.choices[0].value : "domain-value";
       compileListDomain(target, [{ ...node, value: example }]);
     } else if (node.value && !Array.isArray(node.value) && typeof node.value === "object" && ("record" in node.value || "company" in node.value)) {
       // snapshotDomain restricts this operand to eq/neq on the destination ID.
@@ -96,13 +98,15 @@ export function compileListDomain(metadata: Readonly<Record<string, FieldMetadat
     if (field && (field.sensitive || field.compute || field.related)) throw invalid();
     const kind = field?.kind ?? (["createdAt", "updatedAt"].includes(node.field) ? "datetime" : "id");
     const nullable = field ? !field.required : node.field === "createBy";
-    const allowed = kind === "boolean" ? ["eq", "neq"] : [...equality, ...(["integer", "datetime"].includes(kind) ? comparison : kind === "text" ? textSearch : [])];
+    const allowed = kind === "boolean" ? ["eq", "neq"] : [...equality, ...(["integer", "decimal", "date", "datetime"].includes(kind) ? comparison : kind === "text" ? textSearch : [])];
     if (!allowed.includes(node.operator)) throw invalid();
     function scalar(input: unknown, allowNull: boolean): unknown {
       if (input === null) { if (!allowNull || !nullable) throw invalid(); return null; }
       if (kind === "boolean") { if (typeof input !== "boolean") throw invalid(); return input; }
       if (kind === "integer") { if (typeof input !== "number" || !Number.isInteger(input) || input < INTEGER_MIN || input > INTEGER_MAX) throw invalid(); return input; }
       if (typeof input !== "string") throw invalid();
+      if (field?.kind === "decimal") { try { return normalizeDecimal(input, field); } catch { throw invalid(); } }
+      if (kind === "date") { if (!calendarDateSchema.safeParse(input).success) throw invalid(); return dateToStorage(input); }
       if (kind === "datetime") { if (!iso.safeParse(input).success) throw invalid(); return new Date(input); }
       if (field?.kind === "selection" && !field.choices.some(choice => choice.value === input)) throw invalid();
       if (["id", "many2one"].includes(kind) && (!input.trim() || input.length > 100)) throw invalid();

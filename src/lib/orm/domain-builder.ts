@@ -3,8 +3,8 @@ import { ModelValidationError } from "./context";
 export type DomainScalar = string | number | boolean | null;
 export type DraftReference = { readonly draft: string };
 export type RecordReference = { readonly record: "id" };
-export type CompanyReference = { readonly company: "id" };
-export type DomainRecord = Readonly<{ id?: string; company?: Readonly<{ id: string }> | null }>;
+export type CompanyReference = { readonly company: "id" | "parentId" };
+export type DomainRecord = Readonly<{ id?: string; company?: Readonly<{ id: string; parentId?: string }> | null }>;
 type Operand = DomainScalar | DraftReference | RecordReference | CompanyReference;
 export type DomainExpression<F extends string = string> =
   | { readonly field: F; readonly operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "startsWith" | "endsWith"; readonly value: Operand }
@@ -22,7 +22,7 @@ export type DomainBuilder<F extends string = string> = {
   not(node: DomainExpression<F>): DomainExpression<F>;
   draft(field: string): DraftReference;
   readonly record: { readonly id: RecordReference };
-  readonly company: { readonly id: CompanyReference };
+  readonly company: { readonly id: CompanyReference; readonly parentId: CompanyReference };
 };
 export type RelationDomain = (d: DomainBuilder) => DomainExpression;
 const comparisons = Object.fromEntries(["eq", "neq", "gt", "gte", "lt", "lte", "contains", "startsWith", "endsWith", "in", "notIn"].map(operator => [operator, (field: string, value: unknown) => ({ field, operator, value })]));
@@ -32,7 +32,7 @@ export const domainBuilder: DomainBuilder = Object.freeze({ ...comparisons,
   not: (node: DomainExpression) => ({ not: node }),
   draft: (field: string) => ({ draft: field }),
   record: Object.freeze({ id: Object.freeze({ record: "id" as const }) }),
-  company: Object.freeze({ id: Object.freeze({ company: "id" as const }) }),
+  company: Object.freeze({ id: Object.freeze({ company: "id" as const }), parentId: Object.freeze({ company: "parentId" as const }) }),
 }) as unknown as DomainBuilder;
 
 /** Narrow field names when a service already knows its record type. */
@@ -63,7 +63,7 @@ export function snapshotDomain(input: unknown): DomainExpression {
       if (!operand || typeof operand !== "object" || ![Object.prototype, null].includes(Object.getPrototypeOf(operand)) || Object.keys(operand).length !== 1 || Object.values(Object.getOwnPropertyDescriptors(operand)).some(p => p.get || p.set)) throw invalid();
       if (Object.hasOwn(operand, "draft") && safeName((operand as DraftReference).draft)) operand = Object.freeze({ draft: (operand as DraftReference).draft });
       else if (Object.hasOwn(operand, "record") && (operand as RecordReference).record === "id" && node.field === "id" && ["eq", "neq"].includes(node.operator)) operand = Object.freeze({ record: "id" });
-      else if (Object.hasOwn(operand, "company") && (operand as CompanyReference).company === "id" && ["eq", "neq"].includes(node.operator)) operand = Object.freeze({ company: "id" });
+      else if (Object.hasOwn(operand, "company") && ["id", "parentId"].includes((operand as CompanyReference).company) && ["eq", "neq"].includes(node.operator)) operand = Object.freeze({ company: (operand as CompanyReference).company });
       else throw invalid();
     }
     return Object.freeze({ field: node.field, operator: node.operator, value: operand }) as DomainExpression;
@@ -105,7 +105,11 @@ export function resolveDomain(expression: DomainExpression, values: Readonly<Rec
     if ("all" in node) return { all: node.all.map(walk) };
     if ("any" in node) return { any: node.any.map(walk) };
     if ("not" in node) return { not: walk(node.not) };
-    if (node.value && !Array.isArray(node.value) && typeof node.value === "object" && "company" in node.value) return { ...node, value: record.company!.id } as DomainExpression;
+    if (node.value && !Array.isArray(node.value) && typeof node.value === "object" && "company" in node.value) {
+      const value = record.company![node.value.company];
+      if (!value) throw new ModelValidationError("Selecciona una sucursal con matriz.");
+      return { ...node, value } as DomainExpression;
+    }
     if (node.value && !Array.isArray(node.value) && typeof node.value === "object" && "draft" in node.value) return { ...node, value: values[node.value.draft] } as DomainExpression;
     if (node.value && !Array.isArray(node.value) && typeof node.value === "object" && "record" in node.value) {
       if (!record.id) return node.operator === "neq" ? { all: [] } : { any: [] };

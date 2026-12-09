@@ -225,3 +225,58 @@ un esquema PostgreSQL temporal, prueba el ciclo padre/hijos, rollback de hooks y
 constraints, permisos/reglas, auditoría, límites, concurrencia, revisiones,
 acciones/Kanban y elimina sus recursos al terminar. No usa cuentas ni registros
 reales del ERP. Requiere la BD de desarrollo disponible.
+
+## Ocultar creación en colecciones de consulta (2026-12-06)
+
+`<ModelChildCollections config={config} create={false} />` oculta la acción de
+crear hijos en las colecciones readonly. El default true conserva elegibilidad y
+permisos existentes; false sólo afecta presentación. Caso: pendientes y movimientos
+de Operation se generan por acción de servidor, no desde un enlace Nuevo. Las
+líneas editables de la operación continúan inline, sin modal.
+
+## Accesos relacionados (2026-12-06)
+
+Para navegar desde un registro guardado sin mostrar una colección completa,
+declarar un dropdown opt-in en el layout TSX:
+
+```tsx
+import ModelRelatedLinks, { ModelRelationLink } from "@/components/modules/ModelRelatedLinks";
+
+<ModelRelatedLinks>
+  <ModelRelationLink name="backorderIds" label="Pendientes" />
+  <ModelRelationLink name="movementIds" label="Movimientos" />
+</ModelRelatedLinks>
+```
+
+Va dentro de ModelForm y fuera de FormHeader: se coloca mediante un slot de
+navegación en la cabecera general, sin quedar bloqueado por sólo lectura.
+`name` debe ser una colección One2many readonly existente; `label` es opcional y
+por defecto usa la etiqueta de la relación. Acepta Fragment y condiciones, hasta
+16 nombres únicos. No admite líneas editables ni consultas/domains/hrefs elegidos
+por cliente. Declarar un solo contenedor por formulario; sin configuración extra
+en manifest ni campos SQL de contador. No transforma las vistas existentes
+automáticamente: Inventory lo activa en Operation.
+
+- Sin ID persistido no se muestra. Sin lectura de origen/destino, entrada directa
+  al destino o lectura de la relación/inversa, se omite la opción. NoRead e
+  Invisible de la relación se respetan; sin opciones desaparece el dropdown.
+- Cero muestra contador deshabilitado; uno abre formulario; varios abren lista
+  paginada con la inversa fijada en servidor. Sólo cuenta registros legibles.
+  Un error muestra reintento, nunca un cero ficticio.
+- Servidor revalida al contar, al pulsar, al consultar la lista y al abrir un hijo.
+  Rutas `/<padre>/related/<campo>[/<hijo>]` no conceden acceso global ni aceptan
+  dominios; IDs que no pertenecen al padre se rechazan aunque sean legibles.
+- La lista usa ListView estándar, conserva filtros/orden/paginación dentro de la
+  relación y abre formularios del modelo destino con retorno a la lista u origen.
+  No ofrece crear/eliminar, importar/exportar ni pager del formulario. Los
+  formularios de destino conservan sus layouts y permisos de edición propios.
+- `useFormNavigation().run` protege el borrador antes de navegar; no guarda ni
+  ejecuta acciones implícitamente. Guardados/acciones y refresh de colecciones
+  actualizan contadores. Respuestas de un registro anterior se descartan.
+
+Alcance inicial: destinos declarativos con ruta convencional no nativa, One2many
+readonly y una vista de lista estándar. No Many2many, parámetros de consultas,
+acciones de negocio ni listas/card/kanban personalizadas de destino. FormButton
+conserva las acciones; FieldOne2many conserva la edición inline de líneas.
+No requiere migración ni regeneración por usar relaciones ya publicadas.
+Pruebas/activación en [continuidad](estado-proyecto.md).

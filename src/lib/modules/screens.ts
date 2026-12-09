@@ -1,3 +1,4 @@
+import { normalizeDecimal } from "../orm/decimal";
 import { availableCollectionViews, collectionViews, type CollectionView } from "./config";
 import type { FieldMetadata } from "../orm/fields";
 import type { CollectionDomain } from "../orm/domain";
@@ -70,6 +71,7 @@ function validateDefaults(where: string, defaults: unknown, metadata: Readonly<R
     switch (field.kind) {
       case "text": if (typeof value !== "string" || (field.maxLength !== undefined && value.length > field.maxLength)) throw fail("debe ser texto dentro de su longitud máxima."); break;
       case "boolean": if (typeof value !== "boolean") throw fail("debe ser true o false."); break;
+      case "decimal": try { normalizeDecimal(value, field); } catch { throw fail("debe ser un decimal dentro de su precisión y escala."); } break;
       case "integer": if (!Number.isInteger(value) || (field.min !== undefined && (value as number) < field.min) || (field.max !== undefined && (value as number) > field.max)) throw fail("debe ser un entero dentro de su rango."); break;
       case "selection": if (!field.choices.some(choice => choice.value === value)) throw fail(`debe ser una opción declarada (${field.choices.map(choice => choice.value).join(", ")}).`); break;
       case "many2one": if (typeof value !== "string" || !value.trim() || value.length > 100) throw fail("debe ser el ID de un registro."); break;

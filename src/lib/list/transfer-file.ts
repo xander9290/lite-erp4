@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { Readable } from "node:stream";
 import { z } from "zod";
+import { calendarDateSchema } from "../orm/date";
 import type { TransferFile, TransferFormat } from "./transfer-types";
 
 export const MAX_IMPORT_BYTES = 512_000;
@@ -81,6 +82,12 @@ export async function readTransferFile(name: string, bytes: Buffer): Promise<unk
 }
 
 export function cellValue(value: unknown, kind: string): unknown {
+  if (kind === "date") {
+    if (value === null || value === "") return null;
+    const parsed = calendarDateSchema.safeParse(value);
+    if (parsed.success) return parsed.data;
+    throw new TransferInputError("Usa una fecha de calendario YYYY-MM-DD como texto, sin hora.");
+  }
   if (kind === "datetime") {
     if (value === null || value === "") return null;
     if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString();
@@ -91,12 +98,16 @@ export function cellValue(value: unknown, kind: string): unknown {
     throw new TransferInputError("Usa YYYY-MM-DD o una fecha y hora ISO con Z o desfase horario explícito.");
   }
   if (value !== null && typeof value === "object") throw new TransferInputError("No se admiten fórmulas, enlaces, errores ni objetos de Excel.");
-  if (typeof value === "string" && formula.test(value) && !(kind === "integer" && /^-?\d+$/.test(value))) throw new TransferInputError("No se admiten fórmulas ni texto que Excel interprete como fórmula.");
+  if (typeof value === "string" && formula.test(value) && !((kind === "integer" && /^-?\d+$/.test(value)) || (kind === "decimal" && /^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)))) throw new TransferInputError("No se admiten fórmulas ni texto que Excel interprete como fórmula.");
   if (kind === "boolean") {
     if (typeof value === "boolean") return value;
     if (value === "true") return true;
     if (value === "false") return false;
     throw new TransferInputError("Usa true o false.");
+  }
+  if (kind === "decimal") {
+    if (typeof value !== "string") throw new TransferInputError("Las celdas Decimal deben ser texto para conservar su precisión.");
+    return value;
   }
   if (kind === "integer") {
     if (typeof value === "number" && Number.isSafeInteger(value)) return value;
@@ -109,14 +120,14 @@ export function cellValue(value: unknown, kind: string): unknown {
   return value;
 }
 
-export async function writeTransferFile(format: TransferFormat, fields: readonly string[], rows: readonly Record<string, unknown>[], name: string): Promise<TransferFile> {
+export async function writeTransferFile(format: TransferFormat, fields: readonly string[], rows: readonly Record<string, unknown>[], name: string, kinds?: ReadonlyMap<string, string>): Promise<TransferFile> {
   if (format === "csv") {
-    const escape = (value: unknown) => {
+    const escape = (value: unknown, field?: string) => {
       let text = value == null ? "" : String(value);
-      if (typeof value === "string" && formula.test(text)) text = `'${text}`;
+      if (typeof value === "string" && formula.test(text) && !(field && kinds?.get(field) === "decimal" && /^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text))) text = `'${text}`;
       return `"${text.replaceAll('"', '""')}"`;
     };
-    const text = "\uFEFF" + [fields, ...rows.map(row => fields.map(field => row[field]))].map(row => row.map(escape).join(",")).join("\r\n") + "\r\n";
+    const text = "\uFEFF" + [fields, ...rows.map(row => fields.map(field => row[field]))].map(row => row.map((value, index) => escape(value, fields[index])).join(",")).join("\r\n") + "\r\n";
     return { name: `${name}.csv`, mime: "text/csv;charset=utf-8", base64: Buffer.from(text).toString("base64") };
   }
   const workbook = new ExcelJS.Workbook();

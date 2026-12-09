@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { calendarDateSchema } from "./date";
+import { compareDecimals, normalizeDecimal, validateDecimalShape } from "./decimal";
 import { sequenceConfig, type SequenceOptions, type SequenceConfig } from "./sequence";
 import { IMAGE_URL_MAX_LENGTH, imageUrlSchema, validateImageFolder } from "../uploads/image-policy";
 import { declareRelationDomain, domainDependencies, domainUsesRecordId, type RelationDomain, type DomainExpression } from "./domain-builder";
@@ -69,9 +71,11 @@ export type FieldMetadata = CommonMetadata & (
   | { readonly kind: "text"; readonly trim: boolean; readonly minLength?: number; readonly maxLength?: number; readonly writeOnly?: boolean }
   | { readonly kind: "image"; readonly folder: string; readonly maxLength: number }
   | { readonly kind: "integer"; readonly min?: number; readonly max?: number }
+  | { readonly kind: "decimal"; readonly precision: number; readonly scale: number; readonly min?: string; readonly max?: string }
   | { readonly kind: "boolean" }
   | { readonly kind: "selection"; readonly choices: readonly SelectionOption[] }
   | { readonly kind: "datetime" }
+  | { readonly kind: "date" }
   // Cascade is internal: only the companion link of a model extension uses it (never Fields.Many2one).
   | { readonly kind: "many2one"; readonly target: string; readonly onDelete: "Restrict" | "SetNull" | "Cascade"; readonly domain?: DomainExpression; readonly candidateDomain?: DomainExpression }
 );
@@ -121,7 +125,7 @@ function makeField<I, O>(schema: z.ZodType<O, I>, options: CommonOptions & { def
   if ((options.related !== undefined || options.compute !== undefined) && (options.searchable || options.sortable || options.filterable || options.groupable)) throw new Error("Un campo virtual sólo admite list: no se busca, ordena, filtra ni agrupa en SQL.");
   if (options.searchable && details.kind !== "text") throw new Error("searchable sólo aplica a campos Text.");
   if ((options.sortable || options.filterable) && details.kind === "image") throw new Error("Una imagen no se ordena ni se filtra.");
-  if (options.groupable && (details.kind === "image" || details.kind === "datetime")) throw new Error("groupable no admite imágenes ni fechas (sin agrupación por periodos todavía).");
+  if (options.groupable && (details.kind === "image" || details.kind === "datetime" || details.kind === "date")) throw new Error("groupable no admite imágenes ni fechas (sin agrupación por periodos todavía).");
   const hasDefault = Object.hasOwn(options, "default");
   const configuredDefault = options.default;
   const validateDefault = (value: unknown) => {
@@ -158,6 +162,7 @@ type TextOptions = NullableOptions<string> & { sequence?: SequenceOptions; minLe
   writeOnly?: boolean };
 type ImageOptions = NullableOptions<string> & { maxLength?: number; compute?: string } & ({ folder: string; related?: string } | { related: string; folder?: string } | { compute: string; folder?: string; related?: string });
 type IntegerOptions = NullableOptions<number> & { min?: number; max?: number; compute?: string };
+type DecimalOptions = NullableOptions<string> & { precision: number; scale: number; min?: string; max?: string };
 type BooleanOptions = Omit<CommonOptions, "required"> & { default?: Default<boolean> };
 type Many2oneOptions = NullableOptions<string> & { onDelete?: "Restrict" | "SetNull"; domain?: RelationDomain; candidateDomain?: RelationDomain };
 
@@ -192,6 +197,32 @@ function one2many<Row extends One2manyRow = One2manyRow>(target: string, input: 
 }
 
 export const Fields = Object.freeze({
+  Decimal<const O extends DecimalOptions>(options: O): Field<string | null, RequiredValue<string, O>> {
+    checkOptions(options, ["precision", "scale", "min", "max"]);
+    const shape = { precision: options.precision, scale: options.scale };
+    validateDecimalShape(shape);
+    const min = options.min === undefined ? undefined : normalizeDecimal(options.min, shape);
+    const max = options.max === undefined ? undefined : normalizeDecimal(options.max, shape);
+    if (min !== undefined && max !== undefined && compareDecimals(min, max) > 0) throw new Error("El mínimo no puede superar al máximo.");
+    const schema = z.string({ error: "Escribe el decimal como texto." }).nullable().transform((input, ctx) => {
+      if (input === null || input.trim() === "") {
+        if (options.required) { ctx.addIssue({ code: "custom", message: `${options.label ?? "Decimal"}: campo obligatorio.` }); return z.NEVER; }
+        return null;
+      }
+      try {
+        const value = normalizeDecimal(input, shape);
+        if (min !== undefined && compareDecimals(value, min) < 0) throw new Error(`Mínimo ${min}.`);
+        if (max !== undefined && compareDecimals(value, max) > 0) throw new Error(`Máximo ${max}.`);
+        return value;
+      } catch (error) {
+        ctx.addIssue({ code: "custom", message: `${options.label ?? "Decimal"}: ${(error as Error).message}` });
+        return z.NEVER;
+      }
+    });
+    const settings = { ...options, ...(Object.hasOwn(options, "default") ? { default: typeof options.default === "function" ? () => schema.parse((options.default as () => string | null)()) : schema.parse(options.default) } : {}) };
+    return makeField(schema as z.ZodType<RequiredValue<string, O>, string | null>, settings, null, { kind: "decimal", precision: options.precision, scale: options.scale, min, max });
+  },
+
   Image<const O extends ImageOptions>(options: O): DeclaredField<string | null, RequiredValue<string, O>, O> {
     checkOptions(options, ["folder", "maxLength", "related", "compute"]);
     const folder = validateImageFolder(options.related || options.compute ? options.folder ?? (options.related ? "related" : "computed") : options.folder!);
@@ -257,6 +288,13 @@ export const Fields = Object.freeze({
     const schema = value.nullable().pipe(options.required ? value : value.nullable());
     const safeChoices = Object.freeze(choices.map(choice => Object.freeze({ value: choice.value, label: choice.label })));
     return makeField(schema as z.ZodType<RequiredValue<C[number]["value"], O>, C[number]["value"] | null>, options, null, { kind: "selection", choices: safeChoices });
+  },
+
+  Date<const O extends NullableOptions<string> = Record<never, never>>(options: O = {} as O): Field<string | null, RequiredValue<string, O>> {
+    checkOptions(options, []);
+    const value = calendarDateSchema;
+    const schema = z.string().nullable().transform(nullableString).pipe(options.required ? value : value.nullable());
+    return makeField(schema as z.ZodType<RequiredValue<string, O>, string | null>, options, null, { kind: "date" });
   },
 
   DateTime<const O extends NullableOptions<string> = Record<never, never>>(options: O = {} as O): Field<string | null, RequiredValue<string, O>> {

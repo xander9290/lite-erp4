@@ -21,6 +21,8 @@ import type { TransferFile, TransferPlan, TransferResult } from "../list/transfe
 import { ModelValidationError } from "../orm/context";
 import { parameterLookup } from "./registry";
 import { selectedScreen } from "./screens";
+import { authorizeRelatedLink, relatedLinkSummaries } from "./related-links.server";
+import type { RelatedLinksResult } from "./related-links";
 
 async function requireEntry(model: string) {
   const actor = await requireUser();
@@ -106,6 +108,19 @@ export async function modelSave(model: string, input: unknown): Promise<FormView
 export async function modelChildren(model: string, field: string, parentId: unknown, state: unknown): Promise<ListResult> {
   try { const { entry } = resolve(model); return await childCollectionList(entry.id, field, parentId, await requireEntry(model), state); }
   catch (error) { return { ok: false, error: failure(error, "No se pudo consultar la relación.") }; }
+}
+
+export async function modelRelatedLinks(model: string, parentId: string, names: unknown): Promise<RelatedLinksResult> {
+  try { resolve(model); return await relatedLinkSummaries(model, parentId, names, await requireEntry(model)); }
+  catch (error) { return { ok: false, error: failure(error, "No se pudieron consultar los accesos relacionados. Reintenta.") }; }
+}
+
+export async function modelRelatedList(model: string, field: string, parentId: string, state: unknown): Promise<ListResult> {
+  try {
+    const actor = await requireEntry(model);
+    await authorizeRelatedLink(model, field, parentId, actor);
+    return await childCollectionList(model, field, parentId, actor, state);
+  } catch (error) { return { ok: false, error: failure(error, "No se pudo consultar la relación.") }; }
 }
 
 export async function modelList(model: string, state: unknown, screen?: unknown): Promise<ListResult> {

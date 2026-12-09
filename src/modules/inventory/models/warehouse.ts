@@ -1,6 +1,7 @@
 import "server-only";
 import { Fields, Model, type DisplayRecord } from "@/lib/orm";
 import { ModelTypes } from "@/types/model-types";
+import { protectWarehouse } from "../lib/history";
 
 export class Warehouse extends Model {
   readonly uniqueTogether = [["companyId", "code"]];
@@ -34,6 +35,10 @@ export class Warehouse extends Model {
       name: typeof values.name === "string" ? values.name.trim() : values.name,
       code: typeof values.code === "string" ? values.code.trim().toUpperCase() : values.code,
     };
+  }
+
+  async beforeSave(values: Record<string, unknown>, context: ModelTypes["context"]) {
+    await protectWarehouse(values, context); return values;
   }
 
   async afterSave(record: ModelTypes["values"], context: ModelTypes["context"]) {

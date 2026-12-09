@@ -41,7 +41,7 @@ export function resourceTemplates(identity: Identity, entry: GenerationModel, mo
     } else throw new Error(`${name}: declara --lookup campo=modulo#exportAsync para resolver el Many2one con un proveedor autorizado.`);
   }
   const collectionFields = [...fields, ...Object.entries(model.relatedFields ?? {}).map(([name, field]) => [name, {...field.metadata, readOnly:true}] as const)];
-  const columns = collectionFields.slice(0, 12).map(([name, field]) => ({ field: name, label: field.label ?? name, type: field.kind === "integer" ? "integer" : field.kind === "boolean" ? "boolean" : field.kind === "datetime" ? "datetime" : "text", sortable: !field.readOnly && field.kind !== "image", ...(field.readOnly ? {filterable:false} : {}), ...(field.kind === "many2one" ? { widget: "many2one" } : {}), ...(field.kind === "image" ? { widget: "image", imageShape: "rounded", imageSize: "sm", filterable: false } : {}), ...(!field.readOnly && (field.kind === "boolean" || field.kind === "selection" || field.kind === "many2one") ? { groupable: true } : {}) }));
+  const columns = collectionFields.slice(0, 12).map(([name, field]) => ({ field: name, label: field.label ?? name, type: field.kind === "decimal" ? "decimal" : field.kind === "integer" ? "integer" : field.kind === "boolean" ? "boolean" : field.kind === "date" ? "calendar" : field.kind === "datetime" ? "datetime" : "text", sortable: !field.readOnly && field.kind !== "image", ...(field.readOnly ? {filterable:false} : {}), ...(field.kind === "many2one" ? { widget: "many2one" } : {}), ...(field.kind === "image" ? { widget: "image", imageShape: "rounded", imageSize: "sm", filterable: false } : {}), ...(!field.readOnly && (field.kind === "boolean" || field.kind === "selection" || field.kind === "many2one") ? { groupable: true } : {}) }));
   const searchFields = fields.filter(([name, field]) => field.kind === "text" && columns.some(column => column.field === name)).slice(0, 6).map(([name]) => name);
   const selections = fields.filter(([, field]) => field.kind === "selection");
   const images = fields.filter(([, field]) => field.kind === "image");
@@ -86,7 +86,9 @@ export function resourceTemplates(identity: Identity, entry: GenerationModel, mo
     const controls = fields.map(([name, field]) => {
       let component = "FieldText", extra = "";
       if (field.kind === "boolean") component = "FieldBoolean";
+      if (field.kind === "decimal") component = "FieldDecimal";
       if (field.kind === "integer") { component = "FieldNumber"; extra = ' type="integer"'; }
+      if (field.kind === "date") { component = "FieldDate"; extra = ' type="date"'; }
       if (field.kind === "datetime") { component = "FieldDate"; extra = ' type="datetime"'; }
       if (field.kind === "selection") { component = "FieldSelect"; extra = ""; }
 

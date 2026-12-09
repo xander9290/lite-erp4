@@ -1,10 +1,14 @@
 import type { ListColumn, ListValue } from "../../../lib/list/types";
+import { formatCalendarDate } from "../../../lib/orm/date";
+import { formatDecimal } from "../../../lib/orm/decimal";
 
 export function formatListValue(value: ListValue, column: ListColumn): string {
   if (value === null || value === "" || typeof value === "object") return "—";
   const option = column.options?.find(option => option.value === value);
   if (option) return option.label;
   try {
+    if (column.type === "calendar") return typeof value === "string" ? formatCalendarDate(value) : "—";
+    if (column.type === "decimal" || column.format === "decimal") return typeof value === "string" ? (["number", "currency"].includes(column.format ?? "") ? formatDecimal(value, column.decimals ?? 2, column.format === "currency" ? column.currency ?? "MXN" : undefined) : value) : "—";
     if (column.format === "boolean") return value === true ? "Sí" : value === false ? "No" : "—";
     if (column.format === "number" || column.format === "currency") {
       const number = typeof value === "number" ? value : Number(value);
@@ -22,7 +26,7 @@ export function formatListValue(value: ListValue, column: ListColumn): string {
 }
 
 export function columnAlignment(column: ListColumn) {
-  return column.align ?? (column.format === "number" || column.format === "currency" ? "right" : "left");
+  return column.align ?? (column.type === "decimal" || column.format === "decimal" || column.format === "number" || column.format === "currency" ? "right" : "left");
 }
 
 export function visibleListPages(page: number, totalPages: number) {

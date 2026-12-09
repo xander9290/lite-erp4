@@ -19,6 +19,8 @@ import FormDensitySample from "./FormDensitySample";
 import Many2OneSample from "./Many2OneSample";
 import RelationDropdownSample from "./RelationDropdownSample";
 import ActionParametersSample from "./ActionParametersSample";
+import DecimalSample from "./DecimalSample";
+import CalendarDateSample from "./CalendarDateSample";
 import SequenceSample from "./SequenceSample";
 import Many2manySample from "./Many2manySample";
 import RelationTagSample from "./RelationTagSample";
@@ -54,6 +56,8 @@ export default function PageSample() {
             <p className="max-w-2xl text-sm text-base-content/65">Ejemplos con React Hook Form y Zod. Prueba los campos vacíos para ver los errores en toast o carga un ejemplo válido para consultar el resultado. Validar muestra los datos localmente; FormView demuestra acciones de servidor sin persistencia y FieldImage sube a Cloudinary al confirmar su edición.</p>
           </div>
           <nav aria-label="Ejemplos de Fields" className="flex flex-wrap gap-2">
+            <a className="btn btn-sm btn-outline" href="#field-decimal">Decimales exactos</a>
+            <a className="btn btn-sm btn-outline" href="#calendar-date">Fechas sin hora</a>
             <a className="btn btn-sm btn-outline" href="#insertions">Inserciones</a>
             <a className="btn btn-sm btn-outline" href="#collection-insertions">Inserciones en colecciones</a>
             <a className="btn btn-sm btn-outline" href="#tag-collections">Etiquetas en colecciones</a>
@@ -139,6 +143,8 @@ export default function PageSample() {
         <IdentitySearchSample />
         <RelationTagSample />
         <Many2manySample />
+        <DecimalSample />
+        <CalendarDateSample />
         <SequenceSample />
         <One2manySample />
         <One2manyDeclarativeSample />

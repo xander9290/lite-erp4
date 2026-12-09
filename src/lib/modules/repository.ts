@@ -1,4 +1,6 @@
 import "server-only";
+import { decimalFromStorage, decimalProjection } from "../orm/decimal";
+import { dateFromStorage, dateToStorage, dateProjection } from "../orm/date";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ModelRepository } from "../orm/repository";
 import type { RelationAccess } from "../orm/relation-access";
@@ -105,19 +107,28 @@ export function createRepository<T extends Record<string, unknown>>(entry: Modul
   const displayGuards = guardsOf(display.policy);
   const displayTargets = relationTargets(display.policy);
   const related = relatedProjectionPlan(profile, generation);
-  const groupFields = new Set(["id", ...names.filter(name => metadata[name].kind !== "datetime" && !secrets.has(name)), ...(creator ? ["createBy"] : [])]);
+  const groupFields = new Set(["id", ...names.filter(name => !["date", "datetime"].includes(metadata[name].kind) && !secrets.has(name)), ...(creator ? ["createBy"] : [])]);
 
+  const readScalar = (name: string, value: unknown) => {
+    const field = metadata[name];
+    if (field?.kind === "decimal") return decimalFromStorage(value, field);
+    if (field?.kind === "date") return dateFromStorage(value);
+    return field?.kind === "datetime" ? (value instanceof Date ? value.toISOString() : null) : value;
+  };
+  const decimalShapes = Object.fromEntries(Object.entries(displayGuards).flatMap(([path, guards]) => {
+    const field = guards.at(-1)?.metadata;
+    return field?.kind === "decimal" ? [[path, { precision: field.precision, scale: field.scale }]] : [];
+  }));
   const dto = (record: Record<string, unknown>, defaults = true, includeMany = true) => {
     const row = record as Row;
     const result: Record<string, unknown> = { id: row.id, revision: row.updatedAt.toISOString() };
-    const read = (name: string, value: unknown) => metadata[name].kind === "datetime" ? (value instanceof Date ? value.toISOString() : null) : value;
     // Secrets are never read back: the form receives them empty.
-    for (const name of names) result[name] = secrets.has(name) ? null : read(name, row[name]);
+    for (const name of names) result[name] = secrets.has(name) ? null : readScalar(name, row[name]);
     for (const link of includeMany ? many : []) result[link.field] = linkIds(row[link.source], link.maximum);
     for (const companion of companions) {
       const extension = row[companion.relation] as Record<string, unknown> | null | undefined;
       // Records saved before the extension was installed have no companion row: present defaults.
-      for (const name of companion.fields) result[name] = extension ? read(name, extension[name]) : (defaults && metadata[name].defaultKind === "literal" ? metadata[name].defaultValue ?? null : null);
+      for (const name of companion.fields) result[name] = extension ? readScalar(name, extension[name]) : (defaults && metadata[name].defaultKind === "literal" ? metadata[name].defaultValue ?? null : null);
       // Without a companion row there are no links yet.
       for (const link of includeMany ? companion.many2many ?? [] : []) result[link.field] = extension ? linkIds(extension[link.source], link.maximum) : [];
     }
@@ -125,7 +136,7 @@ export function createRepository<T extends Record<string, unknown>>(entry: Modul
   };
   const write = (fields: readonly string[], values: T) => Object.fromEntries(fields.map(name => {
     const value = values[name];
-    return [name, metadata[name].kind === "datetime" ? (value === null || value === undefined ? null : new Date(value as string)) : value];
+    return [name, metadata[name].kind === "date" ? dateToStorage(value as string | null) : metadata[name].kind === "datetime" ? (value === null || value === undefined ? null : new Date(value as string)) : value];
   }));
   const data = async (values: T) => {
     const result = write(names.filter(name => !secrets.has(name) && !systemColumns.has(name)), values);
@@ -193,7 +204,8 @@ export function createRepository<T extends Record<string, unknown>>(entry: Modul
     async lookup(tx, query) {
       const projection = withRelationIds(displayLookupSelect(query.fields, displayGuards));
       const records = await delegateOf(tx, entry.delegate).findMany({ where: whereOf(query.where), select: storage.select(projection), orderBy: { id: "asc" }, skip: query.skip, take: query.take });
-      const rows = records.map(row => storage.row(row));
+      const dates = Object.entries(displayGuards).filter(([, guards]) => guards.at(-1)?.metadata?.kind === "date").map(([path]) => path);
+      const rows = records.map(row => dateProjection(decimalProjection(storage.row(row), decimalShapes), dates));
       await maskRelations(rows, displayTargets, query.access);
       return rows;
     },
@@ -236,7 +248,7 @@ export function createRepository<T extends Record<string, unknown>>(entry: Modul
         const presentWhere = { AND: [{ record: { is: where } }, ...(!metadata[field].required ? [{ [field]: { not: null } }] : [])] };
         const args = { by: [field], where: presentWhere, orderBy: { [field]: "asc" }, _count: { _all: true } };
         const rows = await delegate.groupBy({ ...args, skip: query.skip, take: query.take });
-        const groups = rows.map(row => ({ value: row[field] as never, count: (row._count as { _all: number })._all }));
+        const groups = rows.map(row => ({ value: readScalar(field, row[field]) as never, count: (row._count as { _all: number })._all }));
         if (groups.length < query.take && (groups.length || query.skip === 0 || (await delegate.groupBy({ ...args, skip: query.skip - 1, take: 1 })).length)) {
           const empty = await delegateOf(tx, entry.delegate).count({ where: { AND: [where, whereOf({ [field]: null })] } });
           if (empty) groups.push({ value: null as never, count: empty });
@@ -245,7 +257,7 @@ export function createRepository<T extends Record<string, unknown>>(entry: Modul
       }
       if (!groupFields.has(query.field)) throw new Error("La columna de agrupación no está habilitada.");
       const rows = await delegateOf(tx, entry.delegate).groupBy({ by: [query.field], where: whereOf(query.where), orderBy: { [query.field]: "asc" }, skip: query.skip, take: query.take, _count: { _all: true } });
-      return rows.map(row => ({ value: row[query.field] as never, count: (row._count as { _all: number })._all }));
+      return rows.map(row => ({ value: readScalar(query.field, row[query.field]) as never, count: (row._count as { _all: number })._all }));
     },
     async list(tx, query) {
       // Only the server service supplies these whitelisted scalar predicates and order.
