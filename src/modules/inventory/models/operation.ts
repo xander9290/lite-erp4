@@ -25,6 +25,10 @@ export class Operation extends Model {
   scheduledDate = Fields.DateTime({ label: "Fecha prevista", tracking: true });
   confirmedAt = Fields.DateTime({ label: "Fecha de confirmación", tracking: true });
   reference = Fields.Text({ label: "Referencia externa", maxLength: 120, tracking: true });
+  branchTransferKey = Fields.Many2one("InventoryBranchtransfer", { label: "Traslado entre sucursales", onDelete: "Restrict", list: false, invisible: true });
+  branchTransferName = Fields.Text({ label: "Traslado entre sucursales", tracking: true });
+  transferStage = Fields.Selection([{ value: "send", label: "Envío" }, { value: "receive", label: "Recepción" }], { label: "Etapa del traslado", list: false });
+  remoteLocationName = Fields.Text({ label: "Ubicación de contraparte", list: false });
   documentDate = Fields.Date({ label: "Fecha del documento", tracking: true });
   openingReason = Fields.Text({ label: "Motivo de apertura", maxLength: 500, tracking: true, list: false });
   countReason = Fields.Text({ label: "Motivo del conteo/ajuste", maxLength: 500, tracking: true, list: false });

@@ -16,7 +16,14 @@ Conteos físicos implementados en código y comprobados en esquema aislado el
 ## Diseño de traslados entre sucursales (2026-12-08)
 
 Diseño técnico preparado a petición del usuario para el siguiente caso operativo.
-**Sin implementación, migraciones ni activación por esta sección.** Las reglas
+El primer incremento de envío/recepción se implementó el 2026-12-09; sus dos
+migraciones están preparadas, **sin aprobación ni activación en el ERP**.
+Estado y pruebas vigentes en [continuidad](../estado-proyecto.md), uso y límites
+en [Inventory](../../src/modules/inventory/README.md#traslados-entre-sucursales).
+La recepción actual registra un producto por acción. Por llegar se conserva
+por almacén en el coordinador, sin asignar Stock.incoming a una ubicación antes
+de que destino la confirme al recibir. Pérdidas/recuperaciones y rechazo/retorno
+de este diseño siguen pendientes. Las reglas
 de negocio siguen siendo las acordadas en
 [costeo y tránsito](costeo-inventario.md#traslados-entre-sucursales-de-la-misma-matriz-acordados).
 Se implementará gradualmente; no habilitar una etapa sin sus controles de saldo,
@@ -421,8 +428,9 @@ no convierte esos flujos en operaciones habilitadas.
 actual y CHECKs preparados, verifica flujo, permisos, rollback y concurrencia y
 lo elimina al terminar. No carga datos en el ERP. Aplicación real de migración y
 revisión del navegador se registran por separado en continuidad.
-Tránsito, cuarentena, devoluciones y correcciones sólo de valoración siguen
-pendientes según el diseño, al igual que valoración avanzada y contabilidad.
+Envío/recepción de tránsito implementados, pendientes de activar según continuidad.
+Pérdidas/recuperaciones, rechazo/retorno, cuarentena, devoluciones y correcciones
+sólo de valoración siguen pendientes, al igual que valoración avanzada y contabilidad.
 Conteos/ajustes físicos y aperturas están activados en desarrollo Mac según continuidad.
 
 ## Pendiente: cargas masivas tras madurar Productos e Inventario (2026-12-07)

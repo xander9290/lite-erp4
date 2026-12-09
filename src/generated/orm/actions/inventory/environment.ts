@@ -4,23 +4,57 @@ export {};
 
 declare module "@/lib/orm/environment" {
   interface ModelEnvironmentRegistry {
+    InventoryBranchtransfer: {
+      arrivalDate: string | null;
+      backorderKey: string | null;
+      backorderPolicy: "ask" | "always" | "never";
+      companyId: string;
+      destinationCompanyId: string | null;
+      destinationName: string | null;
+      destinationWarehouseKey: string;
+      matrixId: string;
+      name: string;
+      operationTypeKey: string;
+      originName: string | null;
+      reference: string | null;
+      scheduledDate: string | null;
+      sourceLocationKey: string;
+      sourceName: string | null;
+      state: "draft" | "scheduled" | "transit" | "completed" | "cancelled";
+      warehouseKey: string | null;
+    };
+    InventoryBranchtransferline: {
+      cancelledQuantity: string;
+      incomingQuantity: string;
+      plannedQuantity: string;
+      productId: string;
+      receivedQuantity: string;
+      sendQuantity: string;
+      sentQuantity: string;
+      transferId: string;
+      transitQuantity: string;
+      uomId: string;
+    };
     InventoryLocation: {
       active: boolean;
       companyId: string;
       name: string;
-      type: "internal" | "supplier" | "customer" | "adjustment";
+      type: "internal" | "supplier" | "customer" | "adjustment" | "transit";
       warehouseId: string | null;
     };
     InventoryMovement: {
+      branchTransferKey: string | null;
       companyId: string;
       confirmedAt: string;
       destinationLocationId: string;
+      destinationName: string | null;
       lineId: string;
       operationId: string;
       posting: number;
       productId: string;
       quantity: string;
       sourceLocationId: string | null;
+      sourceName: string | null;
       type: "receipt" | "delivery" | "transfer" | "opening" | "count";
       unitCost: string;
       uomId: string;
@@ -30,6 +64,8 @@ declare module "@/lib/orm/environment" {
     InventoryOperation: {
       backorderOfId: string | null;
       backorderPolicy: "ask" | "always" | "never";
+      branchTransferKey: string | null;
+      branchTransferName: string | null;
       companyId: string;
       confirmedAt: string | null;
       countReason: string | null;
@@ -40,15 +76,18 @@ declare module "@/lib/orm/environment" {
       openingReason: string | null;
       operationTypeId: string;
       reference: string | null;
+      remoteLocationName: string | null;
       scheduledDate: string | null;
       sourceLocationId: string | null;
       state: "draft" | "scheduled" | "counting" | "confirmed" | "cancelled";
+      transferStage: "send" | "receive" | null;
       type: "receipt" | "delivery" | "transfer" | "opening" | "count";
       warehouseId: string;
     };
     InventoryOperationline: {
       baseQuantity: string | null;
       baseStockVersion: number | null;
+      branchTransferLineKey: string | null;
       costReason: string | null;
       countedQuantity: string | null;
       doneQuantity: string;

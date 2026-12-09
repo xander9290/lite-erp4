@@ -7,6 +7,7 @@ import { countDifference } from "../lib/count-values";
 const comparable = ["productId", "uomId", "plannedQuantity", "doneQuantity", "inputUnitCost", "costReason", "baseQuantity", "baseStockVersion", "countedQuantity"];
 export class OperationLine extends Model {
   operationId = Fields.Many2one("InventoryOperation", { label: "Operación", required: true, onDelete: "Restrict", domain: (d) => d.eq("companyId", d.company.id) });
+  branchTransferLineKey = Fields.Many2one("InventoryBranchtransferline", { label: "Línea de traslado entre sucursales", onDelete: "Restrict", list: false, invisible: true });
   productId = Fields.Many2one("ProductProduct", { label: "Producto", required: true, onDelete: "Restrict", candidateDomain: (d) => d.all(d.eq("active", true), d.eq("type", "goods")) });
   uomId = Fields.Many2one("ProductUom", { label: "UdM", required: true, onDelete: "Restrict" });
   plannedQuantity = Fields.Decimal({ label: "Cantidad prevista", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true });
@@ -26,6 +27,7 @@ export class OperationLine extends Model {
   }
 
   async beforeSave(values: Record<string, unknown>, context: ModelContext) {
+    if (values.branchTransferLineKey || context.previous?.branchTransferLineKey) throw new ModelValidationError("Las aplicaciones de un traslado se generan desde sus acciones y son inmutables.");
     const owner = await context.env.InventoryOperation.read(String(values.operationId), ["state", "type", "companyId"]);
     if (!owner || owner.companyId !== context.company?.id) throw new ModelValidationError("La operación no está disponible en la sucursal activa.");
     const previous = context.previous;

@@ -5,7 +5,7 @@ import { recordIdentityShape, validateRecordIdentity } from "@/lib/orm/record";
 
 export const InventoryLocationFields = {
   name: Fields.Text({"label":"Nombre","required":true,"unique":false,"tracking":true,"trim":true,"maxLength":120}),
-  type: Fields.Selection([{"value":"internal","label":"Interno"},{"value":"supplier","label":"Proveedor"},{"value":"customer","label":"Cliente"},{"value":"adjustment","label":"Ajuste"}], {"label":"Tipo","required":true,"unique":false,"tracking":true,"default":"internal"}),
+  type: Fields.Selection([{"value":"internal","label":"Interno"},{"value":"supplier","label":"Proveedor"},{"value":"customer","label":"Cliente"},{"value":"adjustment","label":"Ajuste"},{"value":"transit","label":"Tránsito entre sucursales"}], {"label":"Tipo","required":true,"unique":false,"tracking":true,"default":"internal"}),
   warehouseId: Fields.Many2one("InventoryWarehouse", {"label":"Almacén","required":false,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}})}),
   companyId: Fields.Many2one("CompanyCompany", {"label":"Empresa","required":true,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"field":"id","operator":"eq","value":{"company":"id"}})}),
   active: Fields.Boolean({"label":"Activo","unique":false,"tracking":true,"default":true}),

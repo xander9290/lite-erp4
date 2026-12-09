@@ -18,21 +18,21 @@ import { countDifference } from "../lib/count-values";
 import { InventoryOperationActions as actions } from "@/generated/orm/actions/inventory/InventoryOperation.actions";
 import { modelReact } from "@/lib/modules/actions";
 
-function ProductCell({ name, unitName, row, readOnly }: { name: string; unitName: string; row: Record<string, unknown>; readOnly: boolean }) {
+export function ProductCell({ name, unitName, row, readOnly, model = "inventory.operationline" }: { name: string; unitName: string; row: Record<string, unknown>; readOnly: boolean; model?: string }) {
   const methods = useFormContext();
   const productId = useWatch({ name }), unitId = useWatch({ name: unitName });
   const [error, setError] = useState<string | null>(null), [retry, setRetry] = useState(0);
   useEffect(() => {
     if (readOnly || !productId || unitId) return;
     let current = true;
-    void modelReact("inventory.operationline", { field: "productId", values: { productId }, ...(row.id && row.revision ? { id: row.id, revision: row.revision } : {}) }).then(result => {
+    void modelReact(model, { field: "productId", values: { productId }, ...(row.id && row.revision ? { id: row.id, revision: row.revision } : {}) }).then(result => {
       if (!current || methods.getValues(name) !== productId) return;
       if (!result.ok || typeof result.patch.uomId !== "string") { setError(result.ok ? "No se pudo obtener la unidad." : result.error); return; }
       methods.setValue(unitName, result.patch.uomId, { shouldDirty: true, shouldValidate: true });
       methods.clearErrors(unitName); setError(null);
     }).catch(() => { if (current) setError("No se pudo cargar la unidad. Reintenta."); });
     return () => { current = false; };
-  }, [name, unitName, productId, unitId, readOnly, methods, row.id, row.revision, retry]);
+  }, [name, unitName, productId, unitId, readOnly, methods, row.id, row.revision, retry, model]);
   return <div className="min-w-0"><FieldMany2One name={name} readOnly={readOnly} aria-label="Producto" onChange={() => { methods.setValue(unitName, null, { shouldDirty: true }); setError(null); }} />
     {!readOnly && productId && !unitId && <span role="status" className="text-xs">{error ?? "Cargando unidad…"}</span>}
     {error && !readOnly && <button type="button" className="btn btn-ghost btn-xs" onClick={() => setRetry(value => value + 1)}>Reintentar</button>}
@@ -51,6 +51,7 @@ function CountDifference({ baseName, countedName }: { baseName: string; countedN
 
 function Fields({ config }: { config: ModelClientConfig }) {
   const state = useWatch({ name: "state" }), type = useWatch({ name: "type" }), policy = useWatch({ name: "backorderPolicy" });
+  const transferStage = useWatch({ name: "transferStage" });
   const lines = (useWatch({ name: "lineIds" }) ?? []) as Record<string, unknown>[];
   const draft = state === "draft", scheduled = state === "scheduled", closed = state === "confirmed" || state === "cancelled";
   const opening = type === "opening";
@@ -88,8 +89,11 @@ function Fields({ config }: { config: ModelClientConfig }) {
       <FieldMany2One name="backorderOfId" readOnly invisible={opening || count} direction="inline" />
     </FormGroup>
     <FormGroup legend="Ubicaciones y fechas">
-      <FieldMany2One name="sourceLocationId" label={count ? "Ubicación a contar" : "Origen"} readOnly={!draft} invisible={opening} direction="inline" />
-      <FieldMany2One name="destinationLocationId" label={count ? "Ubicación de ajustes" : "Destino"} readOnly={!draft} direction="inline" />
+      <FieldText name="branchTransferName" readOnly invisible={!transferStage} direction="inline" />
+      <FieldSelect name="transferStage" readOnly invisible={!transferStage} direction="inline" />
+      <FieldText name="remoteLocationName" readOnly invisible={!transferStage} direction="inline" />
+      <FieldMany2One name="sourceLocationId" label={count ? "Ubicación a contar" : "Origen"} readOnly={!draft} invisible={opening || transferStage === "receive"} direction="inline" />
+      <FieldMany2One name="destinationLocationId" label={count ? "Ubicación de ajustes" : "Destino"} readOnly={!draft} invisible={transferStage === "send"} direction="inline" />
       <FieldDate name="scheduledDate" type="datetime" readOnly={!draft} invisible={opening || count} direction="inline" />
       <FieldDate name="countStartedAt" type="datetime" readOnly invisible={!count} direction="inline" />
       <FieldDate name="confirmedAt" type="datetime" readOnly direction="inline" />

@@ -4,7 +4,24 @@ enum InventoryLocationTypeEnum {
   supplier
   customer
   adjustment
+  transit
   @@map("inventory_location_type")
+}
+
+enum InventoryBranchtransferStateEnum {
+  draft
+  scheduled
+  transit
+  completed
+  cancelled
+  @@map("inventory_branchtransfer_state")
+}
+
+enum InventoryBranchtransferBackorderPolicyEnum {
+  ask
+  always
+  never
+  @@map("inventory_branchtransfer_backorder_policy")
 }
 
 enum InventoryOperationtypeTypeEnum {
@@ -46,6 +63,12 @@ enum InventoryOperationBackorderPolicyEnum {
   always
   never
   @@map("inventory_operation_backorder_policy")
+}
+
+enum InventoryOperationTransferStageEnum {
+  send
+  receive
+  @@map("inventory_operation_transfer_stage")
 }
 
 enum InventoryMovementTypeEnum {
@@ -103,6 +126,64 @@ model InventoryLocation {
   inventoryMovementDestinationLocationIdRecords InventoryMovement[] @relation("InventoryMovement_destinationLocationId")
 }
 
+model InventoryBranchtransfer {
+  id String @id @default(cuid())
+  name String @unique
+  state InventoryBranchtransferStateEnum @default(draft)
+  companyId String @default("pending") @map("company_id")
+  matrixId String @default("pending") @map("matrix_id")
+  originName String? @map("origin_name")
+  operationTypeKey String @map("operation_type_key")
+  warehouseKey String? @map("warehouse_key")
+  sourceLocationKey String @map("source_location_key")
+  sourceName String? @map("source_name")
+  destinationWarehouseKey String @map("destination_warehouse_key")
+  destinationCompanyId String? @map("destination_company_id")
+  destinationName String? @map("destination_name")
+  scheduledDate DateTime? @map("scheduled_date") @db.Timestamptz(3)
+  arrivalDate DateTime? @map("arrival_date") @db.Timestamptz(3)
+  reference String? @db.VarChar(120)
+  backorderPolicy InventoryBranchtransferBackorderPolicyEnum @default(ask) @map("backorder_policy")
+  backorderKey String? @map("backorder_key")
+  createBy String? @map("create_by")
+  createByUser User? @relation("InventoryBranchtransfer_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([createBy])
+  @@map("inventory_branchtransfer")
+  inventoryBranchtransferlineTransferIdRecords InventoryBranchtransferline[] @relation("InventoryBranchtransferline_transferId")
+  inventoryOperationBranchTransferKeyRecords InventoryOperation[] @relation("InventoryOperation_branchTransferKey")
+  inventoryMovementBranchTransferKeyRecords InventoryMovement[] @relation("InventoryMovement_branchTransferKey")
+}
+
+model InventoryBranchtransferline {
+  id String @id @default(cuid())
+  transferId String @map("transfer_id")
+  transfer InventoryBranchtransfer @relation("InventoryBranchtransferline_transferId", fields: [transferId], references: [id], onDelete: Restrict)
+  productId String @map("product_id")
+  product ProductProduct @relation("InventoryBranchtransferline_productId", fields: [productId], references: [id], onDelete: Restrict)
+  uomId String @map("uom_id")
+  uom ProductUom @relation("InventoryBranchtransferline_uomId", fields: [uomId], references: [id], onDelete: Restrict)
+  plannedQuantity Decimal @default("0.000000") @map("planned_quantity") @db.Decimal(24, 6)
+  sendQuantity Decimal @default("0.000000") @map("send_quantity") @db.Decimal(24, 6)
+  sentQuantity Decimal @default("0.000000") @map("sent_quantity") @db.Decimal(24, 6)
+  receivedQuantity Decimal @default("0.000000") @map("received_quantity") @db.Decimal(24, 6)
+  cancelledQuantity Decimal @default("0.000000") @map("cancelled_quantity") @db.Decimal(24, 6)
+  incomingQuantity Decimal @default("0.000000") @map("incoming_quantity") @db.Decimal(24, 6)
+  transitQuantity Decimal @default("0.000000") @map("transit_quantity") @db.Decimal(24, 6)
+  createBy String? @map("create_by")
+  createByUser User? @relation("InventoryBranchtransferline_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([transferId])
+  @@index([productId])
+  @@index([uomId])
+  @@unique([transferId, productId])
+  @@index([createBy])
+  @@map("inventory_branchtransferline")
+  inventoryOperationlineBranchTransferLineKeyRecords InventoryOperationline[] @relation("InventoryOperationline_branchTransferLineKey")
+}
+
 model InventoryOperationtype {
   id String @id @default(cuid())
   name String @db.VarChar(120)
@@ -151,6 +232,11 @@ model InventoryOperation {
   scheduledDate DateTime? @map("scheduled_date") @db.Timestamptz(3)
   confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
   reference String? @db.VarChar(120)
+  branchTransferKey String? @map("branch_transfer_key")
+  branchTransferKeyRecord InventoryBranchtransfer? @relation("InventoryOperation_branchTransferKey", fields: [branchTransferKey], references: [id], onDelete: Restrict)
+  branchTransferName String? @map("branch_transfer_name")
+  transferStage InventoryOperationTransferStageEnum? @map("transfer_stage")
+  remoteLocationName String? @map("remote_location_name")
   documentDate DateTime? @map("document_date") @db.Date
   openingReason String? @map("opening_reason") @db.VarChar(500)
   countReason String? @map("count_reason") @db.VarChar(500)
@@ -166,6 +252,7 @@ model InventoryOperation {
   @@index([warehouseId])
   @@index([sourceLocationId])
   @@index([destinationLocationId])
+  @@index([branchTransferKey])
   @@index([backorderOfId])
   @@index([createBy])
   @@map("inventory_operation")
@@ -178,6 +265,8 @@ model InventoryOperationline {
   id String @id @default(cuid())
   operationId String @map("operation_id")
   operation InventoryOperation @relation("InventoryOperationline_operationId", fields: [operationId], references: [id], onDelete: Restrict)
+  branchTransferLineKey String? @map("branch_transfer_line_key")
+  branchTransferLineKeyRecord InventoryBranchtransferline? @relation("InventoryOperationline_branchTransferLineKey", fields: [branchTransferLineKey], references: [id], onDelete: Restrict)
   productId String @map("product_id")
   product ProductProduct @relation("InventoryOperationline_productId", fields: [productId], references: [id], onDelete: Restrict)
   uomId String @map("uom_id")
@@ -194,6 +283,7 @@ model InventoryOperationline {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   @@index([operationId])
+  @@index([branchTransferLineKey])
   @@index([productId])
   @@index([uomId])
   @@index([createBy])
@@ -264,6 +354,10 @@ model InventoryMovement {
   sourceLocation InventoryLocation? @relation("InventoryMovement_sourceLocationId", fields: [sourceLocationId], references: [id], onDelete: Restrict)
   destinationLocationId String @map("destination_location_id")
   destinationLocation InventoryLocation @relation("InventoryMovement_destinationLocationId", fields: [destinationLocationId], references: [id], onDelete: Restrict)
+  sourceName String? @map("source_name")
+  destinationName String? @map("destination_name")
+  branchTransferKey String? @map("branch_transfer_key")
+  branchTransferKeyRecord InventoryBranchtransfer? @relation("InventoryMovement_branchTransferKey", fields: [branchTransferKey], references: [id], onDelete: Restrict)
   type InventoryMovementTypeEnum
   quantity Decimal @db.Decimal(24, 6)
   unitCost Decimal @map("unit_cost") @db.Decimal(38, 12)
@@ -282,6 +376,7 @@ model InventoryMovement {
   @@index([companyId])
   @@index([sourceLocationId])
   @@index([destinationLocationId])
+  @@index([branchTransferKey])
   @@index([valuationId])
   @@unique([valuationId, posting])
   @@index([createBy])

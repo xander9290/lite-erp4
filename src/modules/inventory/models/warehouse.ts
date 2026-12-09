@@ -1,9 +1,11 @@
 import "server-only";
 import { Fields, Model, type DisplayRecord } from "@/lib/orm";
 import { ModelTypes } from "@/types/model-types";
-import { protectWarehouse } from "../lib/history";
+import { protectWarehouse, protectTransferReference } from "../lib/history";
+import type { RemoveContext } from "@/lib/orm/context";
 
 export class Warehouse extends Model {
+  beforeRemove(_record: Readonly<Record<string, unknown>>, context: RemoveContext) { return protectTransferReference("warehouse", context); }
   readonly uniqueTogether = [["companyId", "code"]];
   name = Fields.Text({
     label: "Nombre",

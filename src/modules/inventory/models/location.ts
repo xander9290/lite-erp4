@@ -1,9 +1,11 @@
 import "server-only";
 import { constraint, Fields, Model, ModelValidationError, type DisplayRecord } from "@/lib/orm";
 import { ModelTypes } from "@/types/model-types";
-import { protectLocation } from "../lib/history";
+import { protectLocation, protectTransferReference } from "../lib/history";
+import type { RemoveContext } from "@/lib/orm/context";
 
 export class Location extends Model {
+  beforeRemove(_record: Readonly<Record<string, unknown>>, context: RemoveContext) { return protectTransferReference("location", context); }
   name = Fields.Text({ label: "Nombre", required: true, maxLength: 120, tracking: true });
   type = Fields.Selection(
     [
@@ -11,6 +13,7 @@ export class Location extends Model {
       { label: "Proveedor", value: "supplier" },
       { label: "Cliente", value: "customer" },
       { label: "Ajuste", value: "adjustment" },
+      { label: "Tránsito entre sucursales", value: "transit" },
     ],
     {
       label: "Tipo",
@@ -36,6 +39,10 @@ export class Location extends Model {
   }
 
   async beforeSave(values: Record<string, unknown>, context: ModelTypes["context"]) {
+    if (values.type === "transit") {
+      if (values.warehouseId) throw new ModelValidationError("El tránsito pertenece a la sucursal, sin almacén.");
+      if (await context.tx.inventoryLocation.count({ where: { companyId: String(values.companyId), type: "transit", ...(context.id ? { id: { not: context.id } } : {}) } })) throw new ModelValidationError("Sólo puede existir un tránsito por sucursal, incluidas las ubicaciones inactivas.");
+    }
     await protectLocation(values, context); return values;
   }
 

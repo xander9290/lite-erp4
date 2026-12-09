@@ -104,10 +104,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   OperationType con documentos conserva empresa/almacén; copias de clase/política
   no cambian al editar el catálogo. Warehouse sigue creando Existencias incluso
   inactivo. No asignar grupos ni sucursales automáticamente.
-  Tránsito entre sucursales, cuarentena, devoluciones vinculadas,
-  correcciones de valoración siguen pendientes; conteos activados en desarrollo
-  Mac según la sección anterior. Diseño técnico de envío/recepción entre sucursales
-  preparado el 2026-12-08, sin implementación ni SQL por ese diseño: ver
+  Envío/recepción entre sucursales implementados el 2026-12-09, sin activar todavía:
+  BranchTransfer/BranchTransferLine, tránsito único por emisora (incluidas inactivas),
+  remanentes por traslado, parciales con pendiente atómico y documentos locales
+  inmutables. Sólo la proyección del coordinador es compartida entre participantes;
+  no ampliar reglas de catálogos/saldos ni asignar sucursales automáticamente.
+  Por llegar se conserva por almacén en las líneas del coordinador, sin asignar
+  Stock.incoming a una ubicación antes de recibir. Hasta 50 productos por traslado;
+  recepción actual de un producto por acción, repetible/parcial. Dos migraciones
+  preparadas, pendientes de aprobación separada y aplicación. Pérdidas/recuperaciones,
+  rechazo/retorno, cuarentena, devoluciones vinculadas y correcciones de valoración
+  siguen pendientes. Conteos activados en Mac según la sección anterior; registro
+  de migraciones consultado en Windows en continuidad. Diseño de envío/recepción: ver
   [operaciones](docs/ideas/operaciones-inventario.md#diseño-de-traslados-entre-sucursales-2026-12-08).
   Deterioro/VNR,
   reversiones/recálculos/grupos de evaluación y asientos son fase posterior.

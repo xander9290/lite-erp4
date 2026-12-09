@@ -2,17 +2,19 @@
   "generator": "lite-erp-orm-v1",
   "module": "inventory",
   "files": {
-    "models.prisma": "7a8e7dce4433fb625af8da14c70149250f216d2463e48dbe69096c10c5b4bb11",
-    "schema.preview.prisma": "151d3bd65e65f30ddaa4872364125881857ac3c073b89d429c8cba6ba6f7524d",
-    "review.json": "7f28a6872559a93f114ff7f7bc378645b6eab08e4b9412b6a74d91ce17da4c4f",
+    "models.prisma": "63b5811d81cd0e245a83c40f7b6b3bab6dee7bfb6d2703131373d15dc4547573",
+    "schema.preview.prisma": "95a43712ca7e0208ef181207daa27cf1dec8b31bda3459e37eacfa44e87828c1",
+    "review.json": "a65fa6975913c3719121fbb2a5f4b6e43f07098347c9a3519da814af6d61d20b",
     "InventoryWarehouse.schema.ts": "3d383925d5787d09bfdc30d2753ac8e9030bf588beae02e97faa7da3a6a4ddd8",
-    "InventoryLocation.schema.ts": "3bd5d233c2c2894d4892c1b4bbad6cd5e1c102a57d4095a51e0eddb6ec7f9213",
+    "InventoryLocation.schema.ts": "3a2e1ee252bdcf7c59dea76d8a65b7d1966bb22086e5232fe7be5f7e7c3afa20",
+    "InventoryBranchtransfer.schema.ts": "0cedf6ddf7418ea08c58a5976c85c230e3c1c6353e45d5d42bafe0efceb2f63a",
+    "InventoryBranchtransferline.schema.ts": "34551b7e09d00c917f8913ee8b3dfb1606fbe7dbd693bdf136377215d8ace4a7",
     "InventoryOperationtype.schema.ts": "2c5aeb23e47d18b7af0e651e071fa7b8deff0fa239bd00ca9da43a0a29704daf",
-    "InventoryOperation.schema.ts": "c6a7b08247a228d90b017a6d8963e701bff27e8a0ccf38a8fe363b279eb2297f",
-    "InventoryOperationline.schema.ts": "85358b8abeae82f5075ef11f61e34d7830a30f4c15d5c40fdf9aa3047d92b33b",
+    "InventoryOperation.schema.ts": "7c77703c590988253ad86d9c8c223e3bb8c5f5b51217e6bed406a861f8c79c34",
+    "InventoryOperationline.schema.ts": "bbf25b2d4034108a4e91e02dae9bcc271998e7a64b07dfe5ba2eab602fc88bec",
     "InventoryStock.schema.ts": "a632d15dfc493e97f119cd4f833f69dadcd00e57b57a71495630ebe64123dec6",
     "InventoryValuation.schema.ts": "6394841d6d9855f0652cdb5f71ce7fe81730470c896992f3310c6f0557fa932d",
-    "InventoryMovement.schema.ts": "260a2224fb528660ec351baf6c3a5dbb78440293af7cf682ec697aae99f27fe5",
-    "migration.preview.sql": "41c2e490f74bf366bcffb9f53a56c958daeada0032ce7402c178e0b5a344ffb8"
+    "InventoryMovement.schema.ts": "5e0f417f2e564c57e62c3e790839a69dbf4ebc3e317da0f6dd881510eb1dcefa",
+    "migration.preview.sql": "420329ed01d633b29b4938efe62c6fd04e51ae8aef63c8e89fd71cace2357070"
   }
 }

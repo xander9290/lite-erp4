@@ -3,6 +3,7 @@ import { defineModelFormReference } from "@/lib/modules/form-reference";
 
 export const InventoryOperationlineForm = defineModelFormReference<{
   "operationId": string | null;
+  "branchTransferLineKey": string | null;
   "productId": string | null;
   "uomId": string | null;
   "plannedQuantity": string | null;

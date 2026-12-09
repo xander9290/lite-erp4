@@ -5,6 +5,7 @@ import { recordIdentityShape, validateRecordIdentity } from "@/lib/orm/record";
 
 export const InventoryOperationlineFields = {
   operationId: Fields.Many2one("InventoryOperation", {"label":"Operación","required":true,"unique":false,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}})}),
+  branchTransferLineKey: Fields.Many2one("InventoryBranchtransferline", {"label":"Línea de traslado entre sucursales","required":false,"unique":false,"invisible":true,"list":false,"onDelete":"Restrict"}),
   productId: Fields.Many2one("ProductProduct", {"label":"Producto","required":true,"unique":false,"onDelete":"Restrict","candidateDomain": () => ({"all":[{"field":"active","operator":"eq","value":true},{"field":"type","operator":"eq","value":"goods"}]})}),
   uomId: Fields.Many2one("ProductUom", {"label":"UdM","required":true,"unique":false,"onDelete":"Restrict"}),
   plannedQuantity: Fields.Decimal({"label":"Cantidad prevista","required":true,"unique":false,"tracking":true,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
@@ -18,6 +19,7 @@ export const InventoryOperationlineFields = {
 
 export const InventoryOperationlineSchema = z.strictObject({
   operationId: InventoryOperationlineFields.operationId.schema,
+  branchTransferLineKey: InventoryOperationlineFields.branchTransferLineKey.schema,
   productId: InventoryOperationlineFields.productId.schema,
   uomId: InventoryOperationlineFields.uomId.schema,
   plannedQuantity: InventoryOperationlineFields.plannedQuantity.schema,
@@ -41,6 +43,7 @@ export const InventoryOperationlineCollectionFields = { ...InventoryOperationlin
 export function createInventoryOperationlineDefaults() {
   return {
     operationId: InventoryOperationlineFields.operationId.createDefault(),
+    branchTransferLineKey: InventoryOperationlineFields.branchTransferLineKey.createDefault(),
     productId: InventoryOperationlineFields.productId.createDefault(),
     uomId: InventoryOperationlineFields.uomId.createDefault(),
     plannedQuantity: InventoryOperationlineFields.plannedQuantity.createDefault(),

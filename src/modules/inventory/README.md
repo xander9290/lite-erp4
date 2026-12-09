@@ -6,6 +6,55 @@ entre almacenes. AVCO compartido por producto y matriz en MXN. Activación por
 máquina y pruebas en [continuidad](../../../docs/estado-proyecto.md); contrato
 completo en [operaciones](../../../docs/ideas/operaciones-inventario.md).
 
+## Traslados entre sucursales
+
+Implementados el 2026-12-09, pendientes de aprobación/aplicación de sus dos
+migraciones y revisión de interfaz en desarrollo. Ver [continuidad](../../../docs/estado-proyecto.md).
+
+1. En origen, abrir **Entre sucursales** y crear el traslado. Elegir un tipo local
+   de clase Traslado, una ubicación interna de su almacén y un almacén receptor
+   activo de otra sucursal de la misma matriz. Seleccionar productos/UdM, cantidades
+   previstas y fechas de envío/llegada; guardar y Programar. Sin movimientos ni
+   reservas; se publica previsión al receptor y salida prevista de origen.
+2. Capturar **A enviar** y ejecutar Enviar. Parcial: Preguntar usa la decisión del
+   diálogo, Siempre crea un pendiente y Nunca exige cancelar demanda no enviada.
+   El pendiente tiene otro folio; la mercancía enviada nunca se cancela por esa
+   decisión. Se genera un documento INV confirmado y tránsito físico de origen.
+3. En la sucursal receptora, abrir el mismo traslado y **Recibir producto**.
+   Indicar producto, cantidad efectiva, ubicación interna del almacén receptor
+   y tipo de traslado local activo de ese almacén. Cada recepción crea un documento
+   INV confirmado; pueden recibirse fracciones y completarse después. El servidor
+   impide consumir remanentes de otros traslados o recibir antes del envío.
+4. **Documentos de esta sucursal** muestra únicamente envíos/recepciones propios.
+   Sus movimientos guardan ambas ubicaciones reales; el documento receptor muestra
+   la contraparte mediante un nombre guardado, sin abrir su catálogo externo.
+
+El tránsito se crea mediante env con los permisos vigentes al primer envío:
+uno por emisora incluso si está inactivo. Si existe inactivo hay que reactivarlo;
+no se duplica. Origen/destino, tipos, almacenes y productos se revalidan al ejecutar.
+Envío/recepción conservan cantidad, valor y AVCO de matriz, usando el promedio vigente
+de doce decimales como trazabilidad. Cambios físicos invalidan conteos afectados.
+Las acciones corren en Serializable, sin reintento automático, con rollback completo.
+
+Por llegar y pendiente en tránsito son cálculos guardados del servidor, por
+producto/traslado y almacén receptor; no son otro saldo físico. Antes de recibir
+no existe ubicación receptora confirmada, por lo que esa previsión **no se suma
+a Stock.incoming por ubicación**. La lista de traslados y sus líneas son la consulta
+de esas previsiones. Máximo 50 productos únicos por traslado; la recepción actual
+captura un producto por acción. Selectores de ruta limitados a 200 opciones,
+con error explícito al exceder. No hay recepción masiva en este incremento.
+
+Auxiliar/Administrador ejecutan su etapa con sólo su sucursal asignada. Consulta
+lee la proyección sin costos; los costos del documento/movimiento local mantienen
+sus permisos. Borradores y demandas canceladas no se publican en destino. Las reglas
+generales de catálogos/saldos permanecen por sucursal incluso para superusuarios.
+Las claves de enrutamiento usan validación/guardas de borrado en servidor, sin
+convertirse en relaciones de catálogo abiertas entre sucursales. Las aplicaciones
+físicas sí tienen FK al coordinador/línea y documentos inmutables.
+
+Pérdidas/recuperaciones, rechazo/retorno y los demás casos operativos conservan su
+pendiente; este flujo no los implementa implícitamente.
+
 ## Configuración
 
 1. Asignar sucursales al usuario y grupos de Company, Product e Inventory según
@@ -226,8 +275,9 @@ actual se registran en continuidad. El 2026-12-06 se revisaron listas y un alta
 sin guardar con copia del tipo y UdM automática en navegador; no se cargaron
 operaciones ficticias en el ERP.
 
-Pendientes operativos: tránsito entre sucursales, pérdidas/recuperaciones,
-cuarentena, devoluciones vinculadas/excepcionales y correcciones
+Envío/recepción entre sucursales implementados, pendientes de activar según el
+apartado inicial. Pendientes operativos posteriores: pérdidas/recuperaciones,
+rechazo/retorno, cuarentena, devoluciones vinculadas/excepcionales y correcciones
 de valoración. Deterioro/VNR, reversiones/recálculos/grupos y contabilidad siguen
 diferidos. Reglas aceptadas conservadas en [costeo](../../../docs/ideas/costeo-inventario.md).
 

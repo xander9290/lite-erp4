@@ -118,7 +118,10 @@ prepara y Administrador confirma sobrantes/faltantes al costo vigente. Un cambio
 físico invalida el conteo; diferencias cero dejan historial sin movimiento.
 [Uso y límites](src/modules/inventory/README.md#conteos-y-ajustes-físicos).
 
-Tránsito entre sucursales, cuarentena, devoluciones vinculadas
+Envío/recepción entre sucursales implementados el 2026-12-09, con tránsito único,
+parciales y remanentes por traslado; sus dos migraciones están preparadas y
+pendientes de aprobación/aplicación. [Uso y límites](src/modules/inventory/README.md#traslados-entre-sucursales).
+Pérdidas/recuperaciones, rechazo/retorno, cuarentena, devoluciones vinculadas
 y correcciones de valoración siguen para siguientes fases operativas.
 Deterioro/VNR y contabilidad permanecen diferidos en el
 [diseño de costeo](docs/ideas/costeo-inventario.md).

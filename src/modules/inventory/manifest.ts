@@ -7,6 +7,8 @@ import { InventoryProduct, InventoryUom, InventoryCompany } from "./models/catal
 import { OperationType } from "./models/operationtype";
 import { Location } from "./models/location";
 import { Warehouse } from "./models/warehouse";
+import { BranchTransfer } from "./models/branchtransfer";
+import { BranchTransferLine } from "./models/branchtransferline";
 import "server-only";
 import { defineModule } from "@/lib/modules/define";
 
@@ -29,6 +31,8 @@ export default defineModule({
     },
 
     location: Location,
+    branchtransfer: { model: BranchTransfer, documentTimeoutMs: 15000, views: { form: () => import("./views/BranchTransferForm"), list: () => import("./views/BranchTransferList") } },
+    branchtransferline: BranchTransferLine,
 
     operationtype: OperationType,
     operation: { model: Operation, documentTimeoutMs: 15000, views: { form: () => import("./views/OperationForm"), list: () => import("./views/OperationList") } },
@@ -44,6 +48,9 @@ export default defineModule({
     read: "Consulta",
   },
   access: [
+    ...["admin", "auxiliar"].map(group => ({ group, models: ["branchtransfer"], perms: "cru" as const })),
+    ...["admin", "auxiliar"].map(group => ({ group, models: ["branchtransferline"], perms: "crud" as const })),
+    { group: "read", models: ["branchtransfer", "branchtransferline"], perms: "r" },
     { group: "admin", models: ["warehouse", "location", "operationtype"], perms: "crud" },
     { group: "auxiliar", models: ["warehouse", "location", "operationtype"], perms: "cru" },
     { group: "read", models: ["warehouse", "location", "operationtype"], perms: "r" },
@@ -63,6 +70,8 @@ export default defineModule({
     ...["admin", "auxiliar"].map(group => ({ group, model: "valuation", fields: ["quantity", "value", "posting"], noRead: true })),
   ],
   rules: [
+    { id: "transfer-participant", label: "Traslados de la sucursal participante", models: ["branchtransfer"], bypassAdmin: false,
+      domain: d => d.all(d.eq("matrixId", d.company.parentId), d.any(d.eq("companyId", d.company.id), d.all(d.eq("destinationCompanyId", d.company.id), d.in("state", ["scheduled", "transit", "completed"])))) },
     {
       id: "warehouse-company",
       label: "Almacenes de la empresa activa",
@@ -73,6 +82,7 @@ export default defineModule({
     { id: "valuation-matrix", label: "Costo de la matriz de la sucursal activa", models: ["valuation"], bypassAdmin: false, domain: d => d.eq("matrixId", d.company.parentId) },
   ],
   menu: {
+    "Entre sucursales": "branchtransfer",
     Operaciones: "operation",
     Existencias: "stock",
     Movimientos: "movement",

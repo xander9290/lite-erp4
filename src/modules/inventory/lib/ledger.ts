@@ -33,11 +33,14 @@ export async function saveValuations(context: Context, costs: ReadonlyMap<string
 export async function postMovement(record: OperationData, line: LineData, context: Context, cost: LockedCost, amount: bigint, unitCost: bigint, value: bigint, confirmedAt: Date, sourceLocationId = record.sourceLocationId, destinationLocationId = record.destinationLocationId) {
   if (!record.id || !line.id || !destinationLocationId) throw new ModelValidationError("Guarda las líneas y completa las ubicaciones antes de ejecutar.");
   if (++cost.posting > 2147483647) throw new ModelValidationError("Se agotó el contador de valoración; requiere ampliar su rango.");
+  const locations = await context.tx.inventoryLocation.findMany({ where: { id: { in: [sourceLocationId, destinationLocationId].filter((id): id is string => Boolean(id)) } }, select: { id: true, name: true } });
   await context.tx.inventoryMovement.create({ data: {
     operationId: record.id, lineId: line.id, productId: line.productId, uomId: line.uomId,
     companyId: record.companyId, sourceLocationId, destinationLocationId, type: record.type,
     quantity: decimal(amount, 6, 24), unitCost: decimal(unitCost, 12), value: decimal(value, 12),
     confirmedAt, valuationId: cost.id, posting: cost.posting, createBy: context.actor.id,
+    sourceName: locations.find(location => location.id === sourceLocationId)?.name ?? null,
+    destinationName: locations.find(location => location.id === destinationLocationId)?.name ?? null,
   } });
 }
 
@@ -87,7 +90,7 @@ export async function updateForecast(record: Record<string, unknown>, context: M
 async function pendingDocument(record: OperationData, context: ActionContext) {
   const lines = record.lineIds.flatMap(line => {
     const remaining = quantity(line.plannedQuantity) - quantity(line.doneQuantity);
-    return remaining > 0n ? [{ productId: line.productId, uomId: line.uomId, plannedQuantity: decimal(remaining, 6, 24), doneQuantity: "0", inputUnitCost: line.inputUnitCost, costReason: line.costReason, baseQuantity: null, baseStockVersion: null, countedQuantity: null }] : [];
+    return remaining > 0n ? [{ branchTransferLineKey: null, productId: line.productId, uomId: line.uomId, plannedQuantity: decimal(remaining, 6, 24), doneQuantity: "0", inputUnitCost: line.inputUnitCost, costReason: line.costReason, baseQuantity: null, baseStockVersion: null, countedQuantity: null }] : [];
   });
   if (!lines.length) return;
   // Reuse the complete authorized document pipeline, including children, audit and sequence.

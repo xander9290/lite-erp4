@@ -36,6 +36,36 @@
       "owner": "@core"
     },
     {
+      "target": "User",
+      "field": "inventoryBranchtransferCreatedRecords",
+      "declaration": "  inventoryBranchtransferCreatedRecords InventoryBranchtransfer[] @relation(\"InventoryBranchtransfer_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "InventoryBranchtransfer",
+      "field": "inventoryBranchtransferlineTransferIdRecords",
+      "declaration": "  inventoryBranchtransferlineTransferIdRecords InventoryBranchtransferline[] @relation(\"InventoryBranchtransferline_transferId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "ProductProduct",
+      "field": "inventoryBranchtransferlineProductIdRecords",
+      "declaration": "  inventoryBranchtransferlineProductIdRecords InventoryBranchtransferline[] @relation(\"InventoryBranchtransferline_productId\")",
+      "owner": "product"
+    },
+    {
+      "target": "ProductUom",
+      "field": "inventoryBranchtransferlineUomIdRecords",
+      "declaration": "  inventoryBranchtransferlineUomIdRecords InventoryBranchtransferline[] @relation(\"InventoryBranchtransferline_uomId\")",
+      "owner": "product"
+    },
+    {
+      "target": "User",
+      "field": "inventoryBranchtransferlineCreatedRecords",
+      "declaration": "  inventoryBranchtransferlineCreatedRecords InventoryBranchtransferline[] @relation(\"InventoryBranchtransferline_createBy\")",
+      "owner": "@core"
+    },
+    {
       "target": "InventoryWarehouse",
       "field": "inventoryOperationtypeWarehouseIdRecords",
       "declaration": "  inventoryOperationtypeWarehouseIdRecords InventoryOperationtype[] @relation(\"InventoryOperationtype_warehouseId\")",
@@ -96,6 +126,12 @@
       "owner": "inventory"
     },
     {
+      "target": "InventoryBranchtransfer",
+      "field": "inventoryOperationBranchTransferKeyRecords",
+      "declaration": "  inventoryOperationBranchTransferKeyRecords InventoryOperation[] @relation(\"InventoryOperation_branchTransferKey\")",
+      "owner": "inventory"
+    },
+    {
       "target": "InventoryOperation",
       "field": "inventoryOperationBackorderOfIdRecords",
       "declaration": "  inventoryOperationBackorderOfIdRecords InventoryOperation[] @relation(\"InventoryOperation_backorderOfId\")",
@@ -111,6 +147,12 @@
       "target": "InventoryOperation",
       "field": "inventoryOperationlineOperationIdRecords",
       "declaration": "  inventoryOperationlineOperationIdRecords InventoryOperationline[] @relation(\"InventoryOperationline_operationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryBranchtransferline",
+      "field": "inventoryOperationlineBranchTransferLineKeyRecords",
+      "declaration": "  inventoryOperationlineBranchTransferLineKeyRecords InventoryOperationline[] @relation(\"InventoryOperationline_branchTransferLineKey\")",
       "owner": "inventory"
     },
     {
@@ -216,6 +258,12 @@
       "owner": "inventory"
     },
     {
+      "target": "InventoryBranchtransfer",
+      "field": "inventoryMovementBranchTransferKeyRecords",
+      "declaration": "  inventoryMovementBranchTransferKeyRecords InventoryMovement[] @relation(\"InventoryMovement_branchTransferKey\")",
+      "owner": "inventory"
+    },
+    {
       "target": "InventoryValuation",
       "field": "inventoryMovementValuationIdRecords",
       "declaration": "  inventoryMovementValuationIdRecords InventoryMovement[] @relation(\"InventoryMovement_valuationId\")",
@@ -232,10 +280,32 @@
     "InventoryWarehouse.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryWarehouse.code: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryLocation.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.companyId: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.matrixId: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.originName: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.operationTypeKey: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.warehouseKey: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.sourceLocationKey: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.sourceName: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.destinationWarehouseKey: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.destinationCompanyId: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.destinationName: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.reference: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransfer.backorderKey: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.plannedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.sendQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.sentQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.receivedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.cancelledQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.incomingQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.transitQuantity: min/max se validan con Zod; no son CHECKs SQL.",
     "InventoryOperationtype.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperationtype.code: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperation.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperation.reference: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperation.branchTransferName: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperation.remoteLocationName: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperation.openingReason: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperation.countReason: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperationline.plannedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
@@ -253,6 +323,8 @@
     "InventoryValuation.value: min/max se validan con Zod; no son CHECKs SQL.",
     "InventoryValuation.averageCost: min/max se validan con Zod; no son CHECKs SQL.",
     "InventoryValuation.posting: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryMovement.sourceName: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryMovement.destinationName: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryMovement.quantity: min/max se validan con Zod; no son CHECKs SQL.",
     "InventoryMovement.unitCost: min/max se validan con Zod; no son CHECKs SQL.",
     "InventoryMovement.value: min/max se validan con Zod; no son CHECKs SQL.",

@@ -6,7 +6,111 @@ Documento de continuidad entre agentes y máquinas. Leer primero [AGENTS.md](../
 y [README](../README.md); contrastar este resumen con Git y el código relevante.
 Actualizar el estado vigente, evitando acumular una transcripción de sesiones.
 
-## Punto de retoma guardado (2026-12-09)
+## Punto de retoma guardado (2026-12-09, Windows)
+
+- Envío/recepción entre sucursales implementados y verificados según el apartado
+  siguiente; no están activados en la base del ERP.
+- Las dos migraciones de tránsito están preparadas, ensayadas y **pendientes de
+  aprobación del usuario**. La solicitud de guardar progreso no autoriza aplicarlas.
+- Al retomar: obtener aprobación del SQL concreto, aplicar únicamente esas dos
+  migraciones en desarrollo Windows y verificar esquema, contratos e interfaz.
+  Después continuar pérdidas/recuperaciones y rechazo/retorno; cuarentena,
+  devoluciones vinculadas y correcciones de valoración siguen pendientes.
+- Conservar los límites actuales: recepción por producto, previsiones receptoras
+  por almacén en el coordinador, 50 productos y selectores de hasta 200 opciones.
+  Cargas masivas, valoración avanzada, contabilidad y tutoría siguen diferidas.
+- Rama local `dev/inventory`, con código, migraciones, artefactos y documentación
+  modificados/nuevos sin confirmar. No se realizó commit/push ni producción;
+  compartir este avance entre máquinas requiere autorización de Git.
+
+Este guardado sólo actualiza continuidad: lectura de documentación/Git y
+`git diff --check`, sin nuevas pruebas funcionales ni consultas/escrituras a la BD.
+Las verificaciones de implementación que se detallan abajo corresponden al trabajo
+previo del mismo día y no se repitieron por esta solicitud de guardado.
+
+## Traslados entre sucursales: implementados, pendientes de activar (2026-12-09, Windows)
+
+Solicitud vigente: implementar los pendientes operativos. Primer incremento de
+tránsito implementado: BranchTransfer/BranchTransferLine, menú Entre sucursales,
+programación, envío con parciales/pendientes y recepción parcial por producto.
+Documentos locales inmutables enlazados con FK y accesos relacionados que muestran
+sólo los documentos de la sucursal activa. El coordinador publica la proyección
+de los participantes; no amplía las reglas generales de almacenes, ubicaciones,
+operaciones, movimientos ni existencias. Destino no edita planificación de origen.
+Cada operador sólo necesita su sucursal asignada. Consulta no escribe ni recibe
+costos desde esta proyección.
+
+Tránsito único por emisora, incluidas inactivas, mediante índice SQL parcial.
+Creación mediante env al primer envío, con permisos y rollback. Inactivo exige
+reactivación explícita. Recibir consume físico y remanente del traslado, conserva
+cantidad/valor/AVCO de matriz y registra ambas ubicaciones en el movimiento.
+Por salir se incorpora a Stock de origen mientras está Programado. Por llegar
+se calcula en servidor **por almacén receptor en las líneas del coordinador**,
+sin duplicar demanda/mercancía enviada ni asignar una ubicación arbitraria.
+Stock.incoming por ubicación no incluye esas previsiones de almacén; la ubicación
+se confirma al recibir. Máximo 50 productos por traslado; recepción actual de
+un producto por acción, con parciales sucesivos. Selectores hasta 200 opciones,
+rechazo explícito si se supera. Sin recepción masiva ni carga de archivos.
+[Uso y límites](../src/modules/inventory/README.md#traslados-entre-sucursales).
+
+Preparadas **sin aplicar al ERP**: `20261209120000_inventory_transit_type` y
+`20261209120100_inventory_branch_transfers`. Añaden enums, tablas, columnas,
+índices/FK/CHECKs y rellenan nombres de ubicaciones en movimientos existentes.
+Sin eliminar tablas, columnas, documentos ni saldos. Prisma y contratos regenerados
+mediante herramientas, sin editar hashes. Pendientes aprobación separada del SQL,
+activación y revisión de interfaz. No commit/push/producción.
+
+Consulta de sólo lectura a `_prisma_migrations` en Windows: figuran terminadas
+operaciones, aperturas y conteos hasta `20261207130100_inventory_counts`. Confirma
+su registro local; no equivale a auditar todo el esquema ni a repetir los ejercicios
+manuales de Mac.
+
+Verificaciones del 2026-12-09 en Windows:
+
+- TypeScript, ESLint del alcance y `git diff --check` aprobados; `test:inventory`
+  12/12 y `test:modules` 98/98. Compilación Next con webpack aprobada fuera del
+  sandbox; la primera ejecución se detuvo por EPERM al crear segmentos de Next.
+- Integración PostgreSQL completa en esquema aleatorio desechable aprobada:
+  regresión de operaciones/aperturas/conteos, permisos, AVCO, pronóstico, historial,
+  concurrencia, rollback y lotes de 50. Traslado 10→8+2, compra entre envío y
+  recepción, operadores con una sola sucursal, rechazo de sucursal/matriz ajena,
+  remanentes independientes compartiendo tránsito, carrera de recepciones, fallo
+  tardío de permiso y documentos locales inmutables. Previsión de almacén se
+  actualiza también al programar líneas sin otros cambios.
+- Comprobación focalizada adicional aprobada: acceso relacionado sólo a documentos
+  locales, borradores cancelados invisibles en destino, tránsito inactivo y
+  unicidad SQL, costo cero, fracciones exactas y políticas Preguntar/Siempre/Nunca,
+  conservando la copia de política en documento y pendiente tras editar el tipo.
+  Envío de 50 productos: 4.026 ms en la integral y 6.877 ms en la focalizada con
+  compilación concurrente, dentro de 15 s; métricas locales, no garantía general.
+- Ensayo de ambas migraciones sobre la estructura predecesora de las tablas
+  afectadas y datos ficticios con historial: conserva saldos/pronósticos, valoración,
+  operaciones, capturas de conteo y movimientos. Rellena nombres de ubicaciones y
+  deja diff Prisma vacío. Esquemas temporales eliminados; no equivale a aplicar
+  las migraciones al ERP. Checksums del historial local revisados en sólo lectura:
+  únicamente están pendientes las dos migraciones nuevas indicadas arriba.
+- `test:orm` y `test:orm:install` **no aprobados**: aun fuera del sandbox fallan
+  fixtures por permisos de symlink de Windows; el instalador también tiene un
+  fixture que genera imports absolutos `C:` sin URL de archivo y falla con
+  ERR_UNSUPPORTED_ESM_URL_SCHEME. No se omitieron pruebas ni se modificó el
+  framework para ocultarlo. La generación/instalación aditiva de las fuentes de
+  Inventory y el ensayo real de SQL sí terminaron correctamente.
+
+Sin revisión visual nueva de las pantallas de tránsito: falta activar la base con
+aprobación. Siguiente paso: obtener aprobación del SQL y después aplicar
+exclusivamente las dos migraciones, verificar esquema/contratos y revisar interfaz;
+después continuar resoluciones de
+tránsito. No confundir la autorización para implementar con la aprobación del SQL.
+
+Posteriores: pérdidas/recuperaciones, rechazo/retorno, cuarentena, devoluciones
+vinculadas y correcciones sólo de valoración. Cargas masivas, valoración avanzada,
+contabilidad y tutoría siguen diferidas. No considerar completado todo Inventario
+por este primer incremento. Simplificación aplicada: coordinador separado del
+saldo físico y reutilización de ledger/folios/auditoría. Compartir aplicaciones
+de remanentes con resoluciones futuras sigue pendiente; aceptación: permisos
+propios por acción, sin doble consumo y carreras verificadas.
+
+## Punto de retoma anterior (2026-12-09, previo a implementar tránsito)
 
 Solicitud del usuario: conservar avance y pendientes para continuar después.
 
@@ -46,6 +150,8 @@ y código de Inventory. Revisión de fuentes y `git diff --check`; sin nuevas
 pruebas funcionales ni cambios de código/BD por esta revisión.
 
 ## Diseño de envío y recepción entre sucursales (2026-12-08)
+
+Antecedente documental previo a la implementación del 2026-12-09 descrita arriba.
 
 El usuario autorizó cerrar el diseño del siguiente caso tras completar los
 ejercicios de conteos. Contrastados manifest, Operation/OperationType, documentos,

@@ -21,6 +21,7 @@ model ProductUom {
   productProductUomIdRecords ProductProduct[] @relation("ProductProduct_uomId")
 
   // BEGIN lite-erp:inventory:ProductUom
+  inventoryBranchtransferlineUomIdRecords InventoryBranchtransferline[] @relation("InventoryBranchtransferline_uomId")
   inventoryOperationlineUomIdRecords InventoryOperationline[] @relation("InventoryOperationline_uomId")
   inventoryMovementUomIdRecords InventoryMovement[] @relation("InventoryMovement_uomId")
   // END lite-erp:inventory:ProductUom
@@ -64,6 +65,7 @@ model ProductProduct {
   @@map("product_product")
 
   // BEGIN lite-erp:inventory:ProductProduct
+  inventoryBranchtransferlineProductIdRecords InventoryBranchtransferline[] @relation("InventoryBranchtransferline_productId")
   inventoryOperationlineProductIdRecords InventoryOperationline[] @relation("InventoryOperationline_productId")
   inventoryStockProductIdRecords InventoryStock[] @relation("InventoryStock_productId")
   inventoryValuationProductIdRecords InventoryValuation[] @relation("InventoryValuation_productId")

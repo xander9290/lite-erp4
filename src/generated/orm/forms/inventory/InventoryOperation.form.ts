@@ -13,6 +13,10 @@ export const InventoryOperationForm = defineModelFormReference<{
   "scheduledDate": string | null;
   "confirmedAt": string | null;
   "reference": string;
+  "branchTransferKey": string | null;
+  "branchTransferName": string;
+  "transferStage": "send" | "receive" | null;
+  "remoteLocationName": string;
   "documentDate": string | null;
   "openingReason": string;
   "countReason": string;

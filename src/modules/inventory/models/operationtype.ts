@@ -1,8 +1,11 @@
 import "server-only";
 import { constraint, Fields, Model, ModelValidationError, type DisplayRecord } from "@/lib/orm";
 import { ModelTypes } from "@/types/model-types";
+import { protectTransferReference } from "../lib/history";
+import type { RemoveContext } from "@/lib/orm/context";
 
 export class OperationType extends Model {
+  beforeRemove(_record: Readonly<Record<string, unknown>>, context: RemoveContext) { return protectTransferReference("type", context); }
   readonly uniqueTogether = [["warehouseId", "code"]] as const;
 
   name = Fields.Text({ label: "Nombre", required: true, maxLength: 120, tracking: true });
@@ -78,6 +81,7 @@ export class OperationType extends Model {
   }
 
   async beforeSave(values: Record<string, unknown>, context: ModelTypes["context"]) {
+    if (context.id && context.previous && ["warehouseId", "companyId", "type"].some(field => values[field] !== context.previous?.[field]) && await context.tx.inventoryBranchtransfer.count({ where: { operationTypeKey: context.id } })) throw new ModelValidationError("El tipo participa en traslados entre sucursales; conserva clase, sucursal y almacén.");
     if (context.id && context.previous && ["warehouseId", "companyId"].some(field => values[field] !== context.previous?.[field]) && await context.tx.inventoryOperation.count({ where: { operationTypeId: context.id } })) throw new ModelValidationError("El tipo ya se usa en operaciones; conserva su empresa y almacén o crea otro tipo.");
     return values;
   }

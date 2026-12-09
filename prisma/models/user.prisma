@@ -56,6 +56,8 @@ model User {
   // BEGIN lite-erp:inventory:User
   inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation("InventoryWarehouse_createBy")
   inventoryLocationCreatedRecords InventoryLocation[] @relation("InventoryLocation_createBy")
+  inventoryBranchtransferCreatedRecords InventoryBranchtransfer[] @relation("InventoryBranchtransfer_createBy")
+  inventoryBranchtransferlineCreatedRecords InventoryBranchtransferline[] @relation("InventoryBranchtransferline_createBy")
   inventoryOperationtypeCreatedRecords InventoryOperationtype[] @relation("InventoryOperationtype_createBy")
   inventoryOperationCreatedRecords InventoryOperation[] @relation("InventoryOperation_createBy")
   inventoryOperationlineCreatedRecords InventoryOperationline[] @relation("InventoryOperationline_createBy")

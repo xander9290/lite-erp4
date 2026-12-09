@@ -8,8 +8,11 @@ export class Movement extends Model {
   productId = Fields.Many2one("ProductProduct", { label: "Producto", required: true, onDelete: "Restrict" });
   uomId = Fields.Many2one("ProductUom", { label: "UdM", required: true, onDelete: "Restrict" });
   companyId = Fields.Many2one("CompanyCompany", { label: "Empresa", required: true, onDelete: "Restrict", domain: d => d.eq("id", d.company.id) });
-  sourceLocationId = Fields.Many2one("InventoryLocation", { label: "Origen", onDelete: "Restrict" });
-  destinationLocationId = Fields.Many2one("InventoryLocation", { label: "Destino", required: true, onDelete: "Restrict" });
+  sourceLocationId = Fields.Many2one("InventoryLocation", { label: "Origen", onDelete: "Restrict", list: false });
+  destinationLocationId = Fields.Many2one("InventoryLocation", { label: "Destino", required: true, onDelete: "Restrict", list: false });
+  sourceName = Fields.Text({ label: "Origen" });
+  destinationName = Fields.Text({ label: "Destino" });
+  branchTransferKey = Fields.Many2one("InventoryBranchtransfer", { label: "Traslado entre sucursales", onDelete: "Restrict", list: false, invisible: true });
   type = Fields.Selection([{ value: "receipt", label: "Recepción" }, { value: "delivery", label: "Entrega" }, { value: "transfer", label: "Traslado" }, { value: "opening", label: "Apertura" }, { value: "count", label: "Ajuste por conteo" }], { label: "Clase", required: true });
   quantity = Fields.Decimal({ label: "Cantidad", precision: 24, scale: 6, required: true, min: "0.000001" });
   unitCost = Fields.Decimal({ label: "Costo unitario · MXN", precision: 38, scale: 12, required: true, min: "0" });

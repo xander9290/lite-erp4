@@ -43,7 +43,11 @@ try {
   const countChecks = countMigration.slice(countMigration.indexOf("-- Count consistency checks:"), countMigration.lastIndexOf("COMMIT;"));
   assert.ok(countChecks.startsWith("-- Count consistency checks:"));
   await database.query(countChecks);
-  const { modelService, withActor } = await import("../src/lib/modules/registry");
+  const transferMigration = await readFile("prisma/migrations/20261209120100_inventory_branch_transfers/migration.sql", "utf8");
+  const transferChecks = transferMigration.slice(transferMigration.indexOf("-- Transfer consistency checks:"), transferMigration.lastIndexOf("COMMIT;"));
+  assert.ok(transferChecks.startsWith("-- Transfer consistency checks:"));
+  await database.query(transferChecks);
+  const { modelService, withActor, getModuleModel } = await import("../src/lib/modules/registry");
   shared = (await import("../src/lib/prisma")).prisma;
   const operation = modelService("inventory.operation"), lineService = modelService("inventory.operationline");
   const root = await prisma.companyCompany.create({ data: { name: "Matriz A", code: "MATA" } });
@@ -82,7 +86,8 @@ try {
     return { name: "", state: "draft", operationTypeId: type.id, companyId: type.companyId, warehouseId: type.warehouseId, type: type.type,
       backorderPolicy: type.backorderPolicy, sourceLocationId: type.sourceLocationId, destinationLocationId: type.destinationLocationId,
       scheduledDate: "2026-12-10T18:00:00.000Z", confirmedAt: null, documentDate: "2026-12-04", reference: null, openingReason: null, countReason: null, countStartedAt: null, backorderOfId: null,
-      lineIds: [{ productId: selected.id, uomId: selected.uomId, plannedQuantity: amount, doneQuantity: "0", inputUnitCost: cost, costReason: null, baseQuantity: null, baseStockVersion: null, countedQuantity: null }],
+      branchTransferKey: null, branchTransferName: null, transferStage: null, remoteLocationName: null,
+      lineIds: [{ branchTransferLineKey: null, productId: selected.id, uomId: selected.uomId, plannedQuantity: amount, doneQuantity: "0", inputUnitCost: cost, costReason: null, baseQuantity: null, baseStockVersion: null, countedQuantity: null }],
     };
   }
   async function save(values: Record<string, unknown>, who = admin): Promise<Doc> {
@@ -108,6 +113,7 @@ try {
   const stock = (locationId: string, productId = product.id) => prisma.inventoryStock.findUniqueOrThrow({ where: { locationId_productId: { locationId, productId } } });
   const cost = (matrixId = root.id, productId = product.id) => prisma.inventoryValuation.findUniqueOrThrow({ where: { matrixId_productId: { matrixId, productId } } });
 
+  if (!process.argv.includes("--transfers-only")) {
   const empty = await save({ ...input(ra, "1", "1"), lineIds: [] });
   await rejected(empty, "programar"); await act(empty, "cancelar");
 
@@ -585,7 +591,185 @@ try {
   assert.equal(await prisma.inventoryMovement.count({ where: { operationId: bulkCount.id } }), 50);
   assert.equal(await prisma.inventoryStock.count({ where: { productId: { in: bulkProducts.map(selected => selected.id) }, quantity: "1" } }), 50);
   console.log(`✓ A complete 50-product count captures and adjusts atomically within the transaction limit (${Math.round(performance.now() - bulkStarted)} ms).`);
+  const { rehearseTransferMigration } = await import("./inventory-transfer-migration");
+  await rehearseTransferMigration(connectionString, schema, sql, checks + openingChecks + countChecks);
+  }
+  const transfers = modelService("inventory.branchtransfer"), transferLines = modelService("inventory.branchtransferline");
+  const transferProduct = await prisma.productProduct.create({ data: { name: "Entre sucursales", sku: "BRANCH-TRANSFER", type: "goods", uomId: uom.id } });
+  const receiveType = await operationType(lb, "transfer");
+  // Each operator is assigned only their own branch; no cross-branch assignment is needed.
+  const sender = await actor("transfer_sender", "auxiliar"), receiverA = await actor("transfer_receiver", "auxiliar");
+  await prisma.companyCoreUserCompanyIdsLink.deleteMany({ where: { source: { recordId: sender.id }, targetId: { not: a.id } } });
+  await prisma.companyCoreUserCompanyIdsLink.deleteMany({ where: { source: { recordId: receiverA.id }, targetId: { not: b.id } } });
+  const receiver = { ...receiverA, company: { id: b.id, name: b.name, parentId: root.id } };
+  await full(ra, "40", "25", admin, transferProduct);
+  function transferInput(amount = "10", selected = transferProduct) {
+    return { ...getModuleModel("inventory.branchtransfer")!.entry.contract.createDefaults(), operationTypeKey: transfer.id, sourceLocationKey: la.internal.id,
+      destinationWarehouseKey: lb.warehouse.id, scheduledDate: "2026-12-10T18:00:00.000Z", arrivalDate: "2026-12-11T18:00:00.000Z",
+      lineIds: [{ productId: selected.id, uomId: selected.uomId, plannedQuantity: amount, sendQuantity: "0", sentQuantity: "0", receivedQuantity: "0", cancelledQuantity: "0", incomingQuantity: "0", transitQuantity: "0" }],
+    };
+  }
+  async function saveTransfer(values: Record<string, unknown>, who = sender) {
+    const result = await withActor(who, () => transfers.save(prisma, who, values));
+    assert.ok(result.ok, JSON.stringify({ ...result, clientErrors })); return result.values as Doc;
+  }
+  async function transferAction(record: Doc, action: string, who = sender, params?: Record<string, unknown>) {
+    const result = await withActor(who, () => transfers.action(prisma, who, { id: record.id, revision: record.revision, action, ...(params ? { params } : {}) }));
+    assert.ok(result.ok, JSON.stringify({ ...result, clientErrors })); return result.values as Doc;
+  }
+  async function receivePart(record: Doc, amount: string, who = receiver, selected = transferProduct) {
+    return transferAction(record, "recibir", who, { productId: selected.id, quantity: amount, locationId: lb.internal.id, operationTypeId: receiveType.id });
+  }
+  let outbound = await saveTransfer(transferInput());
+  assert.match(String(outbound.name), /^TRF-\d{6}$/);
+  assert.equal((await transfers.read(prisma, receiver, outbound.id)).ok, false);
+  assert.equal((await transfers.action(prisma, receiver, { id: outbound.id, revision: outbound.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "1", locationId: lb.internal.id, operationTypeId: receiveType.id } })).ok, false);
+  outbound = await transferAction(outbound, "programar");
+  assert.equal(outbound.lineIds[0].incomingQuantity, "10.000000");
+  assert.equal((await transfers.read(prisma, receiver, outbound.id)).ok, true);
+  assert.equal((await stock(la.internal.id, transferProduct.id)).outgoing.toFixed(), "10");
+  assert.equal((await transfers.save(prisma, receiver, { ...outbound, reference: "forged" })).ok, false);
+  outbound = await transferAction(outbound, "volverABorrador");
+  assert.equal((await stock(la.internal.id, transferProduct.id)).outgoing.toFixed(), "0");
+  assert.equal((await transfers.read(prisma, receiver, outbound.id)).ok, false);
+  outbound = await transferAction(outbound, "programar");
+  outbound = await saveTransfer({ ...outbound, lineIds: outbound.lineIds.map(line => ({ ...line, sendQuantity: "10" })) });
+  const valuationBefore = await cost(root.id, transferProduct.id);
+  outbound = await transferAction(outbound, "enviar", sender, { decision: "create" });
+  const transit = await prisma.inventoryLocation.findFirstOrThrow({ where: { companyId: a.id, type: "transit" } });
+  assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "10");
+  assert.equal((await stock(la.internal.id, transferProduct.id)).quantity.toFixed(), "30");
+  assert.equal((await stock(la.internal.id, transferProduct.id)).outgoing.toFixed(), "0");
+  assert.equal((await cost(root.id, transferProduct.id)).value.toFixed(), valuationBefore.value.toFixed());
+  assert.equal((await modelService("inventory.stock").read(prisma, receiver, (await stock(transit.id, transferProduct.id)).id)).ok, false);
+  assert.equal((await modelService("inventory.location").read(prisma, receiver, transit.id)).ok, false);
+  assert.equal((await transfers.action(prisma, sender, { id: outbound.id, revision: outbound.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "1", locationId: la.internal.id, operationTypeId: transfer.id } })).ok, false);
+  assert.equal((await transfers.action(prisma, reader, { id: outbound.id, revision: outbound.revision, action: "enviar", params: { decision: "create" } })).ok, false);
+  const sent = outbound;
+  outbound = await receivePart(outbound, "8");
+  assert.equal(outbound.lineIds[0].incomingQuantity, "2.000000");
+  assert.equal(outbound.lineIds[0].transitQuantity, "2.000000");
+  assert.equal(outbound.state, "transit");
+  assert.equal((await stock(lb.internal.id, transferProduct.id)).quantity.toFixed(), "8");
+  assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "2");
+  assert.equal((await transfers.action(prisma, receiver, { id: sent.id, revision: sent.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "2", locationId: lb.internal.id, operationTypeId: receiveType.id } })).ok, false);
+  await full(ra, "10", "50", admin, transferProduct); // AVCO changes while shipment is in transit.
+  const costAtArrival = await cost(root.id, transferProduct.id);
+  outbound = await receivePart(outbound, "2");
+  assert.equal(outbound.state, "completed");
+  assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "0");
+  const arrival = await prisma.inventoryMovement.findFirstOrThrow({ where: { branchTransferKey: outbound.id, companyId: b.id }, orderBy: { posting: "desc" } });
+  assert.equal(arrival.unitCost.toFixed(), costAtArrival.averageCost.toFixed());
+  assert.equal((await cost(root.id, transferProduct.id)).value.toFixed(), costAtArrival.value.toFixed());
+  const localReceipt = await operation.read(prisma, receiver, arrival.operationId); assert.ok(localReceipt.ok, JSON.stringify(localReceipt));
+  assert.equal((await operation.save(prisma, receiver, localReceipt.values)).ok, false);
+  assert.equal((await transfers.save(prisma, sender, { ...outbound, lineIds: outbound.lineIds.map(line => ({ ...line, sentQuantity: "99" })) })).ok, false);
+  assert.equal((await transferLines.save(prisma, receiver, { ...outbound.lineIds[0], receivedQuantity: "0" })).ok, false);
+  console.log("✓ Cross-branch shipment 10 → receipt 8 + 2: private origin, single-branch operators, immutable local facts and current AVCO conserved.");
+
+  const { relatedLinkSummaries: transferLinks, relatedRecordExists: transferRelatedExists } = await import("../src/lib/modules/related-links.server");
+  const sourceLinks = await transferLinks("inventory.branchtransfer", outbound.id, ["operationIds"], sender);
+  const recipientLinks = await transferLinks("inventory.branchtransfer", outbound.id, ["operationIds"], receiver);
+  assert.ok(sourceLinks.ok); assert.ok(recipientLinks.ok);
+  assert.equal(sourceLinks.links[0]?.count, 1); assert.equal(recipientLinks.links[0]?.count, 2);
+  const sendDocument = await prisma.inventoryOperation.findFirstOrThrow({ where: { branchTransferKey: outbound.id, transferStage: "send" } });
+  assert.equal(await transferRelatedExists("inventory.branchtransfer", "operationIds", outbound.id, sendDocument.id, receiver), false);
+  let partialTransfer = await transferAction(await saveTransfer(transferInput("5")), "programar");
+  partialTransfer = await saveTransfer({ ...partialTransfer, lineIds: partialTransfer.lineIds.map(line => ({ ...line, sendQuantity: "3" })) });
+  partialTransfer = await transferAction(partialTransfer, "enviar", sender, { decision: "create" });
+  const remainder = await prisma.inventoryBranchtransfer.findFirstOrThrow({ where: { backorderKey: partialTransfer.id } });
+  assert.equal(remainder.state, "scheduled");
+  assert.equal((await stock(la.internal.id, transferProduct.id)).outgoing.toFixed(), "2");
+  assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "3");
+  let otherShipment = await transferAction(await saveTransfer(transferInput("5")), "programar");
+  otherShipment = await saveTransfer({ ...otherShipment, lineIds: otherShipment.lineIds.map(line => ({ ...line, sendQuantity: "5" })) });
+  otherShipment = await transferAction(otherShipment, "enviar", sender, { decision: "create" });
+  assert.equal(otherShipment.lineIds[0].sentQuantity, "5.000000");
+  assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "8");
+  const deniedLarge = await transfers.action(prisma, receiver, { id: partialTransfer.id, revision: partialTransfer.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "4", locationId: lb.internal.id, operationTypeId: receiveType.id } });
+  assert.equal(deniedLarge.ok, false);
+  assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "8");
+  const receiveRace = await Promise.all([1, 2].map(() => withActor(receiver, () => transfers.action(prisma, receiver, { id: partialTransfer.id, revision: partialTransfer.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "2", locationId: lb.internal.id, operationTypeId: receiveType.id } }))));
+  assert.equal(receiveRace.filter(result => result.ok).length, 1, JSON.stringify(receiveRace));
+  assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "6");
+  assert.equal(await prisma.inventoryLocation.count({ where: { companyId: a.id, type: "transit" } }), 1);
+  const latestPartial = await transfers.read(prisma, receiver, partialTransfer.id); assert.ok(latestPartial.ok);
+  await prisma.accessModelOverride.create({ data: { groupId: "inventory.auxiliar", model: "inventory.operation", read: true, create: false, write: true, unlink: false } });
+  const beforeFailedReceipt = await stock(transit.id, transferProduct.id);
+  assert.equal((await transfers.action(prisma, receiver, { id: partialTransfer.id, revision: (latestPartial.values as Doc).revision, action: "recibir", params: { productId: transferProduct.id, quantity: "1", locationId: lb.internal.id, operationTypeId: receiveType.id } })).ok, false);
+  assert.equal((await stock(transit.id, transferProduct.id)).physicalVersion, beforeFailedReceipt.physicalVersion);
+  assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "6");
+  await prisma.accessModelOverride.delete({ where: { groupId_model: { groupId: "inventory.auxiliar", model: "inventory.operation" } } });
+  console.log("✓ Partial send/backorder, per-transfer remainders, concurrent receipts and late-permission rollback.");
+  assert.equal((await transfers.save(prisma, sender, { ...transferInput(), destinationWarehouseKey: lc.warehouse.id })).ok, false);
+  assert.equal((await transfers.read(prisma, atC, outbound.id)).ok, false);
+  const transferProductsService = modelService("product.product");
+  const otherUnit = await prisma.productUom.create({ data: { name: "Otra UdM", code: "OTHER-TRF", quantityStep: "1" } });
+  const publishedProduct = await transferProductsService.read(prisma, admin, transferProduct.id); assert.ok(publishedProduct.ok);
+  assert.equal((await transferProductsService.save(prisma, admin, { ...publishedProduct.values, uomId: otherUnit.id })).ok, false);
+  const hiddenDraft = await saveTransfer(transferInput("1"));
+  const hiddenCancelled = await transferAction(hiddenDraft, "cancelar");
+  assert.equal((await transfers.read(prisma, receiver, hiddenCancelled.id)).ok, false);
+  const blocked = await transferAction(await saveTransfer(transferInput("1")), "programar");
+  const blockedReady = await saveTransfer({ ...blocked, lineIds: blocked.lineIds.map(line => ({ ...line, sendQuantity: "1" })) });
+  await prisma.inventoryLocation.update({ where: { id: transit.id }, data: { active: false } });
+  const blockedCount = await prisma.inventoryOperation.count({ where: { branchTransferKey: blocked.id } });
+  assert.equal((await transfers.action(prisma, sender, { id: blockedReady.id, revision: blockedReady.revision, action: "enviar", params: { decision: "create" } })).ok, false);
+  assert.equal(await prisma.inventoryOperation.count({ where: { branchTransferKey: blocked.id } }), blockedCount);
+  assert.equal(await prisma.inventoryLocation.count({ where: { companyId: a.id, type: "transit" } }), 1);
+  await prisma.inventoryLocation.update({ where: { id: transit.id }, data: { active: true } });
+  await assert.rejects(prisma.inventoryLocation.create({ data: { name: "Duplicado", companyId: a.id, type: "transit" } }));
+  const transferBulkProducts = await prisma.productProduct.createManyAndReturn({ data: Array.from({ length: 50 }, (_, index) => ({ name: `Traslado lote ${index}`, sku: `TRANSFER-BULK-${index}`, type: "goods" as const, uomId: uom.id })) });
+  const batchReceiptInput = input(ra, "1", "1", transferBulkProducts[0]);
+  let batchReceipt = await act(await save({ ...batchReceiptInput, lineIds: transferBulkProducts.map(selected => ({ ...batchReceiptInput.lineIds[0], productId: selected.id, uomId: selected.uomId })) }), "programar");
+  batchReceipt = await actual(batchReceipt, Array(50).fill("1")); await act(batchReceipt, "confirmar");
+  const batchInput = transferInput("1", transferBulkProducts[0]);
+  let batchTransfer = await transferAction(await saveTransfer({ ...batchInput, lineIds: transferBulkProducts.map(selected => ({ ...batchInput.lineIds[0], productId: selected.id, uomId: selected.uomId })) }), "programar");
+  batchTransfer = await saveTransfer({ ...batchTransfer, lineIds: batchTransfer.lineIds.map(line => ({ ...line, sendQuantity: "1" })) });
+  const batchStart = performance.now();
+  batchTransfer = await transferAction(batchTransfer, "enviar", sender, { decision: "create" });
+  assert.equal(await prisma.inventoryMovement.count({ where: { branchTransferKey: batchTransfer.id } }), 50);
+  assert.equal(await prisma.inventoryStock.count({ where: { locationId: transit.id, productId: { in: transferBulkProducts.map(product => product.id) }, quantity: "1" } }), 50);
+  console.log(`✓ Cross-matrix/forged access, hidden cancelled drafts, inactive transit, SQL uniqueness and atomic 50-product shipment (${Math.round(performance.now() - batchStart)} ms).`);
   console.log("✓ Inventory flow verified in its disposable PostgreSQL schema; ERP data untouched.");
+  const zeroProduct = await prisma.productProduct.create({ data: { name: "Costo cero en tránsito", sku: "TRF-ZERO", type: "goods", uomId: uom.id } });
+  const zeroInput = input(ra, "3", "0", zeroProduct);
+  let zeroReceipt = await act(await save({ ...zeroInput, lineIds: zeroInput.lineIds.map(line => ({ ...line, costReason: "Entrada gratuita de fixture" })) }), "programar");
+  zeroReceipt = await actual(zeroReceipt, ["3"]); await act(zeroReceipt, "confirmar");
+  let zeroShipment = await transferAction(await saveTransfer(transferInput("2", zeroProduct)), "programar");
+  zeroShipment = await saveTransfer({ ...zeroShipment, lineIds: zeroShipment.lineIds.map(line => ({ ...line, sendQuantity: "2" })) });
+  zeroShipment = await transferAction(zeroShipment, "enviar", sender, { decision: "create" });
+  zeroShipment = await receivePart(zeroShipment, "2", receiver, zeroProduct);
+  assert.equal(zeroShipment.state, "completed"); assert.equal((await cost(root.id, zeroProduct.id)).value.toFixed(), "0");
+  const fractionUnit = await prisma.productUom.create({ data: { name: "Milésimos", code: "TRF-FRAC", quantityStep: "0.001" } });
+  const fractionProduct = await prisma.productProduct.create({ data: { name: "Tránsito fraccionario", sku: "TRF-FRACTION", type: "goods", uomId: fractionUnit.id } });
+  await full(ra, "1.234", "3.123456", admin, fractionProduct);
+  let fractionShipment = await transferAction(await saveTransfer(transferInput("0.123", fractionProduct)), "programar");
+  fractionShipment = await saveTransfer({ ...fractionShipment, lineIds: fractionShipment.lineIds.map(line => ({ ...line, sendQuantity: "0.123" })) });
+  fractionShipment = await transferAction(fractionShipment, "enviar", sender, { decision: "create" });
+  const fractionValue = await cost(root.id, fractionProduct.id);
+  assert.equal((await transfers.action(prisma, receiver, { id: fractionShipment.id, revision: fractionShipment.revision, action: "recibir", params: { productId: fractionProduct.id, quantity: "0.0001", locationId: lb.internal.id, operationTypeId: receiveType.id } })).ok, false);
+  fractionShipment = await receivePart(fractionShipment, "0.120", receiver, fractionProduct);
+  fractionShipment = await receivePart(fractionShipment, "0.003", receiver, fractionProduct);
+  assert.equal(fractionShipment.state, "completed"); assert.equal((await cost(root.id, fractionProduct.id)).value.toFixed(), fractionValue.value.toFixed());
+  console.log("Transfer local links, zero AVCO and exact fractional partial receptions verified.");
+  const neverTransferType = await operationType(la, "transfer", "never");
+  let neverTransfer = await transferAction(await saveTransfer({ ...transferInput("5"), operationTypeKey: neverTransferType.id }), "programar");
+  neverTransfer = await saveTransfer({ ...neverTransfer, lineIds: neverTransfer.lineIds.map(line => ({ ...line, sendQuantity: "3" })) });
+  await prisma.inventoryOperationtype.update({ where: { id: neverTransferType.id }, data: { backorderPolicy: "ask" } });
+  assert.equal((await transfers.action(prisma, sender, { id: neverTransfer.id, revision: neverTransfer.revision, action: "enviar", params: { decision: "create" } })).ok, false);
+  neverTransfer = await transferAction(neverTransfer, "enviar", sender, { decision: "cancel" });
+  assert.equal(neverTransfer.backorderPolicy, "never");
+  assert.equal(await prisma.inventoryBranchtransfer.count({ where: { backorderKey: neverTransfer.id } }), 0);
+  const alwaysTransferType = await operationType(la, "transfer", "always");
+  let alwaysTransfer = await transferAction(await saveTransfer({ ...transferInput("5"), operationTypeKey: alwaysTransferType.id }), "programar");
+  alwaysTransfer = await saveTransfer({ ...alwaysTransfer, lineIds: alwaysTransfer.lineIds.map(line => ({ ...line, sendQuantity: "3" })) });
+  await prisma.inventoryOperationtype.update({ where: { id: alwaysTransferType.id }, data: { backorderPolicy: "never" } });
+  alwaysTransfer = await transferAction(alwaysTransfer, "enviar", sender, { decision: "cancel" });
+  const alwaysPending = await prisma.inventoryBranchtransfer.findFirstOrThrow({ where: { backorderKey: alwaysTransfer.id } });
+  assert.equal(alwaysPending.backorderPolicy, "always");
+  assert.equal((await prisma.inventoryBranchtransferline.findFirstOrThrow({ where: { transferId: alwaysPending.id } })).plannedQuantity.toFixed(), "2");
+  console.log("Transfer Never/Always policies and inherited immutable policy copies verified.");
 } finally {
   await shared?.$disconnect(); await prisma.$disconnect();
   if (created) await database.query(`DROP SCHEMA "${schema}" CASCADE`);

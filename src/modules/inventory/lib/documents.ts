@@ -37,6 +37,10 @@ export async function typeDefaults(typeId: string, context: Pick<ReactionContext
 
 /** Protect copies and state transitions using the action name supplied by the server pipeline. */
 export async function prepareOperation(values: Record<string, unknown>, context: ModelContext) {
+  if (values.branchTransferKey || context.previous?.branchTransferKey || values.transferStage || values.branchTransferName || values.remoteLocationName) {
+    // These facts are created only by the transfer ledger, never through CRUD/action patches.
+    throw new ModelValidationError("Los documentos de envío y recepción se generan desde el traslado entre sucursales y son inmutables.");
+  }
   let next = document(values);
   const previous = context.previous ? document(context.previous) : null;
   requireBranch(next, context);
