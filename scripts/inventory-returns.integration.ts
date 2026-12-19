@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import type { ModelActor } from "../src/lib/orm/context";
+import { review } from "./inventory-review";
 
-type Place = { warehouse: { id: string; companyId: string }; internal: { id: string }; supplier: { id: string }; customer: { id: string } };
+type Place = { warehouse: { id: string; companyId: string }; internal: { id: string }; receiving: { id: string }; supplier: { id: string }; customer: { id: string } };
 type Doc = Record<string, unknown> & { id: string; revision: string; lineIds: Record<string, unknown>[] };
 type Fixture = { prisma: PrismaClient; admin: ModelActor; auxiliary: ModelActor; reader: ModelActor; a: { id: string }; b: { id: string }; root: { id: string }; uom: { id: string }; la: Place; lb: Place };
 
@@ -13,7 +14,7 @@ export async function verifyReturns(f: Fixture) {
   const operations = modelService("inventory.operation"), returns = modelService("inventory.stockreturn");
   const defaults = (key: string): Record<string, unknown> => ({ ...getModuleModel(`inventory.${key}`)!.entry.contract.createDefaults() });
   const product = await prisma.productProduct.create({ data: { name: "Retornable", sku: "RET-MAIN", type: "goods", uomId: uom.id } });
-  const receipt = await prisma.inventoryOperationtype.create({ data: { name: "Compra retornable", code: "RET-IN", companyId: a.id, warehouseId: la.warehouse.id, type: "receipt", sourceLocationId: la.supplier.id, destinationLocationId: la.internal.id } });
+  const receipt = await prisma.inventoryOperationtype.create({ data: { name: "Compra retornable", code: "RET-IN", companyId: a.id, warehouseId: la.warehouse.id, type: "receipt", sourceLocationId: la.supplier.id, destinationLocationId: la.receiving.id } });
   const delivery = await prisma.inventoryOperationtype.create({ data: { name: "Entrega retornable", code: "RET-OUT", companyId: a.id, warehouseId: la.warehouse.id, type: "delivery", sourceLocationId: la.internal.id, destinationLocationId: la.customer.id } });
   const person = await prisma.user.create({ data: { name: "Administrador devoluciones", login: "returns_manager", password: "fixture-only" } });
   await prisma.accessUserGroup.createMany({ data: ["inventory.admin", "product.read", "company.read"].map(groupId => ({ userId: person.id, groupId })) });
@@ -32,6 +33,7 @@ export async function verifyReturns(f: Fixture) {
     result = await operations.action(prisma, auxiliary, { id: doc.id, revision: doc.revision, action: "confirmar" }); assert.ok(result.ok, JSON.stringify(result));
     const movement = await prisma.inventoryMovement.findFirstOrThrow({ where: { operationId: result.values.id } });
     if (type.type === "delivery") customers.add(movement.id);
+    else await review(prisma, { place: la, who: auxiliary, lines: [{ productId: product.id, uomId: uom.id, quantity }] });
     return movement;
   }
   const originalReceipt = await full(receipt, "10", "80"), originalDelivery = await full(delivery, "3", null);

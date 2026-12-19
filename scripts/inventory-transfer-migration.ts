@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { Client } from "pg";
+import { applyLaterLocationTypes, cloneFixtureTable } from "./inventory-rehearsal";
 import { removeResolutionSurface } from "./inventory-resolution-migration";
 import { applyQuarantineMigrations } from "./inventory-quarantine-migration";
 
@@ -19,7 +20,7 @@ export async function rehearseTransferMigration(connectionString: string, fixtur
     await db.query(`SET search_path TO "${schema}"`);
     await db.query(createSql); await removeResolutionSurface(db); await db.query(baseChecks);
     for (const table of ["users", "company_company", "product_uom", "product_category", "product_product", "inventory_warehouse", "inventory_location", "inventory_operationtype", "inventory_valuation", "inventory_operation", "inventory_operationline", "inventory_stock", "inventory_movement"]) {
-      await db.query(`INSERT INTO "${schema}"."${table}" SELECT (json_populate_record(NULL::"${schema}"."${table}", row_to_json(src))).* FROM "${fixtureSchema}"."${table}" src`);
+      await cloneFixtureTable(db, table, fixtureSchema);
     }
     // Remove only the new, still-unused surface to recover the predecessor of this migration.
     await db.query(`
@@ -28,6 +29,9 @@ export async function rehearseTransferMigration(connectionString: string, fixtur
       ALTER TABLE inventory_movement DROP COLUMN branch_transfer_key, DROP COLUMN source_name, DROP COLUMN destination_name;
       DROP TABLE inventory_branchtransferline;
       DROP TABLE inventory_branchtransfer;
+      DROP TABLE inventory_transferrequestline;
+      DROP TABLE inventory_transferrequest;
+      DROP TYPE inventory_transferrequest_state;
       DROP TYPE inventory_branchtransfer_state;
       DROP TYPE inventory_branchtransfer_backorder_policy;
       DROP TYPE inventory_operation_transfer_stage;
@@ -58,6 +62,8 @@ export async function rehearseTransferMigration(connectionString: string, fixtur
     await db.query(await readFile("prisma/migrations/20261210120000_inventory_resolution_types/migration.sql", "utf8"));
     await db.query(await readFile("prisma/migrations/20261210120100_inventory_transit_resolutions/migration.sql", "utf8"));
     await applyQuarantineMigrations(db);
+    await applyLaterLocationTypes(db);
+    await db.query(await readFile("prisma/migrations/20261216120000_inventory_transfer_requests/migration.sql", "utf8"));
     const url = new URL(connectionString); url.searchParams.set("schema", schema);
     const diff = spawnSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "diff", "--config", "prisma7.config.ts", "--from-config-datasource", "--to-schema", "prisma/models", "--exit-code"], { encoding: "utf8", env: { ...process.env, DATABASE_URL: url.toString() } });
     assert.equal(diff.status, 0, `El ensayo deja diferencias Prisma: ${diff.stdout}\n${diff.stderr}`);

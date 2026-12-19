@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import type { ModelActor } from "../src/lib/orm/context";
+import { receivedLines, review } from "./inventory-review";
 import { decimal, divide, MILLION, quantity, units } from "../src/modules/inventory/lib/arithmetic";
 
-type Place = { warehouse: { id: string; companyId: string }; internal: { id: string }; supplier: { id: string }; customer: { id: string } };
+type Place = { warehouse: { id: string; companyId: string }; internal: { id: string }; receiving: { id: string }; supplier: { id: string }; customer: { id: string } };
 type Fixture = { schema: string; prisma: PrismaClient; admin: ModelActor; auxiliary: ModelActor; reader: ModelActor; a: { id: string }; b: { id: string }; root: { id: string }; uom: { id: string }; la: Place; lb: Place };
 type Doc = Record<string, unknown> & { id: string; revision: string; lineIds: Record<string, unknown>[] };
 
@@ -19,9 +20,9 @@ export async function verifyCompletion(f: Fixture) {
   await prisma.companyCoreUser.create({ data: { recordId: person.id, companyCoreUserCompanyIdsLinkSourceRecords: { create: { targetId: a.id } } } });
   const manager: ModelActor = { id: person.id, sessionVersion: 0, company: auxiliary.company }, atB = { ...admin, company: { id: b.id, name: "B", parentId: root.id } };
   const product = await prisma.productProduct.create({ data: { sku: "COMPLETE", name: "Mercancía para baja y ajuste", uomId: uom.id, type: "goods" } });
-  const purchaseType = await prisma.inventoryOperationtype.create({ data: { name: "Compra verificación final", code: "C-IN", type: "receipt", companyId: a.id, warehouseId: la.warehouse.id, sourceLocationId: la.supplier.id, destinationLocationId: la.internal.id } });
+  const purchaseType = await prisma.inventoryOperationtype.create({ data: { name: "Compra verificación final", code: "C-IN", type: "receipt", companyId: a.id, warehouseId: la.warehouse.id, sourceLocationId: la.supplier.id, destinationLocationId: la.receiving.id } });
   function line(amount: string, selected = product, recoveryOfMovementId: string | null = null, cost: string | null = null) {
-    const row = { ...defaults("operationline"), productId: selected.id, uomId: selected.uomId, plannedQuantity: amount, doneQuantity: "0", recoveryOfMovementId, inputUnitCost: cost, destinationKind: cost === null ? "internal" : "quarantine" };
+    const row = { ...defaults("operationline"), productId: selected.id, uomId: selected.uomId, plannedQuantity: amount, doneQuantity: "0", recoveryOfMovementId, inputUnitCost: cost };
     delete (row as Record<string, unknown>).operationId;
     return row;
   }
@@ -38,7 +39,9 @@ export async function verifyCompletion(f: Fixture) {
   async function purchase(lines: Record<string, unknown>[]) {
     let doc = await act(await save(input(purchaseType, lines)), "programar", auxiliary);
     doc = await save({ ...doc, lineIds: doc.lineIds.map(row => ({ ...row, doneQuantity: row.plannedQuantity })) });
-    return act(doc, "confirmar", auxiliary);
+    doc = await act(doc, "confirmar", auxiliary);
+    await review(prisma, { place: la, who: auxiliary, quarantineReason: "Daño comprobado al revisar la recepción", lines: receivedLines(doc) });
+    return doc;
   }
   const bought = await purchase([line("5", product, null, "10")]);
   const original = await prisma.inventoryMovement.findFirstOrThrow({ where: { operationId: bought.id } });

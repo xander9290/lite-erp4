@@ -7,6 +7,7 @@ import { Client } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import type { ModelActor } from "../src/lib/orm/context";
+import { receivedLines, review, reviewDraft } from "./inventory-review";
 
 // Own random schema only. No application tables, migrations, credentials or assignments are changed.
 const variables = parse(await readFile(".env.local"));
@@ -21,6 +22,8 @@ const clientErrors: string[] = [];
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }, { schema }), log: [{ level: "error", emit: "event" }] });
 prisma.$on("error", event => { clientErrors.push(event.message); if (clientErrors.length > 3) clientErrors.shift(); });
 let shared: PrismaClient | undefined, created = false;
+// The policy flows create Recepción themselves and prove its absence first; the core scenarios start with it configured.
+const coreScenarios = ["--core-only", "--transfers-only", "--quarantine-only", "--returns-only", "--completion-only"].some(flag => process.argv.includes(flag));
 type Doc = Record<string, unknown> & { id: string; revision: string; lineIds: Record<string, unknown>[] };
 try {
   const diff = spawnSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "diff", "--config", "prisma7.config.ts", "--from-empty", "--to-schema", "prisma/models", "--script"], { encoding: "utf8", env: { ...process.env, DATABASE_URL: connectionString } });
@@ -96,23 +99,25 @@ try {
     const internal = await prisma.inventoryLocation.create({ data: { name: `${code} interna`, companyId, warehouseId: warehouse.id, type: "internal" } });
     const supplier = await prisma.inventoryLocation.create({ data: { name: `${code} proveedor`, companyId, type: "supplier" } });
     const customer = await prisma.inventoryLocation.create({ data: { name: `${code} cliente`, companyId, type: "customer" } });
-    return { warehouse, internal, supplier, customer };
+    const receiving = coreScenarios ? await prisma.inventoryLocation.create({ data: { name: `${code} recepción`, companyId, warehouseId: warehouse.id, type: "receiving" } }) : internal;
+    return { warehouse, internal, receiving, supplier, customer };
   }
   const la = await locations(a.id, "A"), lb = await locations(b.id, "B"), lc = await locations(c.id, "C"), la2 = await locations(a.id, "A2");
   async function operationType(loc: typeof la, type: "receipt" | "delivery" | "transfer" | "opening", policy: "ask" | "always" | "never" = "ask") {
     return prisma.inventoryOperationtype.create({ data: { name: `${loc.warehouse.code} ${type}`, code: `${type.slice(0, 3)}-${policy}`, companyId: loc.warehouse.companyId, warehouseId: loc.warehouse.id, type, backorderPolicy: policy,
       sourceLocationId: type === "opening" ? null : type === "receipt" ? loc.supplier.id : loc.internal.id,
-      destinationLocationId: type === "delivery" ? loc.customer.id : type === "transfer" ? la2.internal.id : loc.internal.id,
+      destinationLocationId: type === "delivery" ? loc.customer.id : type === "transfer" ? la2.internal.id : type === "receipt" ? loc.receiving.id : loc.internal.id,
     } });
   }
   const ra = await operationType(la, "receipt"), rb = await operationType(lb, "receipt"), rc = await operationType(lc, "receipt");
   const da = await operationType(la, "delivery"), transfer = await operationType(la, "transfer");
   function input(type: typeof ra, amount: string, cost: string | null = null, selected = product) {
-    return { name: "", state: "draft", operationTypeId: type.id, companyId: type.companyId, warehouseId: type.warehouseId, type: type.type,
+    const line: Record<string, unknown> = { ...getModuleModel("inventory.operationline")!.entry.contract.createDefaults() };
+    delete line.operationId;
+    return { ...getModuleModel("inventory.operation")!.entry.contract.createDefaults(), operationTypeId: type.id, companyId: type.companyId, warehouseId: type.warehouseId, type: type.type,
       backorderPolicy: type.backorderPolicy, sourceLocationId: type.sourceLocationId, destinationLocationId: type.destinationLocationId,
-      scheduledDate: "2026-12-10T18:00:00.000Z", confirmedAt: null, documentDate: "2026-12-04", reference: null, openingReason: null, countReason: null, countStartedAt: null, quarantineReason: null, backorderOfId: null,
-      physicalPresenceConfirmed: false, stockReturnId: null, branchTransferKey: null, branchTransferName: null, transferStage: null, remoteLocationName: null, transitResolutionId: null,
-      lineIds: [{ recoveryOfMovementId: null, branchTransferLineKey: null, productId: selected.id, uomId: selected.uomId, plannedQuantity: amount, doneQuantity: "0", destinationKind: "internal", inputUnitCost: cost, costReason: null, baseQuantity: null, baseStockVersion: null, countedQuantity: null }],
+      scheduledDate: "2026-12-10T18:00:00.000Z", documentDate: "2026-12-04",
+      lineIds: [{ ...line, productId: selected.id, uomId: selected.uomId, plannedQuantity: amount, inputUnitCost: cost }],
     };
   }
   async function save(values: Record<string, unknown>, who = admin): Promise<Doc> {
@@ -133,7 +138,14 @@ try {
   async function full(type: typeof ra, amount: string, cost: string | null, who = admin, selected = product) {
     const draft = await save(input(type, amount, cost, selected), who);
     const scheduled = await act(draft, "programar", who);
-    return act(await actual(scheduled, [amount], who), "confirmar", who);
+    const done = await act(await actual(scheduled, [amount], who), "confirmar", who);
+    if (type.type === "receipt") await shelve(done, who);
+    return done;
+  }
+  /** Purchases and arrivals wait in Recepción; this operator review makes them available. */
+  async function shelve(done: Doc, who = admin) {
+    const place = [la, lb, lc, la2].find(row => row.receiving.id === done.destinationLocationId); assert.ok(place);
+    return review(prisma, { place, who, lines: receivedLines(done) });
   }
   const stock = (locationId: string, productId = product.id) => prisma.inventoryStock.findUniqueOrThrow({ where: { locationId_productId: { locationId, productId } } });
   const cost = (matrixId = root.id, productId = product.id) => prisma.inventoryValuation.findUniqueOrThrow({ where: { matrixId_productId: { matrixId, productId } } });
@@ -160,7 +172,6 @@ try {
     const { verifyLocationHierarchy } = await import("./inventory-location-hierarchy.integration");
     await verifyLocationHierarchy({ connectionString, sql, schema, database, prisma, admin, auxiliary, reader, a, b, root, uom, la, lb });
   };
-  // Current contract. The historical runner below documents the superseded direct-to-stock policy.
   const verifyStorageFlow = async () => {
     const { verifyStorage } = await import("./inventory-storage.integration");
     await verifyStorage({ connectionString, sql, schema, database, prisma, admin, auxiliary, reader, a, b, root, uom, la, lb });
@@ -190,7 +201,7 @@ try {
   else if (process.argv.includes("--replenishment-only")) await verifyReplenishmentFlow();
   else if (process.argv.includes("--storage-only")) await verifyStorageFlow();
   else if (process.argv.includes("--hierarchy-only")) await verifyHierarchyFlow();
-  else if (!process.argv.includes("--historical-contract")) { await verifyReceivingFlow(); await verifyHierarchyFlow(); await verifyStorageFlow(); await verifyFoliosFlow(); await verifyReplenishmentFlow(); await verifyRequestsFlow(); await verifyReplenishmentRequestsFlow(); }
+  else if (!coreScenarios) { await verifyReceivingFlow(); await verifyHierarchyFlow(); await verifyStorageFlow(); await verifyFoliosFlow(); await verifyReplenishmentFlow(); await verifyRequestsFlow(); await verifyReplenishmentRequestsFlow(); }
   else if (process.argv.includes("--completion-only")) await verifyCompletionFlow();
   else if (process.argv.includes("--returns-only")) await verifyReturnFlow();
   else if (process.argv.includes("--quarantine-only")) await verifyQuarantineFlow();
@@ -204,9 +215,15 @@ try {
   assert.equal(await prisma.inventoryStock.count(), 0); assert.equal(await prisma.inventoryMovement.count(), 0);
   first = await act(first, "programar");
   await rejected(first, "confirmar");
-  assert.equal((await stock(la.internal.id)).quantity.toFixed(6), "0.000000"); assert.equal((await stock(la.internal.id)).incoming.toFixed(6), "10.000000");
+  assert.equal((await stock(la.receiving.id)).quantity.toFixed(6), "0.000000"); assert.equal((await stock(la.receiving.id)).incoming.toFixed(6), "10.000000");
   first = await act(await actual(first, ["10"]), "confirmar");
-  assert.equal((await stock(la.internal.id)).quantity.toFixed(6), "10.000000"); assert.equal((await stock(la.internal.id)).incoming.toFixed(6), "0.000000");
+  assert.equal((await stock(la.receiving.id)).quantity.toFixed(6), "10.000000"); assert.equal((await stock(la.receiving.id)).incoming.toFixed(6), "0.000000");
+  // Received goods are valued once, but cannot be delivered until they leave Recepción.
+  const beforeReview = await cost();
+  const unreviewed = await actual(await act(await save(input(da, "1")), "programar"), ["1"]); await rejected(unreviewed, "confirmar"); await act(unreviewed, "cancelar");
+  await shelve(first);
+  assert.equal((await stock(la.receiving.id)).quantity.toFixed(6), "0.000000"); assert.equal((await stock(la.internal.id)).quantity.toFixed(6), "10.000000");
+  assert.equal((await cost()).value.toFixed(12), beforeReview.value.toFixed(12)); assert.equal((await cost()).averageCost.toFixed(12), beforeReview.averageCost.toFixed(12));
   await full(ra, "10", "20"); assert.equal((await cost()).averageCost.toFixed(12), "15.000000000000");
   await full(rb, "10", "30", atB); assert.equal((await cost()).averageCost.toFixed(12), "20.000000000000");
   await full(rc, "2", "5", atC); assert.equal((await cost(root2.id)).averageCost.toFixed(12), "5.000000000000");
@@ -235,8 +252,9 @@ try {
   console.log("✓ No overselling, partial/backorder atomically, no duplicate forecast, overdue/reprogramming, immutable confirmed documents.");
 
   const beforeTransfer = await cost();
-  await full(transfer, "4", null);
-  assert.equal((await stock(la.internal.id)).quantity.toFixed(6), "8.000000"); assert.equal((await stock(la2.internal.id)).quantity.toFixed(6), "4.000000");
+  const crossWarehouse = await full(transfer, "4", null);
+  assert.equal((await stock(la.internal.id)).quantity.toFixed(6), "8.000000"); assert.equal((await stock(la2.receiving.id)).quantity.toFixed(6), "4.000000");
+  await shelve(crossWarehouse); assert.equal((await stock(la2.receiving.id)).quantity.toFixed(6), "0.000000"); assert.equal((await stock(la2.internal.id)).quantity.toFixed(6), "4.000000");
   assert.equal((await cost()).value.toFixed(12), beforeTransfer.value.toFixed(12)); assert.equal((await cost()).quantity.toFixed(6), beforeTransfer.quantity.toFixed(6));
   const duplicateInput = input(da, "6"); duplicateInput.lineIds.push({ ...duplicateInput.lineIds[0] });
   let duplicate = await act(await save(duplicateInput), "programar"); duplicate = await actual(duplicate, ["6", "6"]); await rejected(duplicate, "confirmar");
@@ -580,7 +598,7 @@ try {
   await rejected(roundTrip, "confirmarConteo", manager); await act(roundTrip, "cancelar", auxiliary);
 
   const forecastCount = await counted(await newCount(), ["2"]);
-  const normalPlan = await act(await save(input(ra, "4", "8", countedProduct)), "programar");
+  const normalPlan = await act(await reviewDraft(prisma, { place: la, who: admin, lines: [{ productId: countedProduct.id, uomId: countedProduct.uomId, quantity: "4" }] }), "programar");
   assert.equal((await stock(la.internal.id, countedProduct.id)).physicalVersion, forecastCount.lineIds[0].baseStockVersion);
   await act(forecastCount, "confirmarConteo", manager);
   assert.equal((await stock(la.internal.id, countedProduct.id)).incoming.toFixed(6), "4.000000");
@@ -638,8 +656,9 @@ try {
   assert.equal((await stock(la.internal.id, countedProduct.id)).quantity.toFixed(6), "0.000000");
   assert.equal((await stock(la.internal.id, freeInitial.id)).quantity.toFixed(6), "3.000000");
 
+  await act(await actual(await act(await save(input(ra, "1", "25", raceProduct)), "programar"), ["1"]), "confirmar");
   const countBoundary = await counted(await newCount(raceProduct), ["6"]);
-  const boundaryReceipt = await actual(await act(await save(input(ra, "1", "25", raceProduct)), "programar"), ["1"]);
+  const boundaryReceipt = await actual(await act(await reviewDraft(prisma, { place: la, who: admin, lines: [{ productId: raceProduct.id, uomId: raceProduct.uomId, quantity: "1" }] }), "programar"), ["1"]);
   const beforeBoundaryQuantity = (await stock(la.internal.id, raceProduct.id)).quantity.toFixed(6);
   const countBoundaryResults = await Promise.all([
     operation.action(prisma, manager, { id: countBoundary.id, revision: countBoundary.revision, action: "confirmarConteo" }),
@@ -662,7 +681,7 @@ try {
   const missingDate = await save({ ...countInput(freeInitial), documentDate: null });
   const missingDateActive = await counted(await act(missingDate, "iniciarConteo", manager), ["3"]);
   await rejected(missingDateActive, "confirmarConteo", manager); await act(missingDateActive, "cancelar", manager);
-  console.log("✓ Mixed surplus/shortage/unchanged lines, simultaneous count/receipt ordering, snapshot SQL guards and required date/reason.");
+  console.log("✓ Mixed surplus/shortage/unchanged lines, simultaneous count/placement ordering, snapshot SQL guards and required date/reason.");
 
   const bulkProducts = await prisma.productProduct.createManyAndReturn({ data: Array.from({ length: 50 }, (_, index) => ({ name: `Conteo lote ${index}`, sku: `COUNT-BULK-${index}`, type: "goods" as const, uomId: uom.id })) });
   // A new form can switch from an ordinary operation before its first save;
@@ -678,7 +697,6 @@ try {
   }
   const transfers = modelService("inventory.branchtransfer"), transferLines = modelService("inventory.branchtransferline");
   const transferProduct = await prisma.productProduct.create({ data: { name: "Entre sucursales", sku: "BRANCH-TRANSFER", type: "goods", uomId: uom.id } });
-  const receiveType = await operationType(lb, "transfer");
   // Each operator is assigned only their own branch; no cross-branch assignment is needed.
   const sender = await actor("transfer_sender", "auxiliar"), receiverA = await actor("transfer_receiver", "auxiliar");
   await prisma.companyCoreUserCompanyIdsLink.deleteMany({ where: { source: { recordId: sender.id }, targetId: { not: a.id } } });
@@ -702,12 +720,12 @@ try {
     assert.ok(result.ok, JSON.stringify({ ...result, clientErrors })); return result.values as Doc;
   }
   async function receivePart(record: Doc, amount: string, who = receiver, selected = transferProduct) {
-    return transferAction(record, "recibir", who, { productId: selected.id, quantity: amount, locationId: lb.internal.id, operationTypeId: receiveType.id });
+    return transferAction(record, "recibir", who, { productId: selected.id, quantity: amount });
   }
   let outbound = await saveTransfer(transferInput());
   assert.match(String(outbound.name), /^[^/]+\/[^/]+\/TRF-\d{6}$/);
   assert.equal((await transfers.read(prisma, receiver, outbound.id)).ok, false);
-  assert.equal((await transfers.action(prisma, receiver, { id: outbound.id, revision: outbound.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "1", locationId: lb.internal.id, operationTypeId: receiveType.id } })).ok, false);
+  assert.equal((await transfers.action(prisma, receiver, { id: outbound.id, revision: outbound.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "1" } })).ok, false);
   outbound = await transferAction(outbound, "programar");
   assert.equal(outbound.lineIds[0].incomingQuantity, "10.000000");
   assert.equal((await transfers.read(prisma, receiver, outbound.id)).ok, true);
@@ -727,16 +745,16 @@ try {
   assert.equal((await cost(root.id, transferProduct.id)).value.toFixed(), valuationBefore.value.toFixed());
   assert.equal((await modelService("inventory.stock").read(prisma, receiver, (await stock(transit.id, transferProduct.id)).id)).ok, false);
   assert.equal((await modelService("inventory.location").read(prisma, receiver, transit.id)).ok, false);
-  assert.equal((await transfers.action(prisma, sender, { id: outbound.id, revision: outbound.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "1", locationId: la.internal.id, operationTypeId: transfer.id } })).ok, false);
+  assert.equal((await transfers.action(prisma, sender, { id: outbound.id, revision: outbound.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "1" } })).ok, false);
   assert.equal((await transfers.action(prisma, reader, { id: outbound.id, revision: outbound.revision, action: "enviar", params: { decision: "create" } })).ok, false);
   const sent = outbound;
   outbound = await receivePart(outbound, "8");
   assert.equal(outbound.lineIds[0].incomingQuantity, "2.000000");
   assert.equal(outbound.lineIds[0].transitQuantity, "2.000000");
   assert.equal(outbound.state, "transit");
-  assert.equal((await stock(lb.internal.id, transferProduct.id)).quantity.toFixed(), "8");
+  assert.equal((await stock(lb.receiving.id, transferProduct.id)).quantity.toFixed(), "8");
   assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "2");
-  assert.equal((await transfers.action(prisma, receiver, { id: sent.id, revision: sent.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "2", locationId: lb.internal.id, operationTypeId: receiveType.id } })).ok, false);
+  assert.equal((await transfers.action(prisma, receiver, { id: sent.id, revision: sent.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "2" } })).ok, false);
   await full(ra, "10", "50", admin, transferProduct); // AVCO changes while shipment is in transit.
   const costAtArrival = await cost(root.id, transferProduct.id);
   outbound = await receivePart(outbound, "2");
@@ -770,17 +788,17 @@ try {
   otherShipment = await transferAction(otherShipment, "enviar", sender, { decision: "create" });
   assert.equal(otherShipment.lineIds[0].sentQuantity, "5.000000");
   assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "8");
-  const deniedLarge = await transfers.action(prisma, receiver, { id: partialTransfer.id, revision: partialTransfer.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "4", locationId: lb.internal.id, operationTypeId: receiveType.id } });
+  const deniedLarge = await transfers.action(prisma, receiver, { id: partialTransfer.id, revision: partialTransfer.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "4" } });
   assert.equal(deniedLarge.ok, false);
   assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "8");
-  const receiveRace = await Promise.all([1, 2].map(() => withActor(receiver, () => transfers.action(prisma, receiver, { id: partialTransfer.id, revision: partialTransfer.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "2", locationId: lb.internal.id, operationTypeId: receiveType.id } }))));
+  const receiveRace = await Promise.all([1, 2].map(() => withActor(receiver, () => transfers.action(prisma, receiver, { id: partialTransfer.id, revision: partialTransfer.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "2" } }))));
   assert.equal(receiveRace.filter(result => result.ok).length, 1, JSON.stringify(receiveRace));
   assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "6");
   assert.equal(await prisma.inventoryLocation.count({ where: { companyId: a.id, type: "transit" } }), 1);
   const latestPartial = await transfers.read(prisma, receiver, partialTransfer.id); assert.ok(latestPartial.ok);
   await prisma.accessModelOverride.create({ data: { groupId: "inventory.auxiliar", model: "inventory.operation", read: true, create: false, write: true, unlink: false } });
   const beforeFailedReceipt = await stock(transit.id, transferProduct.id);
-  assert.equal((await transfers.action(prisma, receiver, { id: partialTransfer.id, revision: (latestPartial.values as Doc).revision, action: "recibir", params: { productId: transferProduct.id, quantity: "1", locationId: lb.internal.id, operationTypeId: receiveType.id } })).ok, false);
+  assert.equal((await transfers.action(prisma, receiver, { id: partialTransfer.id, revision: (latestPartial.values as Doc).revision, action: "recibir", params: { productId: transferProduct.id, quantity: "1" } })).ok, false);
   assert.equal((await stock(transit.id, transferProduct.id)).physicalVersion, beforeFailedReceipt.physicalVersion);
   assert.equal((await stock(transit.id, transferProduct.id)).quantity.toFixed(), "6");
   await prisma.accessModelOverride.delete({ where: { groupId_model: { groupId: "inventory.auxiliar", model: "inventory.operation" } } });
@@ -806,7 +824,7 @@ try {
   const transferBulkProducts = await prisma.productProduct.createManyAndReturn({ data: Array.from({ length: 50 }, (_, index) => ({ name: `Traslado lote ${index}`, sku: `TRANSFER-BULK-${index}`, type: "goods" as const, uomId: uom.id })) });
   const batchReceiptInput = input(ra, "1", "1", transferBulkProducts[0]);
   let batchReceipt = await act(await save({ ...batchReceiptInput, lineIds: transferBulkProducts.map(selected => ({ ...batchReceiptInput.lineIds[0], productId: selected.id, uomId: selected.uomId })) }), "programar");
-  batchReceipt = await actual(batchReceipt, Array(50).fill("1")); await act(batchReceipt, "confirmar");
+  batchReceipt = await actual(batchReceipt, Array(50).fill("1")); await shelve(await act(batchReceipt, "confirmar"));
   const batchInput = transferInput("1", transferBulkProducts[0]);
   let batchTransfer = await transferAction(await saveTransfer({ ...batchInput, lineIds: transferBulkProducts.map(selected => ({ ...batchInput.lineIds[0], productId: selected.id, uomId: selected.uomId })) }), "programar");
   batchTransfer = await saveTransfer({ ...batchTransfer, lineIds: batchTransfer.lineIds.map(line => ({ ...line, sendQuantity: "1" })) });
@@ -819,7 +837,7 @@ try {
   const zeroProduct = await prisma.productProduct.create({ data: { name: "Costo cero en tránsito", sku: "TRF-ZERO", type: "goods", uomId: uom.id } });
   const zeroInput = input(ra, "3", "0", zeroProduct);
   let zeroReceipt = await act(await save({ ...zeroInput, lineIds: zeroInput.lineIds.map(line => ({ ...line, costReason: "Entrada gratuita de fixture" })) }), "programar");
-  zeroReceipt = await actual(zeroReceipt, ["3"]); await act(zeroReceipt, "confirmar");
+  zeroReceipt = await actual(zeroReceipt, ["3"]); await shelve(await act(zeroReceipt, "confirmar"));
   let zeroShipment = await transferAction(await saveTransfer(transferInput("2", zeroProduct)), "programar");
   zeroShipment = await saveTransfer({ ...zeroShipment, lineIds: zeroShipment.lineIds.map(line => ({ ...line, sendQuantity: "2" })) });
   zeroShipment = await transferAction(zeroShipment, "enviar", sender, { decision: "create" });
@@ -832,7 +850,7 @@ try {
   fractionShipment = await saveTransfer({ ...fractionShipment, lineIds: fractionShipment.lineIds.map(line => ({ ...line, sendQuantity: "0.123" })) });
   fractionShipment = await transferAction(fractionShipment, "enviar", sender, { decision: "create" });
   const fractionValue = await cost(root.id, fractionProduct.id);
-  assert.equal((await transfers.action(prisma, receiver, { id: fractionShipment.id, revision: fractionShipment.revision, action: "recibir", params: { productId: fractionProduct.id, quantity: "0.0001", locationId: lb.internal.id, operationTypeId: receiveType.id } })).ok, false);
+  assert.equal((await transfers.action(prisma, receiver, { id: fractionShipment.id, revision: fractionShipment.revision, action: "recibir", params: { productId: fractionProduct.id, quantity: "0.0001" } })).ok, false);
   fractionShipment = await receivePart(fractionShipment, "0.120", receiver, fractionProduct);
   fractionShipment = await receivePart(fractionShipment, "0.003", receiver, fractionProduct);
   assert.equal(fractionShipment.state, "completed"); assert.equal((await cost(root.id, fractionProduct.id)).value.toFixed(), fractionValue.value.toFixed());
@@ -951,8 +969,8 @@ try {
   assert.equal((await resolutions.action(prisma, receiver, { id: rejection.id, revision: rejection.revision, action: "reprogramar", params: { date: "2026-12-12T18:00:00.000Z" } })).ok, false);
   rejection = await resolutionAction(rejection, "reprogramar", sender, { date: "2026-12-12T18:00:00.000Z" });
   assert.equal((await resolutions.action(prisma, sender, { id: rejection.id, revision: rejection.revision, action: "cancelar" })).ok, false);
-  assert.equal((await transfers.action(prisma, receiver, { id: returningShipment.id, revision: returningShipment.revision, action: "recibir", params: { productId: returnProduct.id, quantity: "7", locationId: lb.internal.id, operationTypeId: receiveType.id } })).ok, false);
-  const returnParams = { quantity: "1", locationId: la.internal.id, operationTypeId: transfer.id };
+  assert.equal((await transfers.action(prisma, receiver, { id: returningShipment.id, revision: returningShipment.revision, action: "recibir", params: { productId: returnProduct.id, quantity: "7" } })).ok, false);
+  const returnParams = { quantity: "1" };
   assert.equal((await resolutions.action(prisma, receiver, { id: rejection.id, revision: rejection.revision, action: "recibirRetorno", params: returnParams })).ok, false);
   rejection = await resolutionAction(rejection, "recibirRetorno", sender, returnParams);
   assert.equal(rejection.pendingQuantity, "3.000000"); assert.equal(rejection.returnedQuantity, "1.000000");
@@ -968,12 +986,15 @@ try {
   const returnValuation = await cost(root.id, returnProduct.id);
   rejection = await resolutionAction(rejection, "recibirRetorno", sender, { ...returnParams, quantity: "3" });
   assert.equal(rejection.state, "confirmed"); assert.equal(rejection.returnedQuantity, "4.000000");
+  assert.equal((await stock(la.receiving.id, returnProduct.id)).quantity.toFixed(), "4");
+  assert.equal((await stock(la.internal.id, returnProduct.id)).quantity.toFixed(), "0", "Returned goods are not available before their review");
+  await review(prisma, { place: la, who: sender, lines: [{ productId: returnProduct.id, uomId: returnProduct.uomId, quantity: "4" }] });
   assert.equal((await stock(la.internal.id, returnProduct.id)).quantity.toFixed(), "4");
   assert.equal((await cost(root.id, returnProduct.id)).value.toFixed(), returnValuation.value.toFixed());
   returningShipment = await receivePart(await freshTransfer(returningShipment), "6", receiver, returnProduct);
   assert.equal(returningShipment.state, "completed");
   assert.equal((await stock(transit.id, returnProduct.id)).quantity.toFixed(), "0");
-  assert.equal((await stock(lb.internal.id, returnProduct.id)).quantity.toFixed(), "6");
+  assert.equal((await stock(lb.receiving.id, returnProduct.id)).quantity.toFixed(), "6");
   assert.equal((await cost(root.id, returnProduct.id)).value.toFixed(), "250");
   const returnDocument = await prisma.inventoryOperation.findFirstOrThrow({ where: { transitResolutionId: rejection.id, transferStage: "return" } });
   assert.equal((await operation.read(prisma, receiver, returnDocument.id)).ok, false);
@@ -1005,7 +1026,7 @@ try {
   const raceShipment = await ship(raceProduct, "3");
   const raceLoss = await saveResolution(resolutionInput(raceShipment, "loss", "2"));
   const competing = await Promise.all([
-    withActor(receiver, () => transfers.action(prisma, receiver, { id: raceShipment.id, revision: raceShipment.revision, action: "recibir", params: { productId: raceProduct.id, quantity: "2", locationId: lb.internal.id, operationTypeId: receiveType.id } })),
+    withActor(receiver, () => transfers.action(prisma, receiver, { id: raceShipment.id, revision: raceShipment.revision, action: "recibir", params: { productId: raceProduct.id, quantity: "2" } })),
     withActor(admin, () => resolutions.action(prisma, admin, { id: raceLoss.id, revision: raceLoss.revision, action: "confirmarBaja", params: { adjustmentLocationId: adjustmentA.id } })),
   ]);
   assert.equal(competing.filter(result => result.ok).length, 1, JSON.stringify(competing));
@@ -1030,7 +1051,7 @@ try {
   await full(ra, "1", "1", admin, residueProduct);
   const freeInput = input(ra, "2", "0", residueProduct);
   const freeDraft = await save({ ...freeInput, lineIds: freeInput.lineIds.map(line => ({ ...line, costReason: "Mercancía gratuita de fixture" })) });
-  await act(await actual(await act(freeDraft, "programar"), ["2"]), "confirmar");
+  await shelve(await act(await actual(await act(freeDraft, "programar"), ["2"]), "confirmar"));
   let residueShipment = await ship(residueProduct, "3");
   const residueLoss = await resolutionAction(await saveResolution(resolutionInput(residueShipment, "loss", "3")), "confirmarBaja", admin, { adjustmentLocationId: adjustmentA.id });
   assert.equal((await cost(root.id, residueProduct.id)).quantity.toFixed(), "0");
@@ -1065,7 +1086,7 @@ try {
   await verifyCompletionFlow();
   // Run after predecessor-migration rehearsals: this fixture adds real quarantine facts.
   // One arrival, one immutable document, with exactly the quantities explicitly supplied.
-  const arrivalParams = (items: { productId: string; quantity: string }[], extra: Record<string, unknown> = {}) => ({ operationTypeId: receiveType.id, locationId: lb.internal.id, destination: "internal", items: JSON.stringify(items), ...extra });
+  const arrivalParams = (items: { productId: string; quantity: string }[], extra: Record<string, unknown> = {}) => ({ items: JSON.stringify(items), ...extra });
   const batchCosts = await prisma.inventoryValuation.findMany({ where: { productId: { in: transferBulkProducts.map(row => row.id) } }, orderBy: { productId: "asc" }, select: { productId: true, quantity: true, value: true, averageCost: true } });
   const arrivalStarted = performance.now();
   batchTransfer = await transferAction(batchTransfer, "recibirLlegada", receiver, arrivalParams(transferBulkProducts.map(row => ({ productId: row.id, quantity: "1" }))));
@@ -1090,13 +1111,14 @@ try {
   const oneEach = arrivalProducts.map(row => ({ productId: row.id, quantity: "1" }));
   for (const [items, who, extra] of [
     [oneEach, sender, {}], [oneEach, { ...reader, company: receiver.company }, {}],
-    [oneEach, receiver, { locationId: la.internal.id }], [oneEach, receiver, { operationTypeId: transfer.id }],
+    // The destination is always the warehouse Recepción: the superseded routing parameters are refused.
+    [oneEach, receiver, { locationId: lb.internal.id }], [oneEach, receiver, { operationTypeId: transfer.id }],
     [[], receiver, {}], [Array.from({ length: 51 }, (_, index) => ({ productId: `fake-${index}`, quantity: "1" })), receiver, {}],
     [[oneEach[0], oneEach[0]], receiver, {}], [[{ productId: transferProduct.id, quantity: "1" }], receiver, {}],
     [[{ ...oneEach[0], quantity: "-1" }], receiver, {}], [[{ ...oneEach[0], quantity: "0.1" }], receiver, {}],
     [[oneEach[0], { ...oneEach[1], quantity: "4" }], receiver, {}],
     [oneEach.map(row => ({ ...row, quantity: "0" })), receiver, {}],
-    [oneEach, receiver, { destination: "quarantine", locationId: null, reason: "" }],
+    [oneEach, receiver, { destination: "quarantine", reason: "Directo a cuarentena" }],
   ] as const) assert.equal((await arrivalAttempt([...items], who, extra)).ok, false);
   assert.deepEqual(await physicalSnapshot(), beforeBatchArrival); assert.equal(await arrived(), 0);
 
@@ -1118,13 +1140,13 @@ try {
   assert.equal(arrivalRace.filter(result => result.ok).length, 1, JSON.stringify(arrivalRace));
   const afterRace = await transfers.read(prisma, receiver, multi.id); assert.ok(afterRace.ok); multi = afterRace.values as Doc;
   assert.equal(await arrived(), 2);
-  multi = await transferAction(multi, "recibirLlegada", receiver, arrivalParams([{ ...oneEach[0], quantity: "1" }], { destination: "quarantine", locationId: null, reason: "Llegada dañada de fixture" }));
-  const quarantineArrival = await prisma.inventoryOperation.findFirstOrThrow({ where: { branchTransferKey: multi.id, quarantineReason: "Llegada dañada de fixture" }, include: { destinationLocation: true } });
+  multi = await transferAction(multi, "recibirLlegada", receiver, arrivalParams([oneEach[0]]));
+  const damagedArrival = await review(prisma, { place: lb, who: receiver, quarantineReason: "Llegada dañada de fixture", lines: [{ productId: arrivalProducts[0].id, uomId: arrivalProducts[0].uomId, quantity: "1" }] });
+  const quarantineArrival = await prisma.inventoryOperation.findUniqueOrThrow({ where: { id: damagedArrival.id }, include: { destinationLocation: true } });
   assert.equal(quarantineArrival.destinationLocation?.type, "quarantine"); assert.equal(await prisma.inventoryOperationline.count({ where: { operationId: quarantineArrival.id } }), 1);
   multi = await receivePart(multi, "2", receiver, arrivalProducts[1]);
   assert.equal(multi.state, "completed"); assert.equal(await arrived(), 4);
-  console.log("✓ Arrival validation, zero/omitted remainders, partials, full rollback, concurrent double consumption, quarantine and individual receipt compatibility.");
-  await verifyReceivingFlow();
+  console.log("✓ Arrival validation, zero/omitted remainders, partials, full rollback, concurrent double consumption, quarantine review and individual receipt compatibility.");
   }
 } finally {
   await shared?.$disconnect(); await prisma.$disconnect();

@@ -861,7 +861,11 @@ no convierte esos flujos en operaciones habilitadas.
 `test:inventory` comprueba aritmética exacta y guardas de documentos.
 `test:inventory:integration` crea un esquema PostgreSQL aislado, carga estructura
 actual y CHECKs preparados, verifica flujo, permisos, rollback y concurrencia y
-lo elimina al terminar. No carga datos en el ERP. Aplicación real de migración y
+lo elimina al terminar. No carga datos en el ERP. Desde el 2026-12-18 ejecuta
+dos esquemas: políticas vigentes (Recepción, jerarquía, almacenamiento, folios,
+reabastecimiento y solicitudes) y escenarios operativos (AVCO, aperturas, conteos,
+traslados/incidencias, cuarentena, devoluciones y bajas), éstos también solos con
+`test:inventory:core:integration`. Aplicación real de migración y
 revisión del navegador se registran por separado en continuidad.
 Envío/recepción de tránsito implementados y activados en desarrollo Windows según
 continuidad; no asumir activación en otras bases.

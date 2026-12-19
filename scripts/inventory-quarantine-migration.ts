@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { Client } from "pg";
+import { applyLaterLocationTypes, cloneFixtureTable } from "./inventory-rehearsal";
 import { applyReturnMigrations, removeReturnSurface } from "./inventory-return-migration";
 
 /** Remove the unused new surface only in an empty, owned migration-test schema. */
@@ -41,7 +42,7 @@ export async function rehearseQuarantineMigration(connectionString: string, fixt
     await db.connect(); await db.query(`CREATE SCHEMA "${schema}"`); created = true;
     await db.query(`SET search_path TO "${schema}"`); await db.query(createSql);
     await removeQuarantineSurface(db); await db.query(checks);
-    for (const table of tables) await db.query(`INSERT INTO "${table}" SELECT (json_populate_record(NULL::"${table}", row_to_json(src))).* FROM "${fixtureSchema}"."${table}" src`);
+    for (const table of tables) await cloneFixtureTable(db, table, fixtureSchema);
     const snapshot = async () => {
       const rows = [];
       for (const table of tables) rows.push((await db.query(`SELECT to_jsonb(t) - ARRAY['quarantine_reason','destination_kind','stock_return_id','physical_presence_confirmed','recovery_of_movement_id']::text[] AS row FROM "${table}" t ORDER BY id`)).rows);
@@ -56,6 +57,7 @@ export async function rehearseQuarantineMigration(connectionString: string, fixt
     }
     assert.equal((await db.query("SELECT count(*)::int AS n FROM inventory_location WHERE type = 'quarantine'")).rows[0].n, 0);
     assert.equal((await db.query("SELECT count(*)::int AS n FROM inventory_operationline WHERE destination_kind <> 'internal'")).rows[0].n, 0);
+    await applyLaterLocationTypes(db);
     const url = new URL(connectionString); url.searchParams.set("schema", schema);
     const diff = spawnSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "diff", "--config", "prisma7.config.ts", "--from-config-datasource", "--to-schema", "prisma/models", "--exit-code"], { encoding: "utf8", env: { ...process.env, DATABASE_URL: url.toString() } });
     assert.equal(diff.status, 0, `${diff.stdout}\n${diff.stderr}`);

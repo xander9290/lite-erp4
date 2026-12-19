@@ -98,14 +98,17 @@ export async function updateForecast(record: Record<string, unknown>, context: M
 }
 
 async function pendingDocument(record: OperationData, context: ActionContext) {
+  // Dynamic import avoids a model/registry initialization cycle; the caller's tx is retained.
+  const { modelService, getModuleModel } = await import("@/lib/modules/registry");
+  // Model defaults keep new line fields valid; only the remaining plan is carried over.
+  const defaults: Record<string, unknown> = { ...getModuleModel("inventory.operationline")!.entry.contract.createDefaults() };
+  delete defaults.operationId;
   const lines = record.lineIds.flatMap(line => {
     const remaining = quantity(line.plannedQuantity) - quantity(line.doneQuantity);
-    return remaining > 0n ? [{ branchTransferLineKey: null, recoveryOfMovementId: null, productId: line.productId, uomId: line.uomId, plannedQuantity: decimal(remaining, 6, 24), doneQuantity: "0", destinationKind: line.destinationKind ?? "internal", inputUnitCost: line.inputUnitCost, costReason: line.costReason, baseQuantity: null, baseStockVersion: null, countedQuantity: null }] : [];
+    return remaining > 0n ? [{ ...defaults, productId: line.productId, uomId: line.uomId, plannedQuantity: decimal(remaining, 6, 24), destinationKind: line.destinationKind ?? "internal", inputUnitCost: line.inputUnitCost, costReason: line.costReason }] : [];
   });
   if (!lines.length) return;
   // Reuse the complete authorized document pipeline, including children, audit and sequence.
-  // Dynamic import avoids a model/registry initialization cycle; the caller's tx is retained.
-  const { modelService } = await import("@/lib/modules/registry");
   const { id, revision, name, confirmedAt, lineIds, ...header } = record;
   void revision; void name; void confirmedAt; void lineIds;
   await nestedWrite(context.tx, "InventoryOperation", () => modelService("inventory.operation").transaction.persist(context.tx, context.actor, {

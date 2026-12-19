@@ -82,14 +82,25 @@ terminado y autoriza commit/push a `dev/inventory`. Regresión vigente
 almacenamiento, folios, reabastecimiento, solicitudes y concurrencia de esos flujos.
 Los esquemas temporales se eliminaron.
 
-**Hueco de cobertura conocido:** ese comando no ejecuta los escenarios amplios de
+**Regresión ampliada (2026-12-18, Mac):** los escenarios amplios de
 ventas/AVCO, aperturas, conteos, traslados/incidencias, cuarentena, devoluciones y
-bajas/correcciones. Siguen tras `--historical-contract`, escritos antes de la
-recepción obligatoria; ejecutados el 2026-12-18 fallan al preparar datos (sin
-Recepción activa, `putawayOfId` ausente o comparación con esquema antiguo). No
-evidencian un defecto del ERP, pero tampoco sirven como comprobación vigente.
-Pendiente recomendado antes de producción: adaptarlos a las reglas actuales e
-incluirlos en la regresión predeterminada, conservando sus aserciones de negocio.
+bajas/correcciones se adaptaron a la Recepción obligatoria y ya forman parte de
+`npm run test:inventory:integration`; solos, con `test:inventory:core:integration`.
+Se retiró `--historical-contract`. Conservan sus aserciones de negocio: la mercancía
+se revisa desde Recepción con documentos reales (`scripts/inventory-review.ts`).
+Los casos de clasificar apta/cuarentena al recibir, política sustituida, ahora
+comprueban la revisión posterior. Los ensayos de migraciones reproducen también
+las posteriores. Comando completo, 26 unitarias, TypeScript y lint focalizado
+aprobados; sin esquemas temporales restantes.
+
+**Defecto encontrado y corregido:** desde las reglas de almacenamiento del
+2026-12-13, confirmar parcialmente una compra, entrega o traslado interno creando
+pendiente era rechazado siempre; la transacción revertía, sin documentos ni saldos
+parciales. `pendingDocument` (`lib/ledger.ts`) armaba las líneas sin los campos de
+acomodo; ahora parte de los valores del modelo. Sin SQL. Los pendientes de traslados
+entre sucursales no estaban afectados. Cubierto por la regresión y
+confirmado por el usuario en navegador el 2026-12-18 («listo, funciona»). El commit `44ecd8c` contiene el defecto: no llevarlo a otra máquina o
+producción sin esta corrección.
 
 **Otros pendientes diferidos, sin prioridad nueva por este guardado:**
 
