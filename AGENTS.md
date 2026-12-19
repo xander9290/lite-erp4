@@ -22,6 +22,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   como fuente oficial de existencias y movimientos. Es un criterio de seguimiento
   del proyecto, sin automatización periódica ni implementación solicitada ahora.
 
+- Pruebas a cargo del usuario (2026-12-18): el agente sólo implementa; el usuario
+  ejecuta todas las pruebas, automáticas y en navegador, también de backend. El
+  agente no ejecuta unitarias, integraciones, TypeScript, lint ni builds salvo
+  petición expresa; al terminar indica qué probar: comandos exactos, pasos en
+  navegador y resultado esperado. Sigue escribiendo/adaptando pruebas cuando el
+  cambio lo requiera y declara lo no verificado hasta que el usuario confirme.
+  Sustituye lo relativo a verificaciones del acuerdo del 2026-12-12 siguiente;
+  SQL, commit, push y producción conservan su autorización separada.
+
 - Trabajo de frontend (2026-12-12): por decisión del usuario, el agente implementa
   los cambios y el usuario realiza las pruebas y comprobaciones en el navegador
   para reducir uso y tokens. No abrir/controlar el navegador ni repetir pruebas
