@@ -65,6 +65,48 @@ Comprobado al retomar ese día: 142 migraciones al día en `liteerp4_dev`, TypeS
 y 26 pruebas unitarias de Inventario aprobados, y servidor dev iniciado. Sin repetir
 integraciones.
 
+**Estilo de campos (2026-12-19), sin comprobar:** preferencia por usuario/navegador en
+Ajustes → Apariencia (Clásico predeterminado, Subrayado, Rejilla tipo ficha de propiedades)
+con vista previa; `field-style.ts`, `UserTheme` (`data-field-style` en html),
+`AppearanceSettings` y `src/app/form-fields.css`. Sin SQL ni pruebas del agente.
+[Contrato](apariencia-litera.md#estilo-de-campos-2026-12-19).
+
+**Spacelab, Darkly, Superhero, Flatly y Cyborg con tratamiento propio (2026-12-19), sin
+comprobar:** una hoja aislada por plantilla (`src/app/*-theme.css`) y descripciones del
+catálogo; las ocho plantillas tienen ya tratamiento estructural. Sin SQL, TypeScript,
+lint, build, navegador, commit ni push; CSS no compilado desde el agente. Pendiente:
+revisión del usuario en cada plantilla y modo. [Guía](apariencia-litera.md).
+
+**One2many como hoja de cálculo (2026-12-19), sin comprobar:** `src/app/o2m-grid.css` y
+atributos `data-o2m-*` en FieldOne2many: rejilla tipo Excel independiente de la
+plantilla, controles invisibles, marco en la celda con foco, error en rojo, iconos sólo
+en la fila activa; apilado móvil sin cambios. Afecta a todas las líneas del ERP
+(inventario, compras, etc.). Sin SQL ni pruebas del agente.
+[Contrato](apariencia-litera.md#contratos-conservados).
+
+**Corrección visual en la orden de compra (2026-12-19), sin comprobar:** la tabla de
+líneas no declaraba anchos y, con `table-fixed`, Producto quedaba angosto y su lista de
+sugerencias partía el texto por letra (reportado por el usuario con Versa; no lo causa la
+plantilla). OrderForm declara anchos porcentuales en las columnas y Producto toma el
+espacio restante. `RelationDropdown` (compartido) tiene ancho mínimo de 18rem, limitado
+al viewport, para cualquier Many2one en celdas angostas. Sin SQL ni pruebas del agente.
+
+**Versa con tratamiento propio (2026-12-19), implementado sin comprobar:** hoja aislada
+`src/app/versa-theme.css` (monocromo de alto contraste: filete de tinta, marcos finos,
+pestañas segmentadas, sombras duras, botones/iconos/menús que se invierten) y descripción
+del catálogo. Sin SQL, TypeScript, lint, build, navegador, commit ni push; CSS no
+compilado desde el agente. Pendiente: revisión del usuario en claro/oscuro.
+[Guía](apariencia-litera.md).
+
+**Litera con tratamiento propio (2026-12-19), aspecto aprobado por el usuario
+(«te quedó espectacular»; aprobación general, sin detalle por pantalla o modo):** hoja
+aislada `src/app/litera-theme.css` (barra blanca con filete azul, serif de sistema en
+títulos, hojas con sombra, pestañas píldora, iconos circulares, tablas en versalitas)
+y descripción del catálogo. Litera es predeterminada: afecta a todos los usuarios sin
+selección. Sin SQL, TypeScript, lint, build, navegador, commit ni push; en Windows no
+se compiló el CSS desde el agente.
+[Guía](apariencia-litera.md).
+
 **Zephyr, implementada y con aspecto aprobado por el usuario el 2026-12-18
 (aprobación general, sin detalle por pantalla o modo):** plantilla clara/oscura con cabecera azul, hojas elevadas, cajón de iconos
 de color y tratamiento propio de tablas, pestañas, formularios y diálogos, aislada en

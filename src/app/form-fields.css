@@ -1,0 +1,119 @@
+/* Field style preference (Ajustes → Apariencia), independent from the template.
+   data-field-style on <html> (UserTheme) or on a preview: classic | underline | grid.
+   classic has no rules: fields keep the template's controls.
+   Excluded everywhere: One2many cells (td, shared o2m-grid), image fields
+   (role=group), the statebar widget and the header widget (h1).
+   Donut scopes stop at a nested preview of another field style. Selectors carry
+   enough specificity to win over template sheets, without !important. Colors come
+   from the local theme tokens, resolved on each group/field. */
+@layer utilities {
+  /* Grid: form groups as a property sheet, label and value in cells. */
+  @scope ([data-field-style="grid"]) to ([data-field-style]:not([data-field-style="grid"])) {
+    [data-slot="form-group"] {
+      --form-layout-gap: 0;
+      --form-block-gap: 0;
+      --fg-line: color-mix(in srgb, var(--color-base-content) 13%, var(--color-base-100));
+      --fg-head: color-mix(in srgb, var(--color-base-content) 5%, var(--color-base-100));
+      gap: 0;
+      padding: 0;
+      border-color: var(--fg-line);
+      border-radius: .45rem;
+    }
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)) {
+      gap: 0;
+      align-items: stretch;
+      min-height: 2.25rem;
+      border-bottom: 1px solid var(--fg-line);
+    }
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)):last-child { border-bottom: 0; }
+    [data-slot="form-group"] [data-form-field].grid:not(td *) { grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); }
+
+    /* Label cell */
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has(> h1)) > .label {
+      display: flex;
+      align-items: center;
+      align-self: stretch;
+      margin: 0;
+      padding: .35rem .6rem;
+      background-color: var(--fg-head);
+      color: color-mix(in srgb, var(--color-base-content) 78%, transparent);
+      font-size: .8rem;
+      transition: background-color .12s ease;
+    }
+    [data-slot="form-group"] [data-form-field].grid:not(td *) > .label { border-right: 1px solid var(--fg-line); }
+    [data-slot="form-group"] [data-form-field].flex:not(td *, [role="group"], :has([data-o2m-grid])) > .label { border-bottom: 1px solid var(--fg-line); }
+    /* Round the corners the group cannot clip (relation dropdowns must escape it). */
+    [data-slot="form-group"] > [data-form-field].grid:first-of-type > .label { border-top-left-radius: .4rem; }
+    [data-slot="form-group"] > [data-form-field].grid:last-child > .label { border-bottom-left-radius: .4rem; }
+
+    /* Value cell: controls are invisible; the cell is the frame. */
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)) > :not(.label) {
+      align-self: stretch;
+      align-content: center;
+      min-width: 0;
+      transition: box-shadow .12s ease, background-color .12s ease;
+    }
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)) > :not(.label):not(:has(.input, .select, .textarea)) { padding-inline: .6rem; }
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)) :is(.input, .select, .textarea),
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)) :is(.input, .select, .textarea):is(:hover, :focus, :focus-within, :disabled, [aria-invalid="true"]) {
+      padding-left: .6rem;
+      border-color: transparent;
+      border-radius: 0;
+      background-color: transparent;
+      box-shadow: none;
+      outline: none;
+    }
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)) > :not(.label) > p { padding: 0 .6rem .35rem; }
+
+    /* Read-only cells look locked, like protected spreadsheet cells. */
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)) > :not(.label):has(:is(.input, .select, .textarea):disabled, output) {
+      background-color: color-mix(in srgb, var(--color-base-200) 60%, transparent);
+    }
+    /* Focused cell gets the selection frame; its label lights up. */
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)) > :not(.label):focus-within {
+      background-color: var(--color-base-100);
+      box-shadow: inset 0 0 0 2px var(--color-primary);
+    }
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has(> h1)):focus-within > .label {
+      background-color: color-mix(in srgb, var(--color-primary) 14%, var(--color-base-100));
+      color: var(--color-base-content);
+    }
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)) > :not(.label):has([aria-invalid="true"]) {
+      background-color: color-mix(in srgb, var(--color-error) 8%, var(--color-base-100));
+      box-shadow: inset 0 0 0 2px var(--color-error);
+    }
+    /* Search/clear buttons show on the field being worked on; still focusable. */
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)) > :not(.label) .btn-ghost { transition: opacity .12s ease; }
+    [data-slot="form-group"] [data-form-field]:not(td *, [role="group"], [data-form-widget="statebar"], :has([data-o2m-grid]), :has(> h1)):not(:hover, :focus-within) > :not(.label) .btn-ghost { opacity: 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+      [data-slot="form-group"] [data-form-field] > *, [data-slot="form-group"] [data-form-field] .btn-ghost { transition: none; }
+    }
+  }
+
+  /* Underline: a single bottom rule per control, anywhere a form field is used. */
+  @scope ([data-field-style="underline"]) to ([data-field-style]:not([data-field-style="underline"])) {
+    [data-form-field]:not(td *) :is(.input, .select) {
+      --fu-rule: color-mix(in srgb, var(--color-base-content) 38%, var(--color-base-100));
+      padding-left: .25rem;
+      border-width: 0 0 1px;
+      border-color: var(--fu-rule);
+      border-radius: 0;
+      background-color: transparent;
+      box-shadow: none;
+    }
+    [data-form-field]:not(td *) :is(.input, .select):hover { border-bottom-color: color-mix(in srgb, var(--color-base-content) 65%, var(--color-base-100)); }
+    [data-form-field]:not(td *) :is(.input, .select):is(:focus, :focus-within) {
+      border-bottom-color: var(--color-primary);
+      outline: none;
+      box-shadow: inset 0 -1px 0 var(--color-primary);
+    }
+    [data-form-field]:not(td *) :is(.input, .select)[aria-invalid="true"] { border-bottom-color: var(--color-error); }
+    [data-form-field]:not(td *) :is(.input, .select)[aria-invalid="true"]:is(:focus, :focus-within) { box-shadow: inset 0 -1px 0 var(--color-error); }
+    [data-form-field]:not(td *) :is(.input, .select):disabled,
+    fieldset:disabled [data-form-field]:not(td *) :is(.input, .select) {
+      border-bottom-style: dashed;
+      background-color: transparent;
+    }
+  }
+}

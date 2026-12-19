@@ -1,6 +1,15 @@
 @import "tailwindcss";
 @import "./litera.css";
 @import "./zephyr.css";
+@import "./litera-theme.css";
+@import "./versa-theme.css";
+@import "./spacelab-theme.css";
+@import "./darkly-theme.css";
+@import "./superhero-theme.css";
+@import "./flatly-theme.css";
+@import "./cyborg-theme.css";
+@import "./o2m-grid.css";
+@import "./form-fields.css";
 @plugin "daisyui" {
   themes: false;
 }

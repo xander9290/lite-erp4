@@ -1,0 +1,151 @@
+/* Versa: monochrome, high-contrast component treatment for the ERP, no Bootstrap
+   or remote fonts. "Ink" is the theme primary: black in versa, white in versa-dark,
+   so every rule inverts with the mode. Semantic colors (badges, errors) keep theirs.
+   Donut scope: rules apply inside a Versa theme and stop at any nested preview of
+   another template. Scoped rules win ties against plain utilities by proximity;
+   state/variant utilities (errors, One2many cells, focus) remain authoritative.
+   Without @scope support only the palette and the shared base apply. */
+@layer utilities {
+  @scope ([data-theme^="versa"]) to ([data-theme]:not([data-theme^="versa"])) {
+    :scope {
+      --versa-ink: var(--color-primary);
+      --versa-paper: var(--color-primary-content);
+      --versa-rule: color-mix(in srgb, var(--color-base-content) 14%, var(--color-base-100));
+      /* Hard offset shadows, like a print proof. */
+      --versa-hard: color-mix(in srgb, var(--color-base-content) 16%, transparent);
+      --versa-font: Inter, "Helvetica Neue", Helvetica, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      font-family: var(--versa-font);
+    }
+    :scope:is([data-theme="versa-dark"]) { --versa-hard: rgb(0 0 0 / .75); }
+
+    /* Shell: paper masthead closed by a heavy ink rule over a grey canvas. */
+    :scope > body { font-family: var(--versa-font); background-color: var(--color-base-200); }
+    [data-slot="app-header"] {
+      border-bottom: 2px solid var(--versa-ink);
+      border-radius: 0;
+      background-color: var(--color-base-100);
+    }
+    [data-slot="app-header"] > a:first-child {
+      gap: .5rem;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    [data-slot="app-header"] > a:first-child::before {
+      content: "";
+      width: .7rem;
+      height: .7rem;
+      background-color: var(--versa-ink);
+    }
+    [data-slot="app-main"] { background-color: transparent; }
+    [data-slot="app-main"] h1 { font-weight: 800; letter-spacing: -.02em; }
+    [data-slot="preview-bar"] { border-bottom: 2px solid var(--versa-ink); }
+
+    /* Sheets: hairline frames, no blur shadows. */
+    .card { border-color: var(--versa-rule); box-shadow: none; }
+    [data-slot="header"] { background-color: var(--color-base-100); background-image: none; }
+    [data-slot="footer"], .card > footer { background-color: var(--color-base-200); }
+
+    /* The current breadcrumb reads as a heavy page title. */
+    [data-slot="breadcrumbs"] [aria-current="page"] {
+      color: var(--color-base-content);
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -.015em;
+      line-height: 1.3;
+    }
+
+    /* Menus: framed, hard shadow, items invert on hover. */
+    .dropdown-content { border-color: var(--versa-ink); box-shadow: 4px 4px 0 var(--versa-hard); }
+    .dropdown-content :is(a, button):not(.btn) { border-radius: .35rem; }
+    .dropdown-content :is(a, button):not(.btn):hover { background-color: var(--versa-ink); color: var(--versa-paper); }
+
+    /* Application drawer: monochrome outlined squares that invert on hover. */
+    [data-slot="app-tile"] [data-slot="app-tile-icon"] {
+      border: 1.5px solid var(--versa-ink);
+      border-radius: .75rem;
+      background-color: var(--color-base-100);
+      color: var(--versa-ink);
+      box-shadow: 3px 3px 0 var(--versa-hard);
+    }
+    [data-slot="app-tile"]:hover [data-slot="app-tile-icon"] {
+      background-color: var(--versa-ink);
+      color: var(--versa-paper);
+      box-shadow: 5px 5px 0 var(--versa-hard);
+    }
+
+    /* Forms: framed groups with tracked uppercase rubrics. */
+    form [data-slot="body"] { background-color: var(--color-base-200); }
+    [data-slot="form-group"], [data-slot="notebook"] {
+      border-color: var(--versa-rule);
+      border-radius: .75rem;
+      background-color: var(--color-base-100);
+    }
+    [data-slot="form-group-legend"] {
+      padding: .1rem .55rem;
+      border-radius: .3rem;
+      background-color: var(--versa-ink);
+      color: var(--versa-paper);
+      font-size: .66rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    /* Notebook tabs as a segmented control. */
+    .tabs-border .tab::before { display: none; }
+    .tabs-border .tab {
+      height: 2.1rem;
+      margin-block: .45rem;
+      margin-inline-end: .35rem;
+      border: 1px solid var(--versa-rule);
+      border-radius: .45rem;
+      background-color: var(--color-base-100);
+      font-weight: 600;
+    }
+    .tabs-border .tab:not(.tab-active):hover { border-color: var(--versa-ink); }
+    .tabs-border .tab-active { border-color: var(--versa-ink); background-color: var(--versa-ink); color: var(--versa-paper); }
+
+    /* Buttons: solid ink that turns to outline on hover. */
+    .btn { font-weight: 600; letter-spacing: .01em; }
+    .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-link) { border-color: var(--versa-ink); }
+    .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-link, :disabled):hover {
+      background-color: var(--color-base-100);
+      color: var(--versa-ink);
+    }
+    .btn-soft:not(.btn-primary, .btn-secondary, .btn-accent, .btn-info, .btn-success, .btn-warning, .btn-error) {
+      border-color: var(--versa-rule);
+      background-color: var(--color-base-100);
+    }
+    .btn-soft:not(.btn-primary, .btn-secondary, .btn-accent, .btn-info, .btn-success, .btn-warning, .btn-error):hover { border-color: var(--versa-ink); }
+
+    /* Crisp ink focus outside table cells; One2many cells keep the shared outline. */
+    :is(.input:focus, .input:focus-within, .select:focus, .textarea:focus):not(td *) {
+      border-color: var(--versa-ink);
+      outline: 2px solid var(--versa-ink);
+      outline-offset: 2px;
+    }
+    :is(.input, .select, .textarea)[aria-invalid="true"]:is(:focus, :focus-within):not(td *) {
+      border-color: var(--color-error);
+      outline-color: var(--color-error);
+    }
+    .badge { font-weight: 600; letter-spacing: .02em; }
+
+    /* Lists. One2many (role=table) keeps its compact cells and mixed-case headings. */
+    .table:not([role="table"]) thead { background-color: var(--color-base-100); background-image: none; }
+    .table:not([role="table"]) thead th {
+      border-bottom: 2px solid var(--versa-ink);
+      color: var(--color-base-content);
+      font-size: .66rem;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .table tbody tr:is(:hover, [aria-selected="true"]) { background-color: var(--color-base-200); }
+    .table:not([role="table"]) tbody tr:is(:hover, [aria-selected="true"]) > td:first-child { box-shadow: inset 3px 0 0 var(--versa-ink); }
+
+    /* Dialogs: framed sheet with a hard shadow. */
+    .modal-box { border: 1.5px solid var(--versa-ink); border-radius: .75rem; box-shadow: 8px 8px 0 var(--versa-hard); }
+    .modal-box :is(h2, h3):first-of-type { font-weight: 800; letter-spacing: -.015em; }
+  }
+}

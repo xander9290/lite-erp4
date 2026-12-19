@@ -1,0 +1,158 @@
+/* Litera: editorial component treatment for the ERP, no Bootstrap or remote fonts.
+   Litera keeps the theme IDs corporate (light) and dark. litera.css is the shared
+   base of every template; these rules are exclusive to Litera.
+   Donut scope: rules apply inside a Litera theme and stop at any nested preview of
+   another template. Scoped rules win ties against plain utilities by proximity;
+   state/variant utilities (errors, One2many cells, focus) remain authoritative.
+   Without @scope support only the palette and the shared base apply. */
+@layer utilities {
+  @scope (:is([data-theme="corporate"], [data-theme="dark"])) to ([data-theme]:not([data-theme="corporate"], [data-theme="dark"])) {
+    :scope {
+      /* System serif only: nothing is downloaded. */
+      --litera-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, Cambria, "Times New Roman", serif;
+      --litera-sheet: 0 1px 2px rgb(23 35 60 / .06), 0 8px 24px -12px rgb(23 35 60 / .22);
+      --litera-lift: 0 2px 4px rgb(23 35 60 / .08), 0 14px 32px -14px rgb(23 35 60 / .3);
+      --litera-ring: 0 0 0 4px color-mix(in srgb, var(--color-primary) 20%, transparent);
+      /* Drawer palette, darkened for 3:1 icon contrast on its light tint. */
+      --litera-tile-1: #326bca; --litera-tile-2: #0a8a5a; --litera-tile-3: #0e7f91;
+      --litera-tile-4: #a8620a; --litera-tile-5: #c0392b; --litera-tile-6: #6f42c1;
+      --litera-tile-ink: #fff;
+    }
+    :scope:is([data-theme="dark"]) {
+      --litera-sheet: 0 1px 2px rgb(0 0 0 / .3), 0 10px 26px -12px rgb(0 0 0 / .6);
+      --litera-lift: 0 2px 4px rgb(0 0 0 / .35), 0 16px 34px -14px rgb(0 0 0 / .7);
+      --litera-tile-1: #9cbeff; --litera-tile-2: #79d9b0; --litera-tile-3: #79d3e4;
+      --litera-tile-4: #ebc878; --litera-tile-5: #ffb1ac; --litera-tile-6: #c9b3ff;
+      --litera-tile-ink: #171d27;
+    }
+
+    /* Shell: white masthead with a primary rule over a tinted canvas of sheets. */
+    :scope > body { background-color: var(--color-base-200); }
+    [data-slot="app-header"] {
+      border-top: 3px solid var(--color-primary);
+      border-bottom: 1px solid var(--color-base-300);
+      border-radius: 0 0 .65rem .65rem;
+      background-color: var(--color-base-100);
+      box-shadow: var(--litera-sheet);
+    }
+    [data-slot="app-header"] > a:first-child {
+      color: var(--color-primary);
+      font-family: var(--litera-serif);
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: .01em;
+    }
+    [data-slot="app-main"] { background-color: transparent; }
+    [data-slot="app-main"] h1 { font-family: var(--litera-serif); letter-spacing: .005em; }
+    [data-slot="preview-bar"] { border-bottom: 2px solid var(--color-primary); }
+
+    /* Sheets */
+    .card { border-color: color-mix(in srgb, var(--color-base-300) 80%, transparent); box-shadow: var(--litera-sheet); }
+    [data-slot="header"] { background-color: var(--color-base-100); background-image: none; }
+    [data-slot="footer"], .card > footer { background-color: color-mix(in srgb, var(--color-base-200) 70%, var(--color-base-100)); }
+
+    /* The current breadcrumb reads as the page title. */
+    [data-slot="breadcrumbs"] [aria-current="page"] {
+      color: var(--color-base-content);
+      font-family: var(--litera-serif);
+      font-size: 1.12rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    /* Menus */
+    .dropdown-content { border-radius: .75rem; box-shadow: var(--litera-lift); }
+    .dropdown-content :is(a, button):not(.btn) { border-radius: 2rem; }
+    .dropdown-content :is(a, button):not(.btn):hover {
+      background-color: color-mix(in srgb, var(--color-primary) 10%, var(--color-base-100));
+      color: var(--color-primary);
+    }
+
+    /* Application drawer: round tinted icons that fill with color on hover. */
+    [data-slot="app-tile"] { --tile: var(--litera-tile-1); }
+    [data-slot="app-tile"]:nth-child(6n + 2) { --tile: var(--litera-tile-2); }
+    [data-slot="app-tile"]:nth-child(6n + 3) { --tile: var(--litera-tile-3); }
+    [data-slot="app-tile"]:nth-child(6n + 4) { --tile: var(--litera-tile-4); }
+    [data-slot="app-tile"]:nth-child(6n + 5) { --tile: var(--litera-tile-5); }
+    [data-slot="app-tile"]:nth-child(6n + 6) { --tile: var(--litera-tile-6); }
+    [data-slot="app-tile"] [data-slot="app-tile-icon"] {
+      border-color: color-mix(in srgb, var(--tile) 28%, transparent);
+      border-radius: 9999px;
+      background-color: color-mix(in srgb, var(--tile) 12%, var(--color-base-100));
+      color: var(--tile);
+      box-shadow: 0 4px 12px -6px color-mix(in srgb, var(--tile) 60%, transparent);
+    }
+    [data-slot="app-tile"]:hover [data-slot="app-tile-icon"] {
+      border-color: transparent;
+      background-color: var(--tile);
+      color: var(--litera-tile-ink);
+      box-shadow: 0 10px 22px -8px var(--tile);
+    }
+
+    /* Forms: groups are sheets with a small-caps rubric over a tinted body. */
+    form [data-slot="body"] { background-color: color-mix(in srgb, var(--color-base-200) 55%, var(--color-base-100)); }
+    [data-slot="form-group"], [data-slot="notebook"] {
+      border-color: color-mix(in srgb, var(--color-base-300) 80%, transparent);
+      border-radius: .65rem;
+      background-color: var(--color-base-100);
+      box-shadow: var(--litera-sheet);
+    }
+    [data-slot="notebook"] [data-slot="form-group"] { box-shadow: none; }
+    [data-slot="form-group-legend"] {
+      padding-inline: .5rem;
+      color: var(--color-primary);
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+
+    /* Notebook tabs as pills. */
+    .tabs-border .tab::before { display: none; }
+    .tabs-border .tab { height: 2.25rem; margin-block: .4rem; border-radius: 2rem; }
+    .tabs-border .tab:not(.tab-active):hover { background-color: color-mix(in srgb, var(--color-primary) 8%, transparent); }
+    .tabs-border .tab-active { background-color: var(--color-primary); color: var(--color-primary-content); }
+
+    /* Buttons and controls */
+    @media (prefers-reduced-motion: no-preference) {
+      .btn { transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease; }
+    }
+    .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-link) { box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--color-primary) 55%, transparent); }
+    @media (prefers-reduced-motion: no-preference) {
+      .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-link, :disabled):hover {
+        transform: translateY(-1px);
+        box-shadow: 0 8px 16px -6px color-mix(in srgb, var(--color-primary) 60%, transparent);
+      }
+      .btn:active { transform: none; }
+    }
+    /* Soft focus ring outside table cells; One2many cells keep the shared outline. */
+    :is(.input:focus, .input:focus-within, .select:focus, .textarea:focus):not(td *) {
+      border-color: var(--color-primary);
+      outline: none;
+      box-shadow: var(--litera-ring);
+    }
+    :is(.input, .select, .textarea)[aria-invalid="true"]:is(:focus, :focus-within):not(td *) {
+      border-color: var(--color-error);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-error) 20%, transparent);
+    }
+    .badge { font-weight: 600; }
+
+    /* Lists. One2many (role=table) keeps its compact cells and mixed-case headings. */
+    .table:not([role="table"]) thead { background-color: var(--color-base-100); background-image: none; }
+    .table:not([role="table"]) thead th {
+      border-bottom: 2px solid color-mix(in srgb, var(--color-primary) 35%, var(--color-base-300));
+      color: color-mix(in srgb, var(--color-base-content) 80%, transparent);
+      font-variant-caps: all-small-caps;
+      font-size: .82rem;
+      letter-spacing: .05em;
+    }
+    .table:not([role="table"]) tbody tr:nth-child(even) { background-color: color-mix(in srgb, var(--color-base-200) 55%, var(--color-base-100)); }
+    .table tbody tr:is(:hover, [aria-selected="true"]):nth-child(n) { background-color: color-mix(in srgb, var(--color-primary) 9%, var(--color-base-100)); }
+    .table:not([role="table"]) tbody tr:is(:hover, [aria-selected="true"]) > td:first-child { box-shadow: inset 3px 0 0 var(--color-primary); }
+
+    /* Dialogs */
+    .modal-box { border-radius: 1rem; box-shadow: 0 28px 64px -16px rgb(15 25 50 / .5); }
+    .modal-box :is(h2, h3):first-of-type { font-family: var(--litera-serif); }
+
+  }
+}

@@ -191,15 +191,16 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
             readOnly={!draft}
             footer={showPrices ? <Totals draft={draft} /> : undefined}
           >
+            {/* Producto sin ancho: toma el espacio restante de la tabla fija. */}
             <FieldOne2many.Column name="productId" render={({ fieldName, readOnly }) => <ProductCell fieldName={fieldName as CellProps["fieldName"]} readOnly={readOnly || !draft} />} />
-            <FieldOne2many.Column name="packagingId" render={({ fieldName, readOnly }) => <PackagingCell fieldName={fieldName as CellProps["fieldName"]} readOnly={readOnly || !draft} />} />
-            <FieldOne2many.Column name="quantity" align="right" />
-            <FieldOne2many.Column name="baseQuantity" align="right" render={({ index }) => <AmountCell name={`lineIds.${index}`} field="baseQuantity" draft={draft} />} />
-            <FieldOne2many.Column name="uomId" readOnly />
-            <FieldOne2many.Column name="unitPrice" align="right" invisible={!showPrices} />
-            <FieldOne2many.Column name="discount" align="right" invisible={!showPrices} />
-            <FieldOne2many.Column name="taxDetail" invisible={!showPrices} render={({ fieldName }) => <TaxCell name={fieldName("taxDetail")} />} />
-            <FieldOne2many.Column name="subtotal" align="right" invisible={!showPrices} render={({ index }) => <AmountCell name={`lineIds.${index}`} field="subtotal" draft={draft} />} />
+            <FieldOne2many.Column name="packagingId" width="10%" render={({ fieldName, readOnly }) => <PackagingCell fieldName={fieldName as CellProps["fieldName"]} readOnly={readOnly || !draft} />} />
+            <FieldOne2many.Column name="quantity" width="8%" align="right" />
+            <FieldOne2many.Column name="baseQuantity" width="8%" align="right" render={({ index }) => <AmountCell name={`lineIds.${index}`} field="baseQuantity" draft={draft} />} />
+            <FieldOne2many.Column name="uomId" width="7%" readOnly />
+            <FieldOne2many.Column name="unitPrice" width="9%" align="right" invisible={!showPrices} />
+            <FieldOne2many.Column name="discount" width="6%" align="right" invisible={!showPrices} />
+            <FieldOne2many.Column name="taxDetail" width="10%" invisible={!showPrices} render={({ fieldName }) => <TaxCell name={fieldName("taxDetail")} />} />
+            <FieldOne2many.Column name="subtotal" width="9%" align="right" invisible={!showPrices} render={({ index }) => <AmountCell name={`lineIds.${index}`} field="subtotal" draft={draft} />} />
           </FieldOne2many>
         </NotebookPage>
         <NotebookPage name="notes" label="Notas" className="p-1">

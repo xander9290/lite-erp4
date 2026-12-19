@@ -1,0 +1,147 @@
+/* Cyborg: tech/HUD treatment for the ERP, no Bootstrap or remote fonts. Themes
+   cyborg (dark) and cyborg-light. Electric-blue lines and glows, tracked labels,
+   outlined neon icons. The light variant keeps the same structure with soft glows.
+   Donut scope: rules apply inside a Cyborg theme and stop at any nested preview of
+   another template. Scoped rules win ties against plain utilities by proximity;
+   state/variant utilities (errors, focus) remain authoritative. One2many lines use
+   the shared spreadsheet grid (o2m-grid.css) and are not styled here.
+   Without @scope support only the palette and the shared base apply. */
+@layer utilities {
+  @scope ([data-theme^="cyborg"]) to ([data-theme]:not([data-theme^="cyborg"])) {
+    :scope {
+      --cy-line: color-mix(in srgb, var(--color-primary) 30%, var(--color-base-300));
+      --cy-glow: color-mix(in srgb, var(--color-primary) 55%, transparent);
+      --cy-glow-soft: color-mix(in srgb, var(--color-primary) 25%, transparent);
+      --cy-bar: #060606;
+      --cy-tile-1: #2a9fd6; --cy-tile-2: #8acb22; --cy-tile-3: #c68ae5;
+      --cy-tile-4: #ff8800; --cy-tile-5: #ff8b8b; --cy-tile-6: #6ee0ff;
+    }
+    :scope:is([data-theme="cyborg-light"]) {
+      --cy-glow: color-mix(in srgb, var(--color-primary) 30%, transparent);
+      --cy-glow-soft: color-mix(in srgb, var(--color-primary) 14%, transparent);
+      --cy-bar: #fff;
+      --cy-tile-1: #1679a8; --cy-tile-2: #477800; --cy-tile-3: #8535ad;
+      --cy-tile-4: #a85a00; --cy-tile-5: #c00; --cy-tile-6: #0b7f99;
+    }
+
+    /* Shell: black (or white) masthead with a glowing electric line. */
+    :scope > body { padding: 0; background-color: var(--color-base-200); }
+    :scope:has(> [data-slot="app-header"]) { gap: 0; }
+    [data-slot="app-main"] { border-radius: 0; background-color: transparent; padding: .5rem; }
+    [data-slot="app-header"] {
+      padding-inline: 1rem;
+      border-radius: 0;
+      border-bottom: 1px solid var(--color-primary);
+      background-color: var(--cy-bar);
+      box-shadow: 0 1px 14px -2px var(--cy-glow);
+    }
+    [data-slot="app-header"] > a:first-child {
+      color: var(--color-primary);
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      text-shadow: 0 0 10px var(--cy-glow);
+    }
+    [data-slot="preview-bar"] { border-bottom: 1px solid var(--color-primary); box-shadow: 0 6px 12px -10px var(--cy-glow); }
+
+    /* Sheets: thin electric frames. */
+    .card { border-color: var(--cy-line); border-radius: .4rem; box-shadow: 0 0 0 1px rgb(0 0 0 / .2), 0 10px 28px -18px var(--cy-glow); }
+    [data-slot="header"] { border-radius: .4rem .4rem 0 0; border-bottom-color: var(--cy-line); background-color: var(--color-base-100); background-image: linear-gradient(90deg, var(--cy-glow-soft), transparent 45%); }
+    [data-slot="footer"], .card > footer { border-radius: 0 0 .4rem .4rem; border-top-color: var(--cy-line); background-color: var(--color-base-100); }
+    [data-slot="breadcrumbs"] { letter-spacing: .06em; text-transform: uppercase; }
+    [data-slot="breadcrumbs"] [aria-current="page"] {
+      color: var(--color-primary);
+      font-size: .98rem;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-shadow: 0 0 12px var(--cy-glow);
+    }
+
+    /* Menus: framed in light. */
+    .dropdown-content { border-color: var(--color-primary); border-radius: .4rem; box-shadow: 0 0 18px -4px var(--cy-glow), 0 14px 30px -12px rgb(0 0 0 / .6); }
+    .dropdown-content :is(a, button):not(.btn) { border-radius: .25rem; }
+    .dropdown-content :is(a, button):not(.btn):hover { background-color: var(--color-primary); color: var(--color-primary-content); box-shadow: 0 0 12px -2px var(--cy-glow); }
+
+    /* Application drawer: outlined neon icons that light up on hover. */
+    [data-slot="app-tile"] { --tile: var(--cy-tile-1); }
+    [data-slot="app-tile"]:nth-child(6n + 2) { --tile: var(--cy-tile-2); }
+    [data-slot="app-tile"]:nth-child(6n + 3) { --tile: var(--cy-tile-3); }
+    [data-slot="app-tile"]:nth-child(6n + 4) { --tile: var(--cy-tile-4); }
+    [data-slot="app-tile"]:nth-child(6n + 5) { --tile: var(--cy-tile-5); }
+    [data-slot="app-tile"]:nth-child(6n + 6) { --tile: var(--cy-tile-6); }
+    [data-slot="app-tile"] [data-slot="app-tile-icon"] {
+      border: 1.5px solid var(--tile);
+      border-radius: .6rem;
+      background-color: color-mix(in srgb, var(--tile) 8%, var(--color-base-100));
+      color: var(--tile);
+      box-shadow: 0 0 12px -4px var(--tile), inset 0 0 10px -6px var(--tile);
+      filter: drop-shadow(0 0 4px color-mix(in srgb, var(--tile) 40%, transparent));
+    }
+    [data-slot="app-tile"]:hover [data-slot="app-tile-icon"] {
+      border-color: var(--tile);
+      background-color: color-mix(in srgb, var(--tile) 18%, var(--color-base-100));
+      color: var(--tile);
+      box-shadow: 0 0 22px -2px var(--tile), inset 0 0 14px -6px var(--tile);
+    }
+
+    /* Forms: framed groups, HUD rubric with a bar, glowing tab line. */
+    form [data-slot="body"] { background-color: var(--color-base-200); }
+    [data-slot="form-group"], [data-slot="notebook"] { border-color: var(--cy-line); border-radius: .4rem; background-color: var(--color-base-100); }
+    [data-slot="form-group-legend"] {
+      padding: 0 .5rem;
+      border-left: 2px solid var(--color-primary);
+      color: var(--color-primary);
+      font-size: .66rem;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      text-shadow: 0 0 8px var(--cy-glow);
+    }
+    .tabs-border .tab::before { display: none; }
+    .tabs-border .tab { font-size: .76rem; letter-spacing: .1em; text-transform: uppercase; }
+    .tabs-border .tab-active { color: var(--color-primary); box-shadow: inset 0 -2px 0 var(--color-primary), 0 8px 12px -10px var(--cy-glow); text-shadow: 0 0 8px var(--cy-glow); }
+
+    /* Buttons and controls */
+    .btn { letter-spacing: .03em; }
+    .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-link) { box-shadow: 0 0 14px -3px var(--cy-glow); }
+    .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-link, :disabled):hover { box-shadow: 0 0 22px -2px var(--cy-glow); }
+    .btn-soft:not(.btn-primary, .btn-secondary, .btn-accent, .btn-info, .btn-success, .btn-warning, .btn-error) {
+      border-color: var(--cy-line);
+      background-color: transparent;
+    }
+    .btn-soft:not(.btn-primary, .btn-secondary, .btn-accent, .btn-info, .btn-success, .btn-warning, .btn-error):hover { border-color: var(--color-primary); box-shadow: 0 0 10px -3px var(--cy-glow); }
+    :is(.input:focus, .input:focus-within, .select:focus, .textarea:focus):not(td *) {
+      border-color: var(--color-primary);
+      outline: none;
+      box-shadow: 0 0 0 1px var(--color-primary), 0 0 14px -2px var(--cy-glow);
+    }
+    :is(.input, .select, .textarea)[aria-invalid="true"]:is(:focus, :focus-within):not(td *) {
+      border-color: var(--color-error);
+      box-shadow: 0 0 0 1px var(--color-error), 0 0 14px -2px color-mix(in srgb, var(--color-error) 55%, transparent);
+    }
+    .badge { font-weight: 600; letter-spacing: .04em; }
+
+    /* Lists. One2many (role=table) uses the shared grid. */
+    .table:not([role="table"]) { font-variant-numeric: tabular-nums; }
+    .table:not([role="table"]) thead { background-color: var(--color-base-100); background-image: none; }
+    .table:not([role="table"]) thead th {
+      border-bottom: 1px solid var(--color-primary);
+      color: var(--color-primary);
+      font-size: .66rem;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      box-shadow: 0 6px 10px -10px var(--cy-glow);
+    }
+    .table:not([role="table"]) tbody tr:is(:hover, [aria-selected="true"]) { background-color: color-mix(in srgb, var(--color-primary) 9%, var(--color-base-100)); }
+    .table:not([role="table"]) tbody tr:is(:hover, [aria-selected="true"]) > td:first-child { box-shadow: inset 2px 0 0 var(--color-primary), inset 8px 0 10px -8px var(--cy-glow); }
+
+    /* Dialogs */
+    .modal-box { border: 1px solid var(--color-primary); border-radius: .5rem; box-shadow: 0 0 30px -6px var(--cy-glow), 0 26px 60px -16px rgb(0 0 0 / .75); }
+    .modal-box :is(h2, h3):first-of-type { letter-spacing: .08em; text-transform: uppercase; }
+
+    @media (width >= 40rem) {
+      [data-slot="app-main"] { padding: .75rem; }
+    }
+  }
+}

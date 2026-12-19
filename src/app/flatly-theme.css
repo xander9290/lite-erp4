@@ -1,0 +1,147 @@
+/* Flatly: Flat UI treatment for the ERP, no Bootstrap or remote fonts. Themes
+   flatly and flatly-dark. Slate masthead, no shadows, thick control borders,
+   filled table headings and flat color blocks.
+   Donut scope: rules apply inside a Flatly theme and stop at any nested preview of
+   another template. Scoped rules win ties against plain utilities by proximity;
+   state/variant utilities (errors, focus) remain authoritative. One2many lines use
+   the shared spreadsheet grid (o2m-grid.css) and are not styled here.
+   Without @scope support only the palette and the shared base apply. */
+@layer utilities {
+  @scope ([data-theme^="flatly"]) to ([data-theme]:not([data-theme^="flatly"])) {
+    :scope {
+      --fl-surface: var(--color-base-100);
+      --fl-muted: var(--color-base-200);
+      --fl-line: var(--color-base-300);
+      --fl-ink: var(--color-base-content);
+      --fl-primary: var(--color-primary);
+      --fl-primary-ink: var(--color-primary-content);
+      --fl-danger: var(--color-error);
+      --fl-green: var(--color-success);
+      --fl-green-ink: var(--color-success-content);
+      --fl-bar: #2c3e50;
+      --fl-press: rgb(0 0 0 / .2);
+    }
+    :scope:is([data-theme="flatly-dark"]) { --fl-bar: #1e2d3b; --fl-press: rgb(0 0 0 / .35); }
+
+    /* Shell: slate bar edge to edge, green marks the brand. */
+    :scope > body { padding: 0; background-color: var(--color-base-200); }
+    :scope:has(> [data-slot="app-header"]) { gap: 0; }
+    [data-slot="app-main"] { border-radius: 0; background-color: transparent; padding: .5rem; }
+    [data-slot="app-header"], [data-slot="preview-bar"] {
+      --color-base-100: var(--fl-bar);
+      --color-base-200: color-mix(in srgb, #fff 12%, var(--fl-bar));
+      --color-base-300: color-mix(in srgb, #fff 24%, var(--fl-bar));
+      --color-base-content: #fff;
+      --color-primary: #fff;
+      --color-primary-content: var(--fl-bar);
+      --color-error: #ffd9d6;
+      border-radius: 0;
+      background-color: var(--fl-bar);
+      color: #fff;
+    }
+    [data-slot="app-header"] { padding-inline: 1rem; }
+    [data-slot="app-header"] > a:first-child { font-weight: 800; }
+    [data-slot="app-header"] > a:first-child::before { content: ""; width: .6rem; height: .6rem; margin-right: .45rem; border-radius: .15rem; background-color: #18bc9c; }
+    [data-slot="app-header"] .btn { box-shadow: none; }
+    [data-slot="app-header"] .btn-soft { border-color: transparent; background-color: rgb(255 255 255 / .1); color: #fff; }
+    [data-slot="app-header"] .dropdown-content {
+      --color-base-100: var(--fl-surface);
+      --color-base-200: var(--fl-muted);
+      --color-base-300: var(--fl-line);
+      --color-base-content: var(--fl-ink);
+      --color-primary: var(--fl-primary);
+      --color-primary-content: var(--fl-primary-ink);
+      --color-error: var(--fl-danger);
+      color: var(--fl-ink);
+    }
+    [data-slot="app-header"] option { background-color: var(--fl-surface); color: var(--fl-ink); }
+    [data-slot="preview-bar"] { margin: -1rem -1rem 1rem; padding: .75rem 1rem; }
+
+    /* Flat sheets: no borders or shadows, the canvas does the separation. */
+    .card { border-color: transparent; border-radius: .5rem; box-shadow: none; }
+    [data-slot="header"] { border-bottom-width: 2px; border-radius: .5rem .5rem 0 0; background-color: var(--color-base-100); background-image: none; }
+    [data-slot="footer"], .card > footer { border-radius: 0 0 .5rem .5rem; background-color: var(--color-base-100); }
+    [data-slot="breadcrumbs"] [aria-current="page"] { color: var(--color-base-content); font-size: 1.1rem; font-weight: 800; }
+
+    /* Menus: flat with a thick frame; green selection. */
+    .dropdown-content { border: 2px solid var(--color-base-300); border-radius: .5rem; box-shadow: none; }
+    .dropdown-content :is(a, button):not(.btn) { border-radius: .3rem; }
+    .dropdown-content :is(a, button):not(.btn):hover { background-color: var(--fl-green); color: var(--fl-green-ink); }
+
+    /* Application drawer: Flat UI color blocks, no shadows. */
+    [data-slot="app-tile"] { --tile: #2c3e50; }
+    [data-slot="app-tile"]:nth-child(6n + 2) { --tile: #087f69; }
+    [data-slot="app-tile"]:nth-child(6n + 3) { --tile: #1e6fa5; }
+    [data-slot="app-tile"]:nth-child(6n + 4) { --tile: #8e44ad; }
+    [data-slot="app-tile"]:nth-child(6n + 5) { --tile: #b84a00; }
+    [data-slot="app-tile"]:nth-child(6n + 6) { --tile: #c0392b; }
+    [data-slot="app-tile"] [data-slot="app-tile-icon"],
+    [data-slot="app-tile"]:hover [data-slot="app-tile-icon"] {
+      border: 0;
+      border-radius: .6rem;
+      background-color: var(--tile);
+      color: #fff;
+      box-shadow: inset 0 -4px 0 var(--fl-press);
+    }
+    [data-slot="app-tile"]:hover [data-slot="app-tile-icon"] { background-color: color-mix(in srgb, #fff 10%, var(--tile)); }
+
+    /* Forms: flat groups on a tinted body; green rubric; filled tabs. */
+    form [data-slot="body"] { background-color: var(--color-base-200); }
+    [data-slot="form-group"], [data-slot="notebook"] { border-color: transparent; border-radius: .5rem; background-color: var(--color-base-100); }
+    [data-slot="form-group-legend"] {
+      padding: .15rem .6rem;
+      border-radius: .3rem;
+      background-color: var(--fl-green);
+      color: var(--fl-green-ink);
+      font-size: .72rem;
+      font-weight: 700;
+    }
+    .tabs-border .tab::before { display: none; }
+    .tabs-border .tab { margin-top: .35rem; margin-inline-end: .2rem; border-radius: .375rem .375rem 0 0; font-weight: 700; }
+    .tabs-border .tab:not(.tab-active):hover { background-color: color-mix(in srgb, var(--color-primary) 8%, transparent); }
+    .tabs-border .tab-active { background-color: var(--color-primary); color: var(--color-primary-content); }
+
+    /* Buttons: chunky flat with a pressed base; thick control borders. */
+    .btn { font-weight: 700; box-shadow: none; }
+    .btn:not(.btn-ghost, .btn-link, .btn-soft, .btn-outline) { border-color: transparent; box-shadow: inset 0 -3px 0 var(--fl-press); }
+    .btn:not(.btn-ghost, .btn-link, .btn-soft, .btn-outline):active { box-shadow: inset 0 2px 0 var(--fl-press); }
+    .btn-soft:not(.btn-primary, .btn-secondary, .btn-accent, .btn-info, .btn-success, .btn-warning, .btn-error) {
+      border-color: transparent;
+      background-color: var(--color-base-200);
+    }
+    .input:not(td *), .select:not(td *), .textarea:not(td *) { border-width: 2px; box-shadow: none; }
+    :is(.input:focus, .input:focus-within, .select:focus, .textarea:focus):not(td *) {
+      border-color: var(--fl-green);
+      outline: none;
+      box-shadow: none;
+    }
+    :is(.input, .select, .textarea)[aria-invalid="true"]:is(:focus, :focus-within):not(td *) { border-color: var(--color-error); }
+    .badge { font-weight: 700; }
+
+    /* Lists: filled heading row. One2many (role=table) uses the shared grid. */
+    /* Tokens redefined inside the filled heading so sort/filter icons and the
+       select-all checkbox keep their contrast. */
+    .table:not([role="table"]) thead {
+      --color-base-content: var(--fl-primary-ink);
+      --color-base-200: color-mix(in srgb, var(--fl-primary-ink) 14%, var(--fl-primary));
+      --color-base-300: color-mix(in srgb, var(--fl-primary-ink) 30%, var(--fl-primary));
+      --color-primary: var(--fl-primary-ink);
+      --color-primary-content: var(--fl-primary);
+      background-color: var(--fl-primary);
+      background-image: none;
+    }
+    .table:not([role="table"]) thead th { border-color: transparent; color: var(--fl-primary-ink); font-weight: 700; }
+    .table:not([role="table"]) tbody tr:is(:hover, [aria-selected="true"]) { background-color: color-mix(in srgb, var(--fl-green) 10%, var(--color-base-100)); }
+    .table:not([role="table"]) tbody tr:is(:hover, [aria-selected="true"]) > td:first-child { box-shadow: inset 4px 0 0 var(--fl-green); }
+
+    /* Dialogs: flat with a slate cap. */
+    .modal-box { border: 0; border-top: 6px solid var(--color-primary); border-radius: .5rem; box-shadow: 0 20px 50px -14px rgb(0 0 0 / .45); }
+    .modal-box > footer { margin: 0 -1.25rem -1.25rem; padding: 1rem 1.25rem; background-color: var(--color-base-200); }
+
+    @media (width >= 40rem) {
+      [data-slot="app-main"] { padding: .75rem; }
+      [data-slot="preview-bar"] { margin: -1.25rem -1.25rem 1.25rem; padding-inline: 1.25rem; }
+      .modal-box > footer { margin: 0 -1.5rem -1.5rem; padding-inline: 1.5rem; }
+    }
+  }
+}

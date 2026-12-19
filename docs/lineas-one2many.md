@@ -87,6 +87,14 @@ de guardado del hijo sí se ejecuta siempre que se crea o modifica una línea.
 Ejemplo local RHF/Zod, sin BD: `/sample#one2many-model`. El ejemplo manual anterior
 permanece en `/sample#field-one2many`.
 
+### Presentación de rejilla (2026-12-19)
+
+En ancho de tabla, las líneas se muestran como hoja de cálculo, igual en todas las
+plantillas: rejilla, controles sin borde y marco en la celda con foco.
+[Contrato](apariencia-litera.md#contratos-conservados). Para anchos de columna usar
+`width` en `FieldOne2many.Column` (porcentaje o rem); la columna principal puede omitirlo
+para tomar el espacio restante, como Producto en la orden de compra.
+
 ## Transacción y lógica
 
 El navegador envía todas las líneas con sus datos escalares. Una nueva no tiene

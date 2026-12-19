@@ -3,7 +3,8 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { relationDropdownPlacement } from "./relationDropdownPlacement";
 
-/** Stays in the Field's subtree (including native dialogs), without growing its scroll area. */
+/** Stays in the Field's subtree (including native dialogs), without growing its scroll area.
+ *  Minimum width keeps options readable when the field is narrow, e.g. One2many cells. */
 export default function RelationDropdown({ anchorRef, activeId, children }: {
   anchorRef: RefObject<HTMLDivElement | null>;
   activeId: string;
@@ -65,7 +66,7 @@ export default function RelationDropdown({ anchorRef, activeId, children }: {
   }, [activeId, children]);
 
   return <div ref={panelRef} data-relation-dropdown
-    className="invisible absolute inset-x-0 top-0 z-40 max-h-0 overflow-y-auto overscroll-contain rounded-xl border border-base-300 bg-base-100 shadow-lg data-[positioned=true]:visible [overflow-anchor:none]">
+    className="invisible absolute inset-x-0 top-0 z-40 min-w-[min(18rem,calc(100vw-2rem))] max-h-0 overflow-y-auto overscroll-contain rounded-xl border border-base-300 bg-base-100 shadow-lg data-[positioned=true]:visible [overflow-anchor:none]">
     {children}
   </div>;
 }

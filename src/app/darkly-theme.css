@@ -1,0 +1,150 @@
+/* Darkly: flat modern dark treatment for the ERP (dark only), no Bootstrap or
+   remote fonts. Steel-blue masthead, turquoise accents, flat sheets.
+   Donut scope: rules apply inside the darkly theme and stop at any nested preview
+   of another template. Scoped rules win ties against plain utilities by proximity;
+   state/variant utilities (errors, focus) remain authoritative. One2many lines use
+   the shared spreadsheet grid (o2m-grid.css) and are not styled here.
+   Without @scope support only the palette and the shared base apply. */
+@layer utilities {
+  @scope ([data-theme="darkly"]) to ([data-theme]:not([data-theme="darkly"])) {
+    :scope {
+      --dk-surface: var(--color-base-100);
+      --dk-muted: var(--color-base-200);
+      --dk-line: var(--color-base-300);
+      --dk-ink: var(--color-base-content);
+      --dk-primary: var(--color-primary);
+      --dk-primary-ink: var(--color-primary-content);
+      --dk-danger: var(--color-error);
+      --dk-teal: var(--color-accent);
+      --dk-teal-ink: var(--color-accent-content);
+      --dk-bar: #375a7f;
+    }
+
+    /* Shell: steel-blue bar edge to edge over charcoal; turquoise marks activity. */
+    :scope > body { padding: 0; background-color: var(--color-base-200); }
+    :scope:has(> [data-slot="app-header"]) { gap: 0; }
+    [data-slot="app-main"] { border-radius: 0; background-color: transparent; padding: .5rem; }
+    [data-slot="app-header"], [data-slot="preview-bar"] {
+      --color-base-100: var(--dk-bar);
+      --color-base-200: color-mix(in srgb, #fff 12%, var(--dk-bar));
+      --color-base-300: color-mix(in srgb, #fff 24%, var(--dk-bar));
+      --color-base-content: #fff;
+      --color-primary: #fff;
+      --color-primary-content: var(--dk-bar);
+      --color-error: #ffd9d6;
+      border-radius: 0;
+      background-color: var(--dk-bar);
+      color: #fff;
+    }
+    [data-slot="app-header"] { padding-inline: 1rem; box-shadow: inset 0 -3px 0 var(--dk-teal); }
+    [data-slot="app-header"] .btn { box-shadow: none; }
+    [data-slot="app-header"] .btn-soft { border-color: transparent; background-color: rgb(0 0 0 / .25); color: #fff; }
+    [data-slot="app-header"] .dropdown-content {
+      --color-base-100: var(--dk-surface);
+      --color-base-200: var(--dk-muted);
+      --color-base-300: var(--dk-line);
+      --color-base-content: var(--dk-ink);
+      --color-primary: var(--dk-primary);
+      --color-primary-content: var(--dk-primary-ink);
+      --color-error: var(--dk-danger);
+      color: var(--dk-ink);
+    }
+    [data-slot="app-header"] option { background-color: var(--dk-surface); color: var(--dk-ink); }
+    [data-slot="preview-bar"] { margin: -1rem -1rem 1rem; padding: .75rem 1rem; box-shadow: inset 0 -3px 0 var(--dk-teal); }
+
+    /* Flat sheets: no shadows, crisp borders. */
+    .card { border-color: var(--color-base-300); border-radius: .5rem; box-shadow: none; }
+    [data-slot="header"] { border-radius: .5rem .5rem 0 0; background-color: var(--color-base-100); background-image: none; }
+    [data-slot="footer"], .card > footer { border-radius: 0 0 .5rem .5rem; background-color: color-mix(in srgb, #000 18%, var(--color-base-100)); }
+    [data-slot="breadcrumbs"] [aria-current="page"] {
+      color: var(--color-base-content);
+      font-size: 1.1rem;
+      font-weight: 700;
+      box-shadow: inset 0 -2px 0 var(--dk-teal);
+    }
+
+    /* Menus: turquoise selection. */
+    .dropdown-content { border-radius: .5rem; box-shadow: 0 12px 30px -8px rgb(0 0 0 / .7); }
+    .dropdown-content :is(a, button):not(.btn) { border-radius: .375rem; }
+    .dropdown-content :is(a, button):not(.btn):hover { background-color: var(--dk-teal); color: var(--dk-teal-ink); }
+
+    /* Application drawer: flat solid squares, white icons with >= 3:1 contrast. */
+    [data-slot="app-tile"] { --tile: #375a7f; }
+    [data-slot="app-tile"]:nth-child(6n + 2) { --tile: #00785e; }
+    [data-slot="app-tile"]:nth-child(6n + 3) { --tile: #2a7ab8; }
+    [data-slot="app-tile"]:nth-child(6n + 4) { --tile: #a8620a; }
+    [data-slot="app-tile"]:nth-child(6n + 5) { --tile: #c0392b; }
+    [data-slot="app-tile"]:nth-child(6n + 6) { --tile: #8e44ad; }
+    [data-slot="app-tile"] [data-slot="app-tile-icon"] {
+      border-color: transparent;
+      border-radius: .75rem;
+      background-color: var(--tile);
+      color: #fff;
+      box-shadow: none;
+    }
+    [data-slot="app-tile"]:hover [data-slot="app-tile-icon"] {
+      border-color: transparent;
+      background-color: color-mix(in srgb, #fff 12%, var(--tile));
+      color: #fff;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--tile) 35%, transparent);
+    }
+
+    /* Forms: flat groups, turquoise rubric with a dot; underlined tabs. */
+    form [data-slot="body"] { background-color: var(--color-base-200); }
+    [data-slot="form-group"], [data-slot="notebook"] { border-radius: .5rem; background-color: var(--color-base-100); }
+    [data-slot="form-group-legend"] {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      color: var(--dk-teal);
+      font-size: .72rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    [data-slot="form-group-legend"]::before { content: ""; width: .45rem; height: .45rem; border-radius: 9999px; background-color: var(--dk-teal); }
+    .tabs-border .tab::before { display: none; }
+    .tabs-border .tab-active { color: var(--dk-teal); box-shadow: inset 0 -2px 0 var(--dk-teal); }
+
+    /* Buttons and controls */
+    .btn { font-weight: 600; box-shadow: none; }
+    .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-link, :disabled):hover { filter: brightness(1.08); }
+    .btn-soft:not(.btn-primary, .btn-secondary, .btn-accent, .btn-info, .btn-success, .btn-warning, .btn-error) {
+      border-color: var(--color-base-300);
+      background-color: color-mix(in srgb, #fff 4%, var(--color-base-100));
+    }
+    .input:not(td *), .select:not(td *), .textarea:not(td *) { background-color: color-mix(in srgb, #000 22%, var(--color-base-100)); }
+    :is(.input:focus, .input:focus-within, .select:focus, .textarea:focus):not(td *) {
+      border-color: var(--dk-teal);
+      outline: none;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--dk-teal) 30%, transparent);
+    }
+    :is(.input, .select, .textarea)[aria-invalid="true"]:is(:focus, :focus-within):not(td *) {
+      border-color: var(--color-error);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-error) 25%, transparent);
+    }
+    .badge { font-weight: 600; }
+
+    /* Lists. One2many (role=table) uses the shared grid. */
+    .table:not([role="table"]) thead { background-color: var(--color-base-100); background-image: none; }
+    .table:not([role="table"]) thead th {
+      border-bottom: 2px solid var(--dk-teal);
+      color: color-mix(in srgb, var(--color-base-content) 75%, transparent);
+      font-size: .7rem;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+    .table:not([role="table"]) tbody tr:is(:hover, [aria-selected="true"]) { background-color: color-mix(in srgb, var(--dk-teal) 10%, var(--color-base-100)); }
+    .table:not([role="table"]) tbody tr:is(:hover, [aria-selected="true"]) > td:first-child { box-shadow: inset 3px 0 0 var(--dk-teal); }
+
+    /* Dialogs */
+    .modal-box { border-color: var(--color-base-300); border-radius: .6rem; box-shadow: 0 24px 60px -12px rgb(0 0 0 / .8); }
+    .modal-box > footer { margin: 0 -1.25rem -1.25rem; padding: 1rem 1.25rem; background-color: color-mix(in srgb, #000 18%, var(--color-base-100)); }
+
+    @media (width >= 40rem) {
+      [data-slot="app-main"] { padding: .75rem; }
+      [data-slot="preview-bar"] { margin: -1.25rem -1.25rem 1.25rem; padding-inline: 1.25rem; }
+      .modal-box > footer { margin: 0 -1.5rem -1.5rem; padding-inline: 1.5rem; }
+    }
+  }
+}

@@ -1,0 +1,134 @@
+/* Superhero: angular treatment for the ERP (dark only), no Bootstrap or remote
+   fonts. Square geometry, orange rules, uppercase headings, folder tabs.
+   Donut scope: rules apply inside the superhero theme and stop at any nested
+   preview of another template. Scoped rules win ties against plain utilities by
+   proximity; state/variant utilities (errors, focus) remain authoritative.
+   One2many lines use the shared spreadsheet grid (o2m-grid.css) and keep its
+   own corners. Without @scope support only the palette and the shared base apply. */
+@layer utilities {
+  @scope ([data-theme="superhero"]) to ([data-theme]:not([data-theme="superhero"])) {
+    :scope {
+      --sh-orange: var(--color-primary);
+      --sh-orange-ink: var(--color-primary-content);
+      --sh-deep: #0b1c2a;
+    }
+
+    /* Shell: deep navy masthead closed by an orange rule; everything square. */
+    :scope > body { padding: 0; background-color: var(--color-base-200); }
+    :scope:has(> [data-slot="app-header"]) { gap: 0; }
+    [data-slot="app-main"] { border-radius: 0; background-color: transparent; padding: .5rem; }
+    [data-slot="app-header"] {
+      padding-inline: 1rem;
+      border-radius: 0;
+      border-bottom: 3px solid var(--sh-orange);
+      background-color: var(--sh-deep);
+    }
+    [data-slot="app-header"] > a:first-child {
+      color: var(--sh-orange);
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    [data-slot="preview-bar"] { border-bottom: 3px solid var(--sh-orange); text-transform: uppercase; letter-spacing: .08em; }
+
+    /* Square sheets with an orange cap. */
+    .card, [data-slot="header"], [data-slot="footer"], .card > footer,
+    .dropdown-content, .dropdown-content :is(a, button), .modal-box,
+    [data-slot="form-group"], [data-slot="notebook"], [data-slot="breadcrumbs"],
+    .tabs-border .tab, [data-slot="app-tile-icon"] { border-radius: 0; }
+    .card { border-color: var(--color-base-300); border-top: 3px solid var(--sh-orange); box-shadow: 0 10px 24px -14px rgb(0 0 0 / .8); }
+    [data-slot="header"] { background-color: var(--color-base-100); background-image: none; }
+    [data-slot="footer"], .card > footer { background-color: color-mix(in srgb, var(--sh-deep) 45%, var(--color-base-100)); }
+    [data-slot="breadcrumbs"] { letter-spacing: .04em; text-transform: uppercase; }
+    [data-slot="breadcrumbs"] [aria-current="page"] {
+      color: var(--color-base-content);
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: .07em;
+    }
+
+    /* Menus: orange cap and orange selection. */
+    .dropdown-content { border-top: 3px solid var(--sh-orange); box-shadow: 0 14px 30px -10px rgb(0 0 0 / .8); }
+    .dropdown-content :is(a, button):not(.btn):hover { background-color: var(--sh-orange); color: var(--sh-orange-ink); }
+
+    /* Application drawer: square blocks with a heavy base, ink chosen per fill. */
+    [data-slot="app-tile"] { --tile: #f18a43; --tile-ink: #251508; }
+    [data-slot="app-tile"]:nth-child(6n + 2) { --tile: #79b5f0; --tile-ink: #10263b; }
+    [data-slot="app-tile"]:nth-child(6n + 3) { --tile: #83cf83; --tile-ink: #122e17; }
+    [data-slot="app-tile"]:nth-child(6n + 4) { --tile: #5bc0de; --tile-ink: #0c2a33; }
+    [data-slot="app-tile"]:nth-child(6n + 5) { --tile: #ffc107; --tile-ink: #332600; }
+    [data-slot="app-tile"]:nth-child(6n + 6) { --tile: #ff9b96; --tile-ink: #3d1515; }
+    [data-slot="app-tile"] [data-slot="app-tile-icon"],
+    [data-slot="app-tile"]:hover [data-slot="app-tile-icon"] {
+      border: 0;
+      border-bottom: 5px solid color-mix(in srgb, #000 35%, var(--tile));
+      background-color: var(--tile);
+      color: var(--tile-ink);
+      box-shadow: none;
+    }
+    [data-slot="app-tile"]:hover [data-slot="app-tile-icon"] { box-shadow: 0 0 0 3px var(--color-base-200), 0 0 0 5px var(--tile); }
+
+    /* Forms: square groups, orange bar rubric, folder tabs. */
+    form [data-slot="body"] { background-color: var(--color-base-200); }
+    [data-slot="form-group"], [data-slot="notebook"] { background-color: var(--color-base-100); }
+    [data-slot="form-group-legend"] {
+      padding: .1rem .55rem;
+      border-left: 4px solid var(--sh-orange);
+      background-color: var(--color-base-200);
+      color: var(--color-base-content);
+      font-size: .7rem;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .tabs-border .tab::before { display: none; }
+    .tabs-border .tab {
+      margin-top: .35rem;
+      margin-inline-end: .15rem;
+      border-top: 3px solid transparent;
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .tabs-border .tab-active { border-top-color: var(--sh-orange); background-color: var(--color-base-100); color: var(--color-base-content); }
+
+    /* Buttons and controls */
+    .btn { font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-size: .78rem; box-shadow: none; }
+    .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-link) { box-shadow: inset 0 -3px 0 rgb(0 0 0 / .25); }
+    .btn-primary:not(.btn-soft, .btn-outline, .btn-ghost, .btn-link, :disabled):hover { filter: brightness(1.08); }
+    :is(.input:focus, .input:focus-within, .select:focus, .textarea:focus):not(td *) {
+      border-color: var(--sh-orange);
+      outline: 2px solid var(--sh-orange);
+      outline-offset: 1px;
+    }
+    :is(.input, .select, .textarea)[aria-invalid="true"]:is(:focus, :focus-within):not(td *) {
+      border-color: var(--color-error);
+      outline-color: var(--color-error);
+    }
+    .badge { border-radius: 0; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .68rem; }
+
+    /* Lists. One2many (role=table) uses the shared grid. */
+    .table:not([role="table"]) thead { background-color: color-mix(in srgb, var(--sh-deep) 45%, var(--color-base-100)); background-image: none; }
+    .table:not([role="table"]) thead th {
+      border-bottom: 2px solid var(--sh-orange);
+      color: var(--color-base-content);
+      font-size: .68rem;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .table:not([role="table"]) tbody tr:is(:hover, [aria-selected="true"]) { background-color: color-mix(in srgb, var(--sh-orange) 12%, var(--color-base-100)); }
+    .table:not([role="table"]) tbody tr:is(:hover, [aria-selected="true"]) > td:first-child { box-shadow: inset 4px 0 0 var(--sh-orange); }
+
+    /* Dialogs */
+    .modal-box { border-top: 4px solid var(--sh-orange); box-shadow: 0 30px 70px -14px rgb(0 0 0 / .85); }
+    .modal-box :is(h2, h3):first-of-type { letter-spacing: .06em; text-transform: uppercase; }
+    .modal-box > footer { margin: 0 -1.25rem -1.25rem; padding: 1rem 1.25rem; background-color: color-mix(in srgb, var(--sh-deep) 45%, var(--color-base-100)); }
+
+    @media (width >= 40rem) {
+      [data-slot="app-main"] { padding: .75rem; }
+      .modal-box > footer { margin: 0 -1.5rem -1.5rem; padding-inline: 1.5rem; }
+    }
+  }
+}
