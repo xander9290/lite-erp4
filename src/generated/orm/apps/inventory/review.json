@@ -6,16 +6,148 @@
   ],
   "relations": [
     {
+      "target": "User",
+      "field": "inventoryTransferrequestCreatedRecords",
+      "declaration": "  inventoryTransferrequestCreatedRecords InventoryTransferrequest[] @relation(\"InventoryTransferrequest_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "InventoryTransferrequest",
+      "field": "inventoryTransferrequestlineRequestIdRecords",
+      "declaration": "  inventoryTransferrequestlineRequestIdRecords InventoryTransferrequestline[] @relation(\"InventoryTransferrequestline_requestId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "ProductProduct",
+      "field": "inventoryTransferrequestlineProductIdRecords",
+      "declaration": "  inventoryTransferrequestlineProductIdRecords InventoryTransferrequestline[] @relation(\"InventoryTransferrequestline_productId\")",
+      "owner": "product"
+    },
+    {
+      "target": "ProductUom",
+      "field": "inventoryTransferrequestlineUomIdRecords",
+      "declaration": "  inventoryTransferrequestlineUomIdRecords InventoryTransferrequestline[] @relation(\"InventoryTransferrequestline_uomId\")",
+      "owner": "product"
+    },
+    {
+      "target": "User",
+      "field": "inventoryTransferrequestlineCreatedRecords",
+      "declaration": "  inventoryTransferrequestlineCreatedRecords InventoryTransferrequestline[] @relation(\"InventoryTransferrequestline_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryReplenishmentruleCompanyIdRecords",
+      "declaration": "  inventoryReplenishmentruleCompanyIdRecords InventoryReplenishmentrule[] @relation(\"InventoryReplenishmentrule_companyId\")",
+      "owner": "company"
+    },
+    {
+      "target": "InventoryWarehouse",
+      "field": "inventoryReplenishmentruleWarehouseIdRecords",
+      "declaration": "  inventoryReplenishmentruleWarehouseIdRecords InventoryReplenishmentrule[] @relation(\"InventoryReplenishmentrule_warehouseId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "ProductProduct",
+      "field": "inventoryReplenishmentruleProductIdRecords",
+      "declaration": "  inventoryReplenishmentruleProductIdRecords InventoryReplenishmentrule[] @relation(\"InventoryReplenishmentrule_productId\")",
+      "owner": "product"
+    },
+    {
+      "target": "InventoryWarehouse",
+      "field": "inventoryReplenishmentruleSourceWarehouseIdRecords",
+      "declaration": "  inventoryReplenishmentruleSourceWarehouseIdRecords InventoryReplenishmentrule[] @relation(\"InventoryReplenishmentrule_sourceWarehouseId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "User",
+      "field": "inventoryReplenishmentruleCreatedRecords",
+      "declaration": "  inventoryReplenishmentruleCreatedRecords InventoryReplenishmentrule[] @relation(\"InventoryReplenishmentrule_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryStorageruleCompanyIdRecords",
+      "declaration": "  inventoryStorageruleCompanyIdRecords InventoryStoragerule[] @relation(\"InventoryStoragerule_companyId\")",
+      "owner": "company"
+    },
+    {
+      "target": "InventoryWarehouse",
+      "field": "inventoryStorageruleWarehouseIdRecords",
+      "declaration": "  inventoryStorageruleWarehouseIdRecords InventoryStoragerule[] @relation(\"InventoryStoragerule_warehouseId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "ProductProduct",
+      "field": "inventoryStorageruleProductIdRecords",
+      "declaration": "  inventoryStorageruleProductIdRecords InventoryStoragerule[] @relation(\"InventoryStoragerule_productId\")",
+      "owner": "product"
+    },
+    {
+      "target": "ProductCategory",
+      "field": "inventoryStorageruleCategoryIdRecords",
+      "declaration": "  inventoryStorageruleCategoryIdRecords InventoryStoragerule[] @relation(\"InventoryStoragerule_categoryId\")",
+      "owner": "product"
+    },
+    {
+      "target": "InventoryLocation",
+      "field": "inventoryStorageruleDestinationLocationIdRecords",
+      "declaration": "  inventoryStorageruleDestinationLocationIdRecords InventoryStoragerule[] @relation(\"InventoryStoragerule_destinationLocationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "User",
+      "field": "inventoryStorageruleCreatedRecords",
+      "declaration": "  inventoryStorageruleCreatedRecords InventoryStoragerule[] @relation(\"InventoryStoragerule_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryReceivingallocationCompanyIdRecords",
+      "declaration": "  inventoryReceivingallocationCompanyIdRecords InventoryReceivingallocation[] @relation(\"InventoryReceivingallocation_companyId\")",
+      "owner": "company"
+    },
+    {
+      "target": "InventoryMovement",
+      "field": "inventoryReceivingallocationReceiptMovementIdRecords",
+      "declaration": "  inventoryReceivingallocationReceiptMovementIdRecords InventoryReceivingallocation[] @relation(\"InventoryReceivingallocation_receiptMovementId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryMovement",
+      "field": "inventoryReceivingallocationOutgoingMovementIdRecords",
+      "declaration": "  inventoryReceivingallocationOutgoingMovementIdRecords InventoryReceivingallocation[] @relation(\"InventoryReceivingallocation_outgoingMovementId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "User",
+      "field": "inventoryReceivingallocationCreatedRecords",
+      "declaration": "  inventoryReceivingallocationCreatedRecords InventoryReceivingallocation[] @relation(\"InventoryReceivingallocation_createBy\")",
+      "owner": "@core"
+    },
+    {
       "target": "CompanyCompany",
       "field": "inventoryWarehouseCompanyIdRecords",
       "declaration": "  inventoryWarehouseCompanyIdRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_companyId\")",
       "owner": "company"
     },
     {
+      "target": "InventoryOperationtype",
+      "field": "inventoryWarehouseTransferReceiptTypeIdRecords",
+      "declaration": "  inventoryWarehouseTransferReceiptTypeIdRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_transferReceiptTypeId\")",
+      "owner": "inventory"
+    },
+    {
       "target": "User",
       "field": "inventoryWarehouseCreatedRecords",
       "declaration": "  inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation(\"InventoryWarehouse_createBy\")",
       "owner": "@core"
+    },
+    {
+      "target": "InventoryLocation",
+      "field": "inventoryLocationParentIdRecords",
+      "declaration": "  inventoryLocationParentIdRecords InventoryLocation[] @relation(\"InventoryLocation_parentId\")",
+      "owner": "inventory"
     },
     {
       "target": "InventoryWarehouse",
@@ -34,6 +166,78 @@
       "field": "inventoryLocationCreatedRecords",
       "declaration": "  inventoryLocationCreatedRecords InventoryLocation[] @relation(\"InventoryLocation_createBy\")",
       "owner": "@core"
+    },
+    {
+      "target": "InventoryMovement",
+      "field": "inventoryValueadjustmentOriginalMovementIdRecords",
+      "declaration": "  inventoryValueadjustmentOriginalMovementIdRecords InventoryValueadjustment[] @relation(\"InventoryValueadjustment_originalMovementId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryValueadjustmentCompanyIdRecords",
+      "declaration": "  inventoryValueadjustmentCompanyIdRecords InventoryValueadjustment[] @relation(\"InventoryValueadjustment_companyId\")",
+      "owner": "company"
+    },
+    {
+      "target": "ProductProduct",
+      "field": "inventoryValueadjustmentProductIdRecords",
+      "declaration": "  inventoryValueadjustmentProductIdRecords InventoryValueadjustment[] @relation(\"InventoryValueadjustment_productId\")",
+      "owner": "product"
+    },
+    {
+      "target": "User",
+      "field": "inventoryValueadjustmentCreatedRecords",
+      "declaration": "  inventoryValueadjustmentCreatedRecords InventoryValueadjustment[] @relation(\"InventoryValueadjustment_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "InventoryMovement",
+      "field": "inventoryStockreturnOriginalMovementIdRecords",
+      "declaration": "  inventoryStockreturnOriginalMovementIdRecords InventoryStockreturn[] @relation(\"InventoryStockreturn_originalMovementId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "CompanyCompany",
+      "field": "inventoryStockreturnCompanyIdRecords",
+      "declaration": "  inventoryStockreturnCompanyIdRecords InventoryStockreturn[] @relation(\"InventoryStockreturn_companyId\")",
+      "owner": "company"
+    },
+    {
+      "target": "InventoryWarehouse",
+      "field": "inventoryStockreturnWarehouseIdRecords",
+      "declaration": "  inventoryStockreturnWarehouseIdRecords InventoryStockreturn[] @relation(\"InventoryStockreturn_warehouseId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "ProductProduct",
+      "field": "inventoryStockreturnProductIdRecords",
+      "declaration": "  inventoryStockreturnProductIdRecords InventoryStockreturn[] @relation(\"InventoryStockreturn_productId\")",
+      "owner": "product"
+    },
+    {
+      "target": "ProductUom",
+      "field": "inventoryStockreturnUomIdRecords",
+      "declaration": "  inventoryStockreturnUomIdRecords InventoryStockreturn[] @relation(\"InventoryStockreturn_uomId\")",
+      "owner": "product"
+    },
+    {
+      "target": "InventoryLocation",
+      "field": "inventoryStockreturnLocationIdRecords",
+      "declaration": "  inventoryStockreturnLocationIdRecords InventoryStockreturn[] @relation(\"InventoryStockreturn_locationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "User",
+      "field": "inventoryStockreturnCreatedRecords",
+      "declaration": "  inventoryStockreturnCreatedRecords InventoryStockreturn[] @relation(\"InventoryStockreturn_createBy\")",
+      "owner": "@core"
+    },
+    {
+      "target": "InventoryTransferrequest",
+      "field": "inventoryBranchtransferRequestIdRecords",
+      "declaration": "  inventoryBranchtransferRequestIdRecords InventoryBranchtransfer[] @relation(\"InventoryBranchtransfer_requestId\")",
+      "owner": "inventory"
     },
     {
       "target": "User",
@@ -66,6 +270,42 @@
       "owner": "@core"
     },
     {
+      "target": "InventoryBranchtransfer",
+      "field": "inventoryTransitresolutionTransferIdRecords",
+      "declaration": "  inventoryTransitresolutionTransferIdRecords InventoryTransitresolution[] @relation(\"InventoryTransitresolution_transferId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "ProductProduct",
+      "field": "inventoryTransitresolutionProductIdRecords",
+      "declaration": "  inventoryTransitresolutionProductIdRecords InventoryTransitresolution[] @relation(\"InventoryTransitresolution_productId\")",
+      "owner": "product"
+    },
+    {
+      "target": "ProductUom",
+      "field": "inventoryTransitresolutionUomIdRecords",
+      "declaration": "  inventoryTransitresolutionUomIdRecords InventoryTransitresolution[] @relation(\"InventoryTransitresolution_uomId\")",
+      "owner": "product"
+    },
+    {
+      "target": "InventoryTransitresolution",
+      "field": "inventoryTransitresolutionLossIdRecords",
+      "declaration": "  inventoryTransitresolutionLossIdRecords InventoryTransitresolution[] @relation(\"InventoryTransitresolution_lossId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryTransitresolution",
+      "field": "inventoryTransitresolutionReturnIdRecords",
+      "declaration": "  inventoryTransitresolutionReturnIdRecords InventoryTransitresolution[] @relation(\"InventoryTransitresolution_returnId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "User",
+      "field": "inventoryTransitresolutionCreatedRecords",
+      "declaration": "  inventoryTransitresolutionCreatedRecords InventoryTransitresolution[] @relation(\"InventoryTransitresolution_createBy\")",
+      "owner": "@core"
+    },
+    {
       "target": "InventoryWarehouse",
       "field": "inventoryOperationtypeWarehouseIdRecords",
       "declaration": "  inventoryOperationtypeWarehouseIdRecords InventoryOperationtype[] @relation(\"InventoryOperationtype_warehouseId\")",
@@ -94,6 +334,18 @@
       "field": "inventoryOperationtypeCreatedRecords",
       "declaration": "  inventoryOperationtypeCreatedRecords InventoryOperationtype[] @relation(\"InventoryOperationtype_createBy\")",
       "owner": "@core"
+    },
+    {
+      "target": "InventoryOperation",
+      "field": "inventoryOperationPutawayOfIdRecords",
+      "declaration": "  inventoryOperationPutawayOfIdRecords InventoryOperation[] @relation(\"InventoryOperation_putawayOfId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryStockreturn",
+      "field": "inventoryOperationStockReturnIdRecords",
+      "declaration": "  inventoryOperationStockReturnIdRecords InventoryOperation[] @relation(\"InventoryOperation_stockReturnId\")",
+      "owner": "inventory"
     },
     {
       "target": "InventoryOperationtype",
@@ -132,6 +384,12 @@
       "owner": "inventory"
     },
     {
+      "target": "InventoryTransitresolution",
+      "field": "inventoryOperationTransitResolutionIdRecords",
+      "declaration": "  inventoryOperationTransitResolutionIdRecords InventoryOperation[] @relation(\"InventoryOperation_transitResolutionId\")",
+      "owner": "inventory"
+    },
+    {
       "target": "InventoryOperation",
       "field": "inventoryOperationBackorderOfIdRecords",
       "declaration": "  inventoryOperationBackorderOfIdRecords InventoryOperation[] @relation(\"InventoryOperation_backorderOfId\")",
@@ -142,6 +400,24 @@
       "field": "inventoryOperationCreatedRecords",
       "declaration": "  inventoryOperationCreatedRecords InventoryOperation[] @relation(\"InventoryOperation_createBy\")",
       "owner": "@core"
+    },
+    {
+      "target": "InventoryLocation",
+      "field": "inventoryOperationlinePutawayDestinationIdRecords",
+      "declaration": "  inventoryOperationlinePutawayDestinationIdRecords InventoryOperationline[] @relation(\"InventoryOperationline_putawayDestinationId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryStoragerule",
+      "field": "inventoryOperationlineStorageRuleIdRecords",
+      "declaration": "  inventoryOperationlineStorageRuleIdRecords InventoryOperationline[] @relation(\"InventoryOperationline_storageRuleId\")",
+      "owner": "inventory"
+    },
+    {
+      "target": "InventoryMovement",
+      "field": "inventoryOperationlineRecoveryOfMovementIdRecords",
+      "declaration": "  inventoryOperationlineRecoveryOfMovementIdRecords InventoryOperationline[] @relation(\"InventoryOperationline_recoveryOfMovementId\")",
+      "owner": "inventory"
     },
     {
       "target": "InventoryOperation",
@@ -277,9 +553,38 @@
     }
   ],
   "validationOnly": [
+    "InventoryTransferrequest.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequest.companyId: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequest.supplierCompanyId: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequest.matrixId: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequest.warehouseKey: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequest.requesterName: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequest.supplierName: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequest.reference: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequest.decisionReason: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequest.operationTypeKey: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequest.sourceLocationKey: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequestline.requestedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequestline.authorizedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequestline.transferQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequestline.assignedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequestline.sentQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequestline.receivedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransferrequestline.closedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryReplenishmentrule.minimumQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryReplenishmentrule.maximumQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryStoragerule.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryReceivingallocation.quantity: min/max se validan con Zod; no son CHECKs SQL.",
     "InventoryWarehouse.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryWarehouse.code: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryLocation.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryValueadjustment.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryValueadjustment.reason: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryValueadjustment.previousAverageCost: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryValueadjustment.resultingAverageCost: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryStockreturn.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryStockreturn.quantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryStockreturn.reason: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryBranchtransfer.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryBranchtransfer.companyId: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryBranchtransfer.matrixId: minLength/trim se validan con Zod; no son CHECKs SQL.",
@@ -300,6 +605,23 @@
     "InventoryBranchtransferline.cancelledQuantity: min/max se validan con Zod; no son CHECKs SQL.",
     "InventoryBranchtransferline.incomingQuantity: min/max se validan con Zod; no son CHECKs SQL.",
     "InventoryBranchtransferline.transitQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.rejectedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.returnedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.lostQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.recoveredQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.returnLostQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.returnRecoveredQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryBranchtransferline.returnQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransitresolution.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransitresolution.quantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransitresolution.reason: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransitresolution.returnedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransitresolution.recoveredQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransitresolution.pendingQuantity: min/max se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransitresolution.companyId: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransitresolution.destinationCompanyId: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransitresolution.matrixId: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryTransitresolution.ownerCompanyId: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperationtype.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperationtype.code: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperation.name: minLength/trim se validan con Zod; no son CHECKs SQL.",
@@ -308,6 +630,8 @@
     "InventoryOperation.remoteLocationName: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperation.openingReason: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperation.countReason: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperation.quarantineReason: minLength/trim se validan con Zod; no son CHECKs SQL.",
+    "InventoryOperationline.storageRuleSnapshot: minLength/trim se validan con Zod; no son CHECKs SQL.",
     "InventoryOperationline.plannedQuantity: min/max se validan con Zod; no son CHECKs SQL.",
     "InventoryOperationline.doneQuantity: min/max se validan con Zod; no son CHECKs SQL.",
     "InventoryOperationline.inputUnitCost: min/max se validan con Zod; no son CHECKs SQL.",

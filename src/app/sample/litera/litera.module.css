@@ -1,0 +1,84 @@
+/* Inspired by Bootswatch Litera 5.3.8; scoped to this demonstration only. */
+.shell {
+  --color-base-100: #fff;
+  --color-base-200: #f6f8fb;
+  --color-base-300: #dce2e9;
+  --color-base-content: #343a40;
+  --color-primary: #326bca;
+  --color-primary-content: #fff;
+  --color-secondary: #657181;
+  --color-secondary-content: #fff;
+  --color-accent: #4582ec;
+  --color-accent-content: #fff;
+  --color-neutral: #343a40;
+  --color-neutral-content: #fff;
+  --color-info: #087e91;
+  --color-info-content: #fff;
+  --color-success: #087a51;
+  --color-success-content: #fff;
+  --color-warning: #9b650b;
+  --color-warning-content: #fff;
+  --color-error: #bd3633;
+  --color-error-content: #fff;
+  --radius-selector: .7rem;
+  --radius-field: .4rem;
+  --radius-box: .65rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  color-scheme: light;
+  color: var(--color-base-content);
+  background: var(--color-base-200);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  min-width: 0;
+  min-height: 100%;
+}
+.shell[data-preview-theme="dark"] {
+  --color-base-100: #202734;
+  --color-base-200: #171d27;
+  --color-base-300: #3d4756;
+  --color-base-content: #e4e9f1;
+  --color-primary: #9cbeff;
+  --color-primary-content: #152641;
+  --color-secondary: #bac4d1;
+  --color-secondary-content: #202734;
+  --color-accent: #9cbeff;
+  --color-accent-content: #152641;
+  --color-info: #79d3e4;
+  --color-info-content: #102a33;
+  --color-success: #79d9b0;
+  --color-success-content: #102b21;
+  --color-warning: #ebc878;
+  --color-warning-content: #34270c;
+  --color-error: #ffb1ac;
+  --color-error-content: #3d1717;
+  color-scheme: dark;
+}
+.masthead { border-bottom: 1px solid var(--color-base-300); background: var(--color-base-100); }
+.intro { font-family: Georgia, Cambria, "Times New Roman", serif; line-height: 1.65; }
+.canvas { border: 1px solid var(--color-base-300); border-radius: .75rem; background: var(--color-base-100); box-shadow: 0 4px 24px #15264108; overflow: clip; }
+.shell :global(.btn) { border-radius: 1.1em; font-weight: 600; text-transform: none; box-shadow: none; }
+.shell :global(.btn-primary) { background-image: none; }
+.shell :global(.btn-ghost) { font-weight: 500; }
+.shell :global(.input), .shell :global(.select), .shell :global(.textarea) {
+  border: 1px solid var(--color-base-300); border-radius: .4rem;
+  background-color: var(--color-base-100); color: var(--color-base-content);
+  padding-inline: .7rem; box-shadow: none;
+}
+.shell :global(.input):focus, .shell :global(.select):focus, .shell :global(.textarea):focus {
+  border-color: var(--color-primary); outline: 3px solid color-mix(in srgb, var(--color-primary) 18%, transparent); outline-offset: 1px;
+}
+.shell :global(.input):disabled, .shell :global(.select):disabled { background: var(--color-base-200); opacity: .7; }
+.shell :global([aria-invalid="true"]) { border-color: var(--color-error); }
+.shell :global(fieldset) { border-radius: .45rem; background: transparent; box-shadow: none; }
+.shell :global(legend) { color: var(--color-base-content); font-size: .8rem; letter-spacing: .02em; }
+.shell :global(.label) { color: color-mix(in srgb, var(--color-base-content) 85%, transparent); font-size: .82rem; }
+.shell :global(.table) { font-size: .85rem; }
+.shell :global(.table thead) { background: var(--color-base-200); color: var(--color-base-content); }
+.shell :global(.table th) { font-size: .75rem; font-weight: 600; }
+.shell :global(.table tbody tr):hover { background: color-mix(in srgb, var(--color-primary) 5%, var(--color-base-100)); }
+.shell :global(.table td), .shell :global(.table th) { border-color: var(--color-base-300); }
+.shell :global(.badge) { border-radius: 2rem; font-weight: 500; }
+.shell :global(.tab) { font-weight: 600; }
+.shell :global(.tab-active) { color: var(--color-primary); }
+@media (prefers-reduced-motion: reduce) { .shell *, .shell *::before, .shell *::after { transition: none; } }

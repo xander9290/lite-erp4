@@ -28,6 +28,8 @@ export abstract class Model {
   readonly uniqueTogether?: readonly (readonly string[])[];
   displayName?(record: Readonly<Record<string, unknown>>): string;
   normalize?(values: Readonly<Record<string, unknown>>): Record<string, unknown>;
+  /** Server-only prefix/scope resolved before assigning a new folio; never supplied by JSON. */
+  sequenceScope?(values: Readonly<Record<string, unknown>>, context: ReactionContext): Promise<string>;
   beforeSave?(values: Record<string, unknown>, context: ModelContext): Record<string, unknown> | Promise<Record<string, unknown>>;
   afterSave?(record: Record<string, unknown>, context: ModelContext): void | Promise<void>;
   /** Reject a deletion with ModelValidationError; runs in the deletion transaction. */
@@ -125,6 +127,11 @@ export function defineModel<C extends Constructor>(Declaration: C, options: Mode
     createDefaults(): Input<InstanceType<C>> & RelationInput<InstanceType<C>> {
       return Object.fromEntries(Object.entries({...fields,...one2manyFields,...many2manyFields}).map(([name, field]) => [name, field.createDefault()])) as Input<InstanceType<C>> & RelationInput<InstanceType<C>>;
     },
+    ...(instance.sequenceScope ? { sequenceScope: async (values: Readonly<Record<string, unknown>>, context: ReactionContext) => {
+      const prefix = await instance.sequenceScope!(values, context);
+      if (typeof prefix !== "string" || !prefix) throw new ModelValidationError("El ámbito del folio debe resolver un prefijo de servidor válido.");
+      return prefix;
+    } } : {}),
     parse(input: unknown): Values<InstanceType<C>> {
       return schema.parse(input) as Values<InstanceType<C>>;
     },
@@ -177,7 +184,7 @@ export type ActionRecord<I> = Readonly<Values<I> & RelationInput<I> & { id: stri
 /** Patch an action may return: only declared fields. */
 export type ActionPatch<I> = Partial<Values<I> & RelationInput<I>> | void;
 
-const internalMethods = new Set(["normalize", "beforeSave", "afterSave", "beforeRemove", "displayName", "constructor"]);
+const internalMethods = new Set(["normalize", "sequenceScope", "beforeSave", "afterSave", "beforeRemove", "displayName", "constructor"]);
 function compileActions(model: string, instance: object, declarations: readonly ActionDeclaration[]) {
   const byName = new Map<string, { method: string; label: string; groups?: readonly string[]; parameters?: CompiledActionParameters }>();
   for (const declaration of declarations) {

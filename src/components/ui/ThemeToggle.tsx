@@ -4,15 +4,15 @@ import { Moon, Sun } from "lucide-react";
 import { useUserTheme } from "./UserTheme";
 
 export default function ThemeToggle() {
-  const { darkMode, saving, toggle } = useUserTheme();
-  const label = darkMode ? "Activar modo claro" : "Activar modo oscuro";
-  const Icon = darkMode ? Sun : Moon;
+  const { darkMode, canToggleMode, saving, toggle } = useUserTheme();
+  const label = !canToggleMode ? "Esta plantilla sólo admite modo oscuro" : darkMode ? "Activar modo claro" : "Activar modo oscuro";
+  const Icon = darkMode && canToggleMode ? Sun : Moon;
 
   return (
     <button
       type="button"
       onClick={toggle}
-      disabled={saving}
+      disabled={saving || !canToggleMode}
       aria-busy={saving}
       aria-pressed={darkMode}
       aria-label={label}

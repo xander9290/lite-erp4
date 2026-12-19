@@ -2,11 +2,13 @@
 import { defineModelFormReference } from "@/lib/modules/form-reference";
 
 export const InventoryOperationForm = defineModelFormReference<{
+  "putawayOfId": string | null;
+  "stockReturnId": string | null;
   "state": "draft" | "scheduled" | "counting" | "confirmed" | "cancelled" | null;
   "operationTypeId": string | null;
   "companyId": string | null;
   "warehouseId": string | null;
-  "type": "receipt" | "delivery" | "transfer" | "opening" | "count" | null;
+  "type": "receipt" | "delivery" | "transfer" | "opening" | "count" | "loss" | "recovery" | "quarantine" | "release" | "customer_return" | "supplier_return" | "scrap" | "scrap_recovery" | null;
   "backorderPolicy": "ask" | "always" | "never" | null;
   "sourceLocationId": string | null;
   "destinationLocationId": string | null;
@@ -15,11 +17,14 @@ export const InventoryOperationForm = defineModelFormReference<{
   "reference": string;
   "branchTransferKey": string | null;
   "branchTransferName": string;
-  "transferStage": "send" | "receive" | null;
+  "transferStage": "send" | "receive" | "return" | "loss" | "recovery" | null;
+  "transitResolutionId": string | null;
   "remoteLocationName": string;
   "documentDate": string | null;
   "openingReason": string;
   "countReason": string;
+  "physicalPresenceConfirmed": boolean;
+  "quarantineReason": string;
   "countStartedAt": string | null;
   "backorderOfId": string | null;
 }>("inventory.operation");

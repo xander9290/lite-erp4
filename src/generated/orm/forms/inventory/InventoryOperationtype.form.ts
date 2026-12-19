@@ -6,7 +6,7 @@ export const InventoryOperationtypeForm = defineModelFormReference<{
   "code": string;
   "warehouseId": string | null;
   "companyId": string | null;
-  "type": "receipt" | "delivery" | "transfer" | "opening" | "count" | null;
+  "type": "receipt" | "delivery" | "transfer" | "opening" | "count" | "quarantine" | "release" | "scrap" | "scrap_recovery" | null;
   "backorderPolicy": "ask" | "always" | "never" | null;
   "sourceLocationId": string | null;
   "destinationLocationId": string | null;

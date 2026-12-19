@@ -244,7 +244,7 @@ versionada en fdd4d5b. Las ampliaciones del día siguen sin commit en codex/flot
 no se hicieron commit/push/pull. Vehicle conserva testing como práctica, pero el
 usuario retiró su botón y volvió a mostrar active. FormContent observa estado con
 useWatch y presenta botones de mantenimiento condicionales. El usuario confirmó
-el título de pestaña del registro. [Cierre y verificaciones del día](estado-proyecto.md#cierre-del-2026-11-14).
+el título de pestaña del registro. [Cierre y verificaciones del día](estado-proyecto-historial/parte-07.md#cierre-del-2026-11-14).
 
 Verificado searchable:true en name/plate. El usuario dio por completados el
 ejercicio de búsqueda y el de filtro Activo y agrupación Modelo → Activo;

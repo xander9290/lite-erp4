@@ -2,15 +2,23 @@
   "generator": "lite-erp-orm-v1",
   "module": "forms-inventory",
   "files": {
-    "InventoryWarehouse.form.ts": "bbd8453f01ef7cc50e333d33b737296da5fd80bcc5613894441883d3c70e3320",
-    "InventoryLocation.form.ts": "3de0cd7e5cab82dbe5c8509ea1de18c5974f29b46f24634485d2183d5a3ef62f",
-    "InventoryBranchtransfer.form.ts": "e0019404400690bb8b90e30e75fed489e617266e57514fbd8d6a2921e8b02775",
-    "InventoryBranchtransferline.form.ts": "d7db37d9b5e6bb4240e8e70637623ae706ac119dbb553f315618256e2a544e64",
-    "InventoryOperationtype.form.ts": "6c719e86a76b10f9fc6533c09b5ccf1fee0d8f5c67a2a00c1b78dd3eb3f9b6a6",
-    "InventoryOperation.form.ts": "7a3ec8e018fd247727bd2583047437a200919a0c32ed6494321010566ae9d8f5",
-    "InventoryOperationline.form.ts": "9f8e8e903fca70d63730edd804129b6f3c08efa0192b0ab446f45374450c7363",
+    "InventoryTransferrequest.form.ts": "5549a7c5f6230c804788e97a408a846e7bd71a0e30f22d78221bbecf185f223a",
+    "InventoryTransferrequestline.form.ts": "48408807546edbe0bb4b295eea785688dc62973590af6e41acbd8710ff29f6e3",
+    "InventoryReplenishmentrule.form.ts": "99b76f21cb59c4c91a0a165c72f8192e330ebf1a2758374028aa6ff3ec790cb3",
+    "InventoryStoragerule.form.ts": "dd738123df7ffd00313505755298bc3a4f2ddb4d8b71e36a59df25204df23f89",
+    "InventoryReceivingallocation.form.ts": "ff5ed6ec9b6c0e10ad0e27d4face92c4ef3863f70590ce5a17a16cc59ab4351c",
+    "InventoryWarehouse.form.ts": "b749b1c24a31c7d137c080be4c780105700bc210029c725013a40c662db57afc",
+    "InventoryLocation.form.ts": "3397760a014b1c3d7ead685c56ba7962884872f9cc41714cc656a4c64f24d106",
+    "InventoryValueadjustment.form.ts": "d2ec89c1caee1be90b6c91f6dd85dd00e9fcbc7f98f9ea9819fe73eaf1578876",
+    "InventoryStockreturn.form.ts": "ceac66288bd262f177a4fbc7496f1f504f01110cd66b917447405c02050844d8",
+    "InventoryBranchtransfer.form.ts": "8ea82c6e6c746f079259758561f0c3a6a9c3d4c4802362975cba5912c695e18c",
+    "InventoryBranchtransferline.form.ts": "fa26c5d81a8f7e9ea778047e5d810b7e7b00f79d6e14b257e405d3168a60eee8",
+    "InventoryTransitresolution.form.ts": "e8822cf3ba60691f2fe5e671078d4b47e9dd97a836053346f47058fed46fd27c",
+    "InventoryOperationtype.form.ts": "f210b7bf4808084abccf5f6b506ae72dc4f4b742dd8b53fcb9767555c1820123",
+    "InventoryOperation.form.ts": "4849313ecf59b68515635320f4a9f2a8fd789663317afe18b3afda7093476c42",
+    "InventoryOperationline.form.ts": "3c6fd388defc0fb1407bf2a9e8331b0dced096b178796dfdeb48f37f8ab2b8ce",
     "InventoryStock.form.ts": "e19e5c2b9c97862ddaf1be8ad54505822f7ead4f73ffc9998de8f511f0c9502a",
     "InventoryValuation.form.ts": "a29c93e02ccc9617f2f8af05b825594b7e11e87107efb92b0156c1ccd3fd1a65",
-    "InventoryMovement.form.ts": "7180dd734643314b6de7d414c966c0aeca547194bdcb95ee00a1363211963c07"
+    "InventoryMovement.form.ts": "bfdacf060a7f1224778a4851f608bc0334f526478bb268bc6d2545f0acabfda8"
   }
 }

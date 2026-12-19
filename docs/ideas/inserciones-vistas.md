@@ -4,7 +4,7 @@ Estado: **implementado el 2026-11-19** con las tres decisiones propuestas acepta
 (contrato vigente: [inserciones-vistas.md](../inserciones-vistas.md)). Cambios respecto al diseño:
 sin `form:root` (su papel lo cumple el fallback en `<ModelExtensions />`) y las páginas insertadas
 no publican `page:` propios. Alcance acordado en
-[estado del proyecto](../estado-proyecto.md#pendiente-prioritario-inserciones-en-vistas-extendidas-2026-11-19).
+[estado del proyecto](../estado-proyecto-historial/parte-06.md#pendiente-prioritario-inserciones-en-vistas-extendidas-2026-11-19).
 
 ## Problema
 

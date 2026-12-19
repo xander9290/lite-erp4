@@ -120,6 +120,18 @@ contiene otros grupos. Las rutas son paths internos de la propia aplicación,
 sin query, fragmento, segmentos dinámicos de plantilla ni destinos externos.
 La declaración no crea las páginas: añade primero la ruta TSX correspondiente.
 
+`defaultMenuId` permite elegir el enlace inicial al abrir `/erp/<módulo>` sin
+alterar el orden visual del menú. Debe ser el ID de un enlace declarado, nunca
+un grupo o una ruta. Se busca únicamente entre los enlaces visibles/autorizados;
+si está oculto o no hay permiso, se abre el primero disponible. Sin enlaces se
+conserva el mensaje de menús no disponibles. Omitirlo mantiene el orden anterior.
+No concede lectura, acceso a registros ni evita reglas de empresa.
+
+También se admite en `defineModule`: los enlaces convencionales usan
+`<modelo>-list` y los de pantalla `<modelo>-<pantalla>-list`. Inventario declara
+`defaultMenuId: "stock-list"` para iniciar en Existencias, aunque Operaciones
+aparezca primero en la cabecera. Sin SQL ni cambios de permisos almacenados.
+
 La coincidencia por defecto es por prefijo de segmento: «Vehículos» permanece activo
 al abrir `/erp/flota/[id]`. Gana el enlace más específico. `match: "exact"` limita
 una opción a su ruta exacta.

@@ -15,5 +15,6 @@ export const settingsManifest = defineApplication({
     { id: "usuarios", label: "Usuarios", href: "/erp/ajustes/usuarios" },
     { id: "accesos", label: "Grupos", href: "/erp/ajustes/accesos" },
     { id: "modulos", label: "Módulos", href: "/erp/ajustes/modulos" },
+    { id: "apariencia", label: "Apariencia", href: "/erp/ajustes/apariencia" },
   ],
 });

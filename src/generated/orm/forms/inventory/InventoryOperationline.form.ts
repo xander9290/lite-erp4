@@ -2,12 +2,17 @@
 import { defineModelFormReference } from "@/lib/modules/form-reference";
 
 export const InventoryOperationlineForm = defineModelFormReference<{
+  "putawayDestinationId": string | null;
+  "storageRuleId": string | null;
+  "storageRuleSnapshot": string;
+  "recoveryOfMovementId": string | null;
   "operationId": string | null;
   "branchTransferLineKey": string | null;
   "productId": string | null;
   "uomId": string | null;
   "plannedQuantity": string | null;
   "doneQuantity": string | null;
+  "destinationKind": "internal" | "quarantine" | null;
   "inputUnitCost": string | null;
   "costReason": string;
   "baseQuantity": string | null;

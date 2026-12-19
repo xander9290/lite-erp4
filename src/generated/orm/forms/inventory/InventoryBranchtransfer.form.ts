@@ -18,4 +18,5 @@ export const InventoryBranchtransferForm = defineModelFormReference<{
   "reference": string;
   "backorderPolicy": "ask" | "always" | "never" | null;
   "backorderKey": string;
+  "requestId": string | null;
 }>("inventory.branchtransfer");

@@ -38,6 +38,8 @@ export type ApplicationManifest = {
   readonly groups?: readonly string[];
   /** Navigation only: routes and server actions still authorize their operations. */
   readonly menus?: readonly ApplicationMenu[];
+  /** Preferred link id at the application root, only when visible and authorized. */
+  readonly defaultMenuId?: string;
   /** Prisma model names owned by this module; references to other modules are dependencies. */
   readonly models: readonly string[];
   /**
@@ -51,9 +53,13 @@ const identifier = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const reserved = new Set(["perfil", "nuevo", "api", "auth", "sample"]);
 
 function validateMenus(application: ApplicationManifest) {
-  if (application.menus === undefined) return;
+  if (application.menus === undefined) {
+    if (application.defaultMenuId !== undefined) throw new Error(`Menú inicial no declarado en ${application.id}.`);
+    return;
+  }
   if (!Array.isArray(application.menus)) throw new Error(`Menús inválidos en ${application.id}.`);
   const ids = new Set<string>();
+  const linkIds = new Set<string>();
   const base = `/erp/${application.id}`;
   function validateItem(item: ApplicationMenu | ApplicationMenuLink, nested = false) {
     if (!item || !identifier.test(item.id) || ids.has(item.id) || typeof item.label !== "string" || !item.label.trim()) throw new Error(`Menú inválido o duplicado en ${application.id}.`);
@@ -64,6 +70,7 @@ function validateMenus(application: ApplicationManifest) {
       if (nested || "href" in item || !Array.isArray(item.items) || !item.items.length) throw new Error(`Grupo de menú inválido en ${application.id}.`);
       item.items.forEach(child => validateItem(child, true));
     } else {
+      linkIds.add(item.id);
       const dependency = item.model?.split(".")[0];
       const dependencyModel = Boolean(dependency && application.depends.includes(dependency) && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9]*$/.test(item.model!));
       if (item.model !== undefined && !application.accessModels?.includes(item.model) && !dependencyModel) throw new Error(`Modelo de menú no declarado en ${application.id}.`);
@@ -76,6 +83,7 @@ function validateMenus(application: ApplicationManifest) {
     }
   }
   application.menus.forEach(item => validateItem(item));
+  if (application.defaultMenuId !== undefined && !linkIds.has(application.defaultMenuId)) throw new Error(`El menú inicial de ${application.id} debe identificar un enlace declarado.`);
 }
 
 /** Trusted, static TypeScript metadata. This does not create routes or database tables. */

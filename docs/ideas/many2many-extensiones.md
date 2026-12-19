@@ -2,7 +2,7 @@
 
 Estado: **implementado el 2026-11-20** con las tres decisiones propuestas aceptadas por el
 usuario. Contrato vigente en [relaciones-many2many.md](../relaciones-many2many.md#many2many-en-extensiones). Pendiente registrado en
-[estado del proyecto](../estado-proyecto.md#pendiente-many2many-en-modelos-extendidos-2026-11-20).
+[estado del proyecto](../estado-proyecto-historial/parte-05.md#pendiente-many2many-en-modelos-extendidos-2026-11-20--implementado-arriba).
 Contrato vigente de Many2many: [relaciones-many2many.md](../relaciones-many2many.md).
 
 ## Caso real

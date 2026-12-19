@@ -31,8 +31,23 @@ registros Stock/Valuation/Movement ya implementan el primer flujo, sin asientos.
 Captura a seis decimales, cálculo exacto interno a doce, mitades alejándose de
 cero y consumo de residuo al agotar matriz comprobados en PostgreSQL aislado.
 Programación, parciales/backorders, permisos de costo y bloqueos históricos
-incluidos. Tránsito, cuarentena, devoluciones y correcciones
-de valor quedan para siguientes casos operativos. El pronóstico actual agrega
+incluidos. Envío/recepción entre sucursales implementados el 2026-12-09;
+pérdidas/recuperaciones y rechazo/retorno implementados el 2026-12-10, con sus dos
+migraciones nuevas registradas en desarrollo Mac según continuidad. Contrato y límites en
+[operaciones](operaciones-inventario.md#resoluciones-de-tránsito-implementadas-2026-12-10).
+Cuarentena de ingreso/liberación implementada el 2026-12-11, con sus dos
+migraciones aplicadas con autorización en desarrollo Mac; recorrido manual
+confirmado por el usuario el 2026-12-12, sin asumir otras bases.
+[Contrato vigente](operaciones-inventario.md#cuarentena-implementada-2026-12-11).
+Devoluciones vinculadas implementadas en código el 2026-12-12 con migraciones
+pendientes de autorización; [contrato vigente](operaciones-inventario.md#devoluciones-vinculadas-implementadas-2026-12-12)
+prevalece sobre las frases históricas de diseño «sin implementación».
+Bajas definitivas/recuperaciones de cuarentena y correcciones de valor
+implementadas y activadas con aprobación en desarrollo Mac en el cierre básico
+del 2026-12-12: 134 migraciones al día y diff vacío; [contrato vigente](operaciones-inventario.md#cierre-básico-bajas-recuperaciones-y-valor-2026-12-12).
+Con stock agotado, decisión explícita de documentar la corrección fuera del
+inventario manteniendo valor/AVCO cero, sin recálculo retroactivo ni asientos.
+El pronóstico actual agrega
 todos los Programados mediante caché transaccional; horizonte temporal pendiente.
 Conteos activados en desarrollo Mac según continuidad.
 Las frases «acordado/sin implementar» siguientes conservan el estado histórico

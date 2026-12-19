@@ -1,5 +1,10 @@
 # Documento de operación y líneas de inventario
 
+Mínimos/máximos y sugerencias activados en desarrollo Mac el 2026-12-14:
+[política de reabastecimiento](reabastecimiento-inventario.md). Las menciones previas
+como pendiente se conservan como historia; no incluyen generación de documentos.
+
+
 Estado al 2026-12-07: primer flujo ordinario implementado y probado en PostgreSQL
 con un esquema desechable. Operation/Operationline, Stock, Valuation y Movement
 registrados, con UI, permisos, acciones, saldos y AVCO. Migración/activación local
@@ -13,69 +18,430 @@ No asumir otras máquinas/producción; alcance propio descrito abajo.
 Conteos físicos implementados en código y comprobados en esquema aislado el
 2026-12-07; sus dos migraciones se aplicaron con aprobación en desarrollo Mac.
 
-## Pendiente: recepción de varias líneas por documento (2026-12-09)
+## Folios vigentes (2026-12-13)
 
-El usuario solicita dejar pendiente el pulido del flujo de recepción de traslados.
-Hoy Recibir producto confirma un solo producto y genera un documento local por
-ejecución. Con más de 10 líneas obliga a repetir el diálogo y fragmenta los
-documentos de una misma llegada; el límite actual del traslado sigue siendo 50
-productos, no 10. **Sólo documentado; no implementar por este registro.**
+Las altas nuevas de INV/TRF/DEV/RES/VAL usan código de sucursal/código de almacén/
+tipo-consecutivo, seis dígitos mínimos y serie por prefijo, sin reinicio. Folios
+anteriores permanecen intactos. Almacén por documento, permisos, conservación ante
+cambios de código y pruebas en [uso de Inventario](../../src/modules/inventory/README.md#folios-por-sucursal-y-almacén)
+y [contrato](../folios-secuencias.md#ámbito-de-servidor-por-sucursal-y-almacén-2026-12-13).
+Esta convención sustituye menciones históricas a folios globales sin prefijo.
 
-Mejora propuesta: abrir una recepción del traslado que muestre todas las líneas
-con remanente enviado, capturar cuánto llegó de cada producto y confirmar el lote
-en un único documento local con varias líneas. Las líneas sin cantidad recibida
-en esa llegada conservan su remanente en tránsito; permitir recepciones parciales
-sucesivas. Mantener la recepción individual como alternativa para casos puntuales.
-Concretar al retomarlo los datos comunes de cabecera (ubicación/tipo local), los
-valores iniciales de captura y la experiencia de confirmación; no asumir que llegó
-todo ni confirmar automáticamente las cantidades pendientes.
+## Reglas de almacenamiento y Enviar a ubicación (2026-12-13)
 
-Criterios de aceptación: hasta el máximo vigente de 50 líneas, una confirmación
-por llegada y un solo documento con las cantidades positivas; validar producto,
-UdM y remanente de cada línea en servidor. Cantidades omitidas/cero no se convierten
-en recepción total ni generan movimientos. Actualizar stock, remanentes, previsiones,
-valoración de trazabilidad, revisiones e historial en una transacción Serializable:
-si falla una línea, revertir toda la recepción. Conservar AVCO/cantidad/valor de
-matriz, permisos exclusivos de participantes, documentos inmutables y rechazo de
-doble consumo concurrente. No incluye importación masiva de archivos.
+Implementado y activado con aprobación separada en desarrollo Mac el 2026-12-13:
+140 migraciones al día, diff Prisma vacío y guardas SQL comprobadas por sólo lectura.
+No asumir otras máquinas; alcance en [continuidad](../estado-proyecto.md).
+Esta decisión sustituye la propuesta del
+2026-12-12 de recibir directamente al destino: **todo ingreso ordinario conserva
+Recepción obligatoria**, físico y valorado, sin disponibilidad. Después de capturar
+lo realmente recibido y confirmar la llegada, el usuario ejecuta **Enviar a
+ubicación** en el documento INV de recepción. La confirmación de esta acción
+representa revisión y acomodo físico, sin volver a capturar el traslado rutinario.
+No se agrega Compras: su futura O.C. confirmada será previsión y la entrada física
+seguirá confirmándose en Inventario.
 
-Oportunidad de simplificación: compartir validación/aplicación de remanentes entre
-recepción individual y por documento, evitando dos implementaciones del ledger.
-Aceptar sólo si ambas rutas conservan permisos, trazabilidad y atomicidad bajo
-pruebas de parciales, cantidades inválidas, fallo tardío y concurrencia. Diseño
-técnico, implementación y revisión de migraciones se harán cuando se retome.
+Configuración en Inventario → Configuración → Reglas de almacenamiento:
 
-## Pendiente: solicitudes de traspaso iniciadas por el receptor (2026-12-09)
+- Cada regla pertenece a sucursal/almacén y selecciona producto o categoría,
+  exclusivamente uno. Unicidad por almacén/producto o almacén/categoría incluso
+  inactiva. Administrador configura; Auxiliar y Consulta leen según sus permisos.
+  Nombre automático «Almacén · Producto o categoría → Ubicación», sin entrada
+  manual: reacción de servidor y recálculo al guardar. Se abrevia sólo la etiqueta
+  cuando excedería los 120 caracteres existentes, manteniendo las referencias.
+  Las reglas previas se renombran al guardar; snapshots históricos no cambian.
+- Prioridad: producto específico → categoría más cercana, recorriendo ancestros.
+  Reglas inactivas se ignoran. Una regla más específica oculta por permisos bloquea
+  la operación; no se salta silenciosamente a otra regla visible.
+- Destino final inicialmente sólo Interno activo del mismo almacén/sucursal. Nunca
+  Agrupación, otro almacén, Tránsito o Cuarentena. Recepción es el punto de espera,
+  no un destino de acomodo que generaría un movimiento sin efecto.
+- Sin regla activa, el producto permanece en Recepción con aviso en el detalle de
+  pendientes. No se crean ubicaciones automáticamente. Una regla activa cuyo
+  destino ya no sea válido bloquea la confirmación completa, indicando corregirla.
 
-Solicitud expresa del usuario: permitir que la sucursal/almacén receptor solicite
-mercancía a otra sucursal abastecedora, incluida la función de matriz/CEDIS, y que
-ésta vea y atienda la solicitud. Cualquiera de las sucursales puede asumir el papel
-de solicitante en documentos distintos. Hoy el traslado se prepara desde origen;
-la solicitud iniciada por destino **no está implementada**. Registrar solamente:
-sin nuevos modelos, permisos, migraciones ni cambios de operación por esta nota.
+Auxiliar/Administrador ejecutan según permisos; Consulta no ejecuta. La acción
+resuelve/revalida las reglas en servidor bajo Serializable y locks de valoración
+por matriz/producto y saldos. Procesa todas las cantidades pendientes con regla,
+hasta 50 líneas, y genera un único INV confirmado de traslado interno, vinculado
+al INV de recepción, con destino por línea y movimiento. No tiene pronóstico ni
+backorder. Un clic posterior sólo procesa el remanente, por ejemplo después de
+crear una regla para lo que antes no la tenía; sin cantidades aplicables no crea
+documentos vacíos. Parciales de llegada conservan sus propios INV de recepción.
+El tipo técnico local ERP-PUT se aprovisiona bajo servicio/permisos, protegido y
+sin asignar sucursales ni grupos al usuario.
 
-Visibilidad acordada: exclusivamente las dos sucursales participantes, según
-sucursal activa y permisos, tanto para solicitud como para traslado y documentos
-vinculados. Una tercera sucursal no debe enterarse de lo solicitado a matriz/CEDIS
-por compartir matriz. No publicar su existencia mediante listas, búsquedas,
-selectores, contadores, accesos relacionados, auditoría ni URLs directas. Mantener
-el aislamiento vigente de saldos y catálogos; no ampliar reglas a toda la matriz.
+Trazabilidad: vínculo al documento original, regla por línea, copia legible de
+nombre/clase de coincidencia/ruta al confirmar, y aplicaciones de cantidades entre
+entrada y salida de Recepción. Reglas posteriores no reescriben acomodos ni historia.
+La consulta de pendientes es sólo lectura; los documentos de acomodo y aplicaciones
+no se editan/eliminan mediante CRUD. Repetición/concurrencia no duplican movimientos.
+El movimiento interno cambia disponibilidad y versión física de ambas ubicaciones,
+pero conserva cantidad/valor/AVCO de matriz; invalida conteos físicos de esas
+combinaciones como cualquier movimiento ordinario.
 
-Flujo a concretar al retomarlo: solicitud del receptor → respuesta del emisor
-(aceptar, ajustar o rechazar) → traslado vinculado → envío/recepción existentes.
-Distinguir cantidades solicitadas, autorizadas, enviadas y recibidas. Precisar
-estados, permisos por etapa y tratamiento de ajustes/cancelaciones antes de
-implementar; solicitar por sí mismo no genera movimiento físico ni reserva.
-Concretar cómo se representa operativamente matriz/CEDIS respetando la jerarquía
-actual; esta nota no habilita operaciones sobre empresas raíz.
+Salidas manuales desde Recepción (revisión a interna/Cuarentena, devolución a
+proveedor o faltante por conteo) también consumen el pendiente. La atribución
+física es por orden de entrada; devolución vinculada prefiere su entrada original,
+y Enviar a ubicación prefiere la recepción elegida. No es un cambio de método de
+costeo: AVCO permanece vigente. Historia anterior sin aplicaciones se reconstruye
+al próximo movimiento/acomodo autorizado, sin modificar movimientos históricos ni
+saldos. Las aplicaciones nunca exceden entrada ni salida; SQL valida identidad,
+orden, ubicación, producto, unidad, sucursal y acumulados. Los saldos físicos siguen
+siendo la fuente operativa; no existe un segundo saldo valorado por recepción.
 
-Criterios de aceptación: ambos participantes ven el avance permitido; cada uno
-ejecuta sólo su etapa; una tercera sucursal no descubre los documentos por ninguna
-vía, incluido superusuario con otra sucursal activa; conservar trazabilidad y
-reutilizar envío/recepción, sin duplicar stock, valor ni pronóstico. Oportunidad
-de simplificación: vincular solicitud y coordinador existente, en lugar de crear
-otro ledger; aceptación: un solo efecto físico por ejecución y autorización de
-cada enlace. Pendiente sin prioridad nueva ni autorización de implementación.
+Alcance: compras y traslados que ingresaron a Recepción (incluye entre almacenes de
+la sucursal, entre sucursales y retornos recibidos allí). Devoluciones de cliente y
+recuperaciones de bajas conservan Cuarentena y sus acciones; no se liberan mediante
+reglas. Las revisiones manuales y reglas de disponibilidad por tipo se conservan.
+Un producto puede tener varios saldos; cada regla tiene un destino predeterminado.
+Reparto manual excepcional, capacidad/desbordamiento y destinos alternativos quedan
+por concretar. Mínimos/máximos y reabastecimiento son pendientes separados, sin
+implementarlos ni agregar Redis por anticipación.
+
+Aceptación: compras y recepción entre sucursales de 50 productos a dos destinos en
+un INV vinculado; prioridad y categorías ascendentes, inactivas, sin regla,
+destino inválido, parciales por configuración, repetición/concurrencia, salidas
+manuales e historia previa; permisos/NoRead, rollback y AVCO intacto. Ensayo de
+migración poblada y alcance exacto en continuidad. Simplificación: segundo paso
+explícito desde el documento, sin crear manualmente un traslado por destino.
+
+## Jerarquía de ubicaciones y consulta por rama (2026-12-12)
+
+Implementado y activado con aprobación separada en desarrollo Mac el 2026-12-12;
+139 migraciones al día, diff Prisma vacío y guardas SQL comprobadas por sólo lectura.
+No asumir otras máquinas; la aceptación visual sigue a cargo del usuario.
+Ubicación principal opcional, padre Agrupación del mismo almacén/sucursal y
+cuatro niveles máximos incluida raíz. Se validan ciclos, profundidad de ramas,
+identidad y eliminación con hijos; guardas SQL complementan servicios Serializable.
+Agrupación no tiene stock ni referencias de operaciones/tipos/movimientos;
+Interno, Recepción y Cuarentena son hojas que conservan su disponibilidad por tipo.
+No se agregan banderas configurables de disponibilidad ni reglas de acomodo por
+producto. Padre activo para nuevas asignaciones; estados independientes sin cascada.
+
+Reparentar dentro del almacén cambia organización/ruta actual, sin movimiento
+físico, recálculo AVCO, alteración de physicalVersion o reescritura histórica.
+Ubicaciones existentes permanecen raíces. Resumen paginado por producto del
+almacén o rama (incluye descendientes), con físico/disponible/revisión/cuarentena
+y detalle por hoja. Sumas decimales exactas sin stock duplicado en padres, sin
+total entre unidades, costos o previsiones. Reautoriza modelos, campos y registros
+antes de contar/sumar; límites de sucursal/matriz y NoRead vigentes.
+
+Migraciones 20261212170000 y 20261212170100, ensayos y activación por máquina en
+[continuidad](../estado-proyecto.md); [uso](../../src/modules/inventory/README.md#ubicaciones-principales-y-existencias-por-agrupación).
+Simplificación: jerarquía acotada y agregación SQL, sin saldos materializados ni
+caché externo. Considerar Redis sólo con evidencia de una necesidad concreta.
+
+## Política vigente: Recepción obligatoria y revisión (2026-12-12)
+
+Aprobada por el usuario y sustituyendo los diseños de entrada directa a disponible
+que se conservan abajo como evolución histórica. Tipo de ubicación receiving,
+Recepción, siempre físico/valorado pero no disponible, sin check configurable. Una
+por almacén incluyendo inactivas, almacén obligatorio y creación manual. Compras y
+traslados de otros almacenes/sucursales exigen recepción activa en destino; aviso
+«El almacén destino debe tener una ubicación de recepción activa.» al faltar.
+
+Dentro del mismo almacén, traslados de Recepción a interna representan revisión
+apta y habilitan disponibilidad; hacia Cuarentena mantienen bloqueo y exigen motivo.
+No se permite entrega comercial ni envío a otro almacén desde Recepción. Conteos
+admiten esta ubicación y conservan control de versión física. Proveedor permite
+devolver desde Recepción; devoluciones de cliente y recuperaciones de bajas
+conservan Cuarentena. Aperturas/conteos son ajustes, no entradas ordinarias.
+
+Recibir confirma explícitamente todo el pendiente recibible de un traslado en un
+INV, hasta 50 productos. Registrar diferencias pide sólo cantidades vacías para
+parciales; cero/omitido conserva tránsito. Sin tipo/ubicación/estado de calidad al
+recibir. ERP-RCV es un tipo técnico local aprovisionado bajo locks y servicios,
+conservando permisos e historial. No crea la ubicación de Recepción, que se exige.
+Retornos rechazados ingresan a Recepción del origen. Los movimientos de revisión
+conservan cantidad/valor/AVCO; la compra incorpora valor una sola vez al confirmar.
+
+Preferencia transferReceiptTypeId retirada del flujo y oculta: la columna y su
+migración aplicada se conservan por compatibilidad, rechazando nuevas asignaciones.
+Los confirmados históricos no se reescriben; Programados antiguos a interna deben
+volver a Borrador y programarse de nuevo. Las migraciones 20261212160000 y
+20261212160100 sólo agregan enum/guardas; constan aplicadas en desarrollo Mac según
+consulta de sólo lectura al retomar la jerarquía (137 migraciones aplicadas);
+ver [continuidad](../estado-proyecto.md) y [uso](../../src/modules/inventory/README.md).
+Compras futura confirmará previsión, sin crear físico hasta recepción de Inventario;
+no se añade el módulo de Compras en este cambio.
+
+Verificación del contrato actual: test:inventory:receiving:integration sobre esquemas
+temporales y unitarias de Inventario. Los escenarios históricos directos a interna/
+compra mixta no son aceptación de la política nueva; el runner actual los conserva
+sólo opt-in como material histórico. Revisión visual a cargo del usuario.
+
+## Cierre básico: bajas, recuperaciones y valor (2026-12-12)
+
+Implementados y activados con aprobación en desarrollo Mac. Migraciones
+`20261212130000_inventory_completion_types` y `20261212130100_inventory_completion`
+aplicadas tras revisión/aprobación separada: 134 al día, diff Prisma vacío y
+servidor reiniciado. Formularios comprobados sin guardar hechos de prueba reales.
+Las dos migraciones anteriores de devoluciones se
+aplicaron con autorización en desarrollo Mac: 132 al día y diff vacío antes de
+este incremento. Evidencia y activación en [continuidad](../estado-proyecto.md).
+
+**Baja y recuperación:** Operation/OperationType/Movement incorporan scrap y
+scrap_recovery. Conservan folio INV, líneas, permisos, auditoría y los mismos
+locks de matriz/producto y Stock en Serializable. Borrador→Confirmado completo,
+motivo obligatorio, máximo 50 productos únicos, sin programación, pronóstico,
+reservas ni backorders. Auxiliar prepara/cancela, Administrador confirma.
+Tipos locales definen cuarentena→Ajuste para baja y la ruta inversa para recuperar.
+La cuarentena debe ser del almacén del documento y ambas ubicaciones de la
+sucursal activa; no se usan ubicaciones internas para sustituir liberación.
+
+Baja consume físico de cuarentena y AVCO vigente, incluido el residuo total si
+agota matriz. Recuperación exige physicalPresenceConfirmed y un
+OperationLine.recoveryOfMovementId del mismo producto/UdM/almacén y ruta inversa
+exacta. Revalida el original autorizado y su estado confirmado antes de leer
+internamente su costo. La suma de recuperaciones se consulta bajo el lock común,
+sin editar el movimiento original ni añadirle un contador mutable. Parciales al
+costo de baja, con residuo exacto de su valor en la última, recalculan AVCO. No se
+reponen unidades realmente destruidas ni se restaura deterioro histórico.
+Mercancía recuperada queda en la misma cuarentena y requiere liberación aparte.
+Cualquier fallo tardío revierte saldos, valor, movimientos, revisiones e historial.
+
+**Corrección monetaria:** ValueAdjustment (VAL-) vincula una compra o apertura
+confirmada de la sucursal activa. Captura una diferencia total explícita en MXN
+con seis decimales y motivo/soporte. No interpreta el importe como nuevo costo
+unitario ni calcula una factura corregida, distribución por existencias restantes
+o recálculo de salidas pasadas. Auxiliar prepara/cancela, Administrador confirma;
+Consulta no accede al documento monetario. Con stock, delta se aplica al valor
+vigente del producto/matriz y recalcula AVCO a doce decimales; se rechaza valor
+resultante negativo. Cantidad, Stock, physicalVersion, pronóstico y movimientos
+originales permanecen intactos. Confirmaciones comparten lock/Serializable con
+todos los movimientos y no se reintentan automáticamente.
+
+Decisión explícita del usuario: con stock agotado, registrar el importe firmado
+fuera del inventario y conservar valor/AVCO cero; sin asientos ni recálculo
+retroactivo. La clasificación se determina al confirmar bajo el lock vigente,
+no promete el estado físico del momento de captura del borrador. El documento
+guarda delta de inventario/fuera de inventario y AVCO anterior/resultante, sin
+publicar cantidad o valor total de matriz. Es un evento monetario propio; no
+fabrica un Movement con cantidad cero. Avanza el contador interno de valoración
+para que posteriores movimientos conserven su orden; no publica ese contador.
+Confirmado inmutable, una corrección adicional exige nuevo VAL y motivo. Accesos
+relacionados del movimiento original enlaza correcciones y recuperaciones.
+
+El SQL añade campos nullable/default false y la tabla VAL con CHECKs de estado,
+importe, resultados y preservación de cero fuera de inventario. No elimina ni
+reescribe documentos/saldos históricos y no confirma operaciones automáticamente.
+Simplificación aplicada: ledger/documentos existentes para lo físico, documento
+VAL propio para diferencias monetarias, sin saldo paralelo ni movimiento ficticio.
+Uso en [Inventory](../../src/modules/inventory/README.md#bajas-definitivas-y-recuperación-de-cuarentena).
+
+Este cierre no implementa las mejoras diferidas de recepción multilínea,
+solicitudes desde receptor, cargas/importaciones, devoluciones de dañados entre
+sucursales ya recibidos ni casos sin original/comprobante externo. Tampoco VNR,
+deterioro, recálculo retroactivo, prorrateos de gastos o contabilidad. Esos casos
+conservan sus acuerdos y requieren un incremento propio; no son cobertura implícita
+por el cierre de los tres bloques básicos presentados al usuario.
+
+## Devoluciones vinculadas implementadas (2026-12-12)
+
+Código activado con aprobación en desarrollo Mac mediante las migraciones
+`20261212120000_inventory_return_types` y `20261212120100_inventory_stock_returns`
+el 2026-12-12: 132 al día y diff vacío antes del cierre posterior, sin asumir
+otras bases. [Uso](../../src/modules/inventory/README.md#devoluciones-vinculadas)
+y [evidencia/activación](../estado-proyecto.md).
+
+StockReturn (folio DEV-) referencia un Movement ordinario confirmado de compra
+o entrega de la sucursal activa. Un original por documento y cantidad parcial
+explícita; varias DEV pueden agotar su cantidad sin superarla. Borrador→Confirmado
+o Cancelado, sin Programado, reservas, pronóstico ni backorder. Auxiliar prepara,
+Administrador confirma ambas clases. Decisión explícita del usuario del
+2026-12-12: cliente entra siempre a cuarentena y sólo Administrador confirma;
+liberación posterior independiente. No amplía permisos de catálogos ni sucursales.
+
+Sucursal, almacén, producto, UdM y clase se derivan del original autorizado.
+Cliente vuelve a la cuarentena única del almacén original, al costo unitario de
+su salida; parciales redondeados a doce decimales, limitados al valor pendiente,
+con consumo del residuo exacto en la última. Reincorpora cantidad/valor y recalcula
+AVCO; no usa costo manual ni el promedio actual. No aplica deterioro automático.
+Proveedor requiere físico interno/cuarentena del almacén original y sale al AVCO
+vigente; agotar matriz consume su valor restante. Original de compra limita sólo
+cantidad; no modifica su costo ni representa el importe comercial a reembolsar.
+
+La contraparte cliente/proveedor es la ubicación original revalidada; no se
+inventa una identidad comercial que el flujo actual no captura. Almacén y
+ubicaciones deben estar activos; UdM respeta su paso vigente. Los movimientos
+originales se conservan sin editar ni añadirles contadores mutables.
+
+Confirmar toma el lock de matriz/producto antes de consultar cantidades/valor
+ya devueltos y antes del lock de cuarentena/Stock. Serializable impide que dos
+confirmaciones consuman el mismo remanente; sin reintento automático. Usa ledger
+existente para Stock/Valuation/Movement y genera un INV inmutable con vínculo
+stockReturnId, clases customer_return/supplier_return y tipo del documento
+original como referencia histórica. Create/write y field policies de INV/líneas
+se reautorizan; cualquier fallo revierte también el aprovisionamiento de ubicación,
+saldo, valor, secuencia e historial. No se escribe desde CRUD a esos hechos.
+
+Índice SQL parcial garantiza un INV por devolución; CHECKs validan estado,
+cantidad/motivo/fecha, ubicación de cliente y correspondencia clase/vínculo.
+Reglas de sucursal alcanzan DEV, INV, movimientos, enlaces y búsquedas incluso
+para superusuario. Consulta ve la operación sin costos; dinero sólo en
+movimientos locales según política. Accesos relacionados enlaza DEV→INV y
+Movement→devoluciones; lookup del movimiento usa folio/cantidad/ruta, sin costos.
+
+Sin originales de traslado, apertura, conteo, devolución ni cuarentena, sin
+cruce de sucursales aunque compartan matriz, sin devolución de devolución.
+Casos sin original/comprobante externo, bajas definitivas de cuarentena y
+correcciones de valor permanecen pendientes; sin abonos, reembolsos, reposiciones
+ni asientos. Simplificación aplicada: una referencia al original y acumulados
+consultados bajo el lock común, sin otro saldo materializado de retornable.
+
+## Cuarentena implementada (2026-12-11)
+
+Código de ingreso desde stock/recepción, separación de disponible y liberación
+parcial por Administrador incorporado. Sus dos migraciones ensayadas se aplicaron
+con autorización en desarrollo Mac el 2026-12-11: 130 al día y diff Prisma vacío.
+Recorrido manual confirmado por el usuario el 2026-12-12, sin observación nueva
+del agente ni evidencia de otras bases. [Uso](../../src/modules/inventory/README.md#cuarentena) y
+[verificaciones/activación](../estado-proyecto.md) son el estado vigente frente a
+las frases históricas de diseño «sin implementar».
+
+Location.quarantine requiere almacén/sucursal coherentes, con índice SQL parcial
+único por almacén que incluye inactivas. Creación mediante servicio en la misma
+transacción del primer ingreso; usa create/field policies, hooks, reglas y auditoría
+vigentes. Sólo una marca interna de servidor autoriza ese aprovisionamiento; no
+se acepta desde JSON ni amplía permisos. No hay alta automática con Warehouse,
+duplicación/reactivación silenciosa ni conversión de identidad para eludir revisión.
+
+Operation/OperationType/Movement agregan quarantine y release. Borrador→Confirmado
+completo, motivo obligatorio, cantidades explícitas y ninguna programación/reserva/
+backorder. Auxiliar/Administrador ingresa desde interna; sólo Administrador libera
+desde cuarentena. Ambas ubicaciones del mismo almacén y sucursal. La ejecución se
+asigna al confirmar la cantidad prevista, como en aperturas; no es captura manual
+ni ajuste directo de Stock. Parcial de liberación significa nuevo documento por
+la cantidad aprobada, conservando el resto bloqueado.
+
+OperationLine.destinationKind clasifica recepción apta/cuarentena sin agregar otro
+saldo. Puede cambiarse en Programado como clasificación de la llegada y actualiza
+pronóstico en la misma transacción; no permite alterar producto/UdM/prevista ni
+ubicaciones de cabecera sin volver a Borrador. Dos líneas 8+2 de un producto
+registran las 10 recibidas y dos movimientos con destinos reales, manteniendo
+la unicidad de Movement.lineId. Sin pendiente por las 2 ya recibidas. Si hay
+cantidad aún no recibida, backorder conserva clasificación y motivo. Planes de
+cuarentena no crean ubicación ni aportan Stock.incoming a una interna apta o una
+ubicación no confirmada; se consultan por líneas/fecha de la operación.
+
+BranchTransfer agrega Recibir en cuarentena, con producto/cantidad/tipo local/motivo,
+reutilizando remanentes y documento receptor local inmutable. Sólo destino actúa;
+puede completar 8 aptas + 2 bloqueadas y conserva total de matriz/AVCO. No amplía
+recepción individual a lote ni modifica rechazo previo a recibir o retorno a origen.
+
+Stock conserva físico e índices existentes; disponible, cuarentena y pronóstico
+entregable son proyecciones de lectura del servidor por tipo de ubicación. Son
+Text compute formateados exactamente con BigInt, sin Number ni nuevos caches de
+cantidades. Sólo internas aportan disponible; cuarentena/tránsito aportan cero.
+No se añaden capacidades SQL numéricas a esas proyecciones. Compra valora toda
+la mercancía aceptada una vez; ingreso/liberación y recepción entre sucursales
+no alteran cantidad/valor/AVCO de matriz. Deterioro no se presume por daño.
+
+Locks producto/matriz → coordinador si corresponde → almacén → Stock, con
+Serializable, revisiones/physicalVersion, permisos y rollback. La creación
+concurrente para distintos productos deja una sola ubicación; fallos revierten
+aprovisionamiento, movimientos, saldos, valor e historial. La liberación no puede
+consumir dos veces el mismo físico; cambios físicos invalidan conteos. Ninguna
+entrega/traslado ordinario, apertura o conteo usa cuarentena como alternativa a
+liberar; permisos de grupo y sucursal activa se revalidan también con superusuario.
+Devoluciones vinculadas, baja definitiva de cuarentena y correcciones de valoración
+siguen pendientes. Simplificación aplicada: clases del documento/ledger existente,
+sin tabla paralela de cuarentena; evaluar un stock summary agregado sólo ante un
+caso real y conservando el alcance por sucursal/almacén sin sumar proyecciones dos veces.
+
+## Resoluciones de tránsito implementadas (2026-12-10)
+
+`TransitResolution` y menú Resoluciones de tránsito implementan pérdida,
+recuperación y rechazo con retorno. Contrato de uso en
+[Inventory](../../src/modules/inventory/README.md#resoluciones-de-tránsito),
+verificaciones y activación por máquina en [continuidad](../estado-proyecto.md).
+Dos migraciones nuevas preparadas y ensayadas; posteriormente constan aplicadas
+en desarrollo Mac según continuidad. La autorización para implementar no aprueba
+SQL en otras bases. Los apartados anteriores conservan su fecha y no equivalen
+a activación en otras máquinas. Cuarentena tiene implementación propia desde el
+2026-12-11 según el apartado anterior; devoluciones y correcciones siguen pendientes.
+
+Documento con folio RES-, clase/estado, traslado/producto/UdM, cantidad/motivo,
+baja original o rechazo afectado, fecha propia de retorno y proyecciones. No
+almacena costos compartidos: su evidencia económica está en Movement y Operation
+de origen. Las dos sucursales ven hechos publicados; borradores/cancelados sólo
+su preparadora, bajo regla global con bypassAdmin:false. Contadores, búsquedas,
+historial y enlaces conservan esa autorización. INV, movimientos y saldos siguen
+siendo locales. Una tercera no obtiene datos por compartir matriz; sin asignar
+sucursales ni suplantar actor/empresa.
+
+Origen prepara pérdida/recuperación, su Administrador confirma. Destino confirma
+rechazo con motivo y fecha prevista propia; el mismo documento queda Retorno
+programado. Origen reprograma o confirma cada llegada física parcial. No se
+cancela un retorno publicado para eliminar tránsito; se resuelve por retorno
+físico o baja trazable. Rechazar no toca Stock/valoración; recibir retorno sólo
+traslada físico. Las bajas/recuperaciones no tienen programación propia. Los INV
+automáticos reutilizan el tipo de traslado del almacén original, con clase
+pérdida/recuperación y etapa retorno según corresponda; sin clases nuevas de
+OperationType. Ajuste es contraparte local de la baja y se conserva al recuperar.
+
+Por producto en la línea, todas las cantidades son no negativas:
+
+```
+recibible = enviado − recibido − rechazado − pérdida recibible + recuperación recibible
+por regresar = rechazado − regresado − pérdida de retorno + recuperación de retorno
+físico en tránsito = recibible + por regresar
+```
+
+Cada rechazo conserva además su propio pendiente; no basta el total por producto
+ni el saldo agregado de tránsito. Por llegar a destino usa recibible después del
+envío. Por regresar a origen se proyecta por almacén original y fecha del documento,
+filtrable por regreso previsto. Sin Stock.incoming en una ubicación no confirmada,
+reservas ni horizonte global nuevo. Se mantienen separadas las pérdidas y
+recuperaciones de mercancía recibible y de cada retorno.
+
+Baja con `deliver` al AVCO vigente y valor restante al agotar matriz. Recuperación
+consulta movimiento original y suma de recuperaciones vinculadas, sólo internamente
+en origen. Limita cantidad/valor remanentes; parciales al costo original de doce
+decimales, con valor restante completo en la última. Recalcula AVCO sobre cantidad/
+valor vigentes; cero original válido. Recibir después no duplica valor. Recuperar
+una baja que completó físicamente el traslado vuelve a En tránsito; un retorno
+resuelto vuelve a Retorno programado conservando fecha. Los originales permanecen;
+nuevas ejecuciones sólo actualizan proyecciones/revisiones y añaden historial.
+
+Locks matriz/producto → coordinador → remanentes vinculados → saldos, con
+autorización de coordinador/línea/documentos y políticas de campo. Todo en la misma
+transacción Serializable, sin reintento de acciones. Versiones físicas sólo con
+cambio físico; rechazo no invalida conteos. Confirmados inmutables por CRUD.
+`transferOperation` se reutiliza para envío, recepción, pérdida, recuperación y
+retorno, sin ledger paralelo. CHECKs SQL separan remanentes y validan estados/
+vínculos; FKs conservan documentos. Simplificación futura por evaluar: una API
+común para publicar hechos del coordinador, sólo si conserva permisos, revisiones,
+historial y rollback; no ampliar el framework por anticipación.
+
+## Recepción de varias líneas por documento (2026-12-12)
+
+Implementada. La presentación final y los destinos siguen la política vigente de
+Recepción obligatoria descrita al inicio: Recibir todo o Registrar diferencias,
+sin elegir tipo/ubicación ni entrar directamente a Cuarentena. Un INV por llegada,
+cero/omitido conserva tránsito, hasta 50 productos, validación de UdM/remanente y
+transacción Serializable única. Mantiene bloqueos, permisos y rollback del motor
+común de recepción. No incluye importación de archivos ni solicitudes del receptor.
+
+## Solicitudes de traspaso iniciadas por el receptor (2026-12-16)
+
+Implementación activada en desarrollo Mac con autorización SQL separada del usuario
+el 2026-12-16 tras concretar la política.
+Sustituye el registro de pendiente del 2026-12-09. Solicitar desde destino, autorizar
+por Administrador abastecedor, atender mediante TRF vinculados y completar por
+recepción/resolución. Auxiliar prepara y atiende; cierre de autorizado sin asignar
+requiere Administrador participante y motivo. Solicitado/autorizado confirmados
+inmutables; backorders y cancelaciones conservan la asignación exacta.
+
+Participantes de la misma matriz; borrador privado y publicación sólo al solicitar.
+Aislamiento de documentos, líneas, contadores, lookup, historial y enlaces incluso
+para superusuarios. Catálogos y saldos no se abren a otras sucursales. No hay reservas
+ni movimientos físicos por pedir/autorizar/generar un borrador de traslado.
+
+Contrato, estados, cantidades, límites y aceptación en
+[solicitudes de traspaso](solicitudes-traspaso.md). Migración aplicada en desarrollo
+Mac; no asumir otras bases. Activación por máquina en continuidad.
 
 ## Diseño de traslados entre sucursales (2026-12-08)
 
@@ -86,10 +452,13 @@ posteriormente; el usuario completó el ejercicio de envío de 10 y recepción d
 8 + 2. No asumir activación en otras bases ni ampliar esa evidencia manual.
 Estado y pruebas vigentes en [continuidad](../estado-proyecto.md), uso y límites
 en [Inventory](../../src/modules/inventory/README.md#traslados-entre-sucursales).
-La recepción actual registra un producto por acción. Por llegar se conserva
+La recepción individual se conserva junto a Recibir llegada (2026-12-12),
+que admite varias líneas por documento. Por llegar se conserva
 por almacén en el coordinador, sin asignar Stock.incoming a una ubicación antes
 de que destino la confirme al recibir. Pérdidas/recuperaciones y rechazo/retorno
-de este diseño siguen pendientes. Las reglas
+implementados el 2026-12-10 según el apartado anterior, con migraciones registradas
+en desarrollo Mac según continuidad.
+Las reglas
 de negocio siguen siendo las acordadas en
 [costeo y tránsito](costeo-inventario.md#traslados-entre-sucursales-de-la-misma-matriz-acordados).
 Se implementará gradualmente; no habilitar una etapa sin sus controles de saldo,
@@ -277,9 +646,9 @@ Company/warehouse/type/política se obtienen y validan en servidor, no se confí
 a datos enviados por el navegador. La copia preserva la clasificación aunque
 cambie el catálogo. Cambiar operationTypeId en Borrador actualiza las copias y
 revalida ubicaciones. Las ubicaciones son valores del documento, no related al
-catálogo. Primera propuesta: ubicaciones comunes a todas las líneas; distribución
-de una recepción a interna/cuarentena se incorporará al desarrollar ese caso,
-con movimientos reales y sin duplicar cantidades recibidas.
+catálogo. Las ubicaciones de cabecera son comunes; desde el 2026-12-11 la recepción
+puede clasificar cada línea a interna/cuarentena, con movimientos reales y sin
+duplicar cantidades recibidas, según el contrato de cuarentena anterior.
 
 No añadir currencyId: la moneda operativa acordada es MXN. La matriz se resuelve
 desde la sucursal en servidor para costear; no ofrecer selección manual de matriz.
@@ -494,9 +863,13 @@ no convierte esos flujos en operaciones habilitadas.
 actual y CHECKs preparados, verifica flujo, permisos, rollback y concurrencia y
 lo elimina al terminar. No carga datos en el ERP. Aplicación real de migración y
 revisión del navegador se registran por separado en continuidad.
-Envío/recepción de tránsito implementados, pendientes de activar según continuidad.
-Pérdidas/recuperaciones, rechazo/retorno, cuarentena, devoluciones y correcciones
-sólo de valoración siguen pendientes, al igual que valoración avanzada y contabilidad.
+Envío/recepción de tránsito implementados y activados en desarrollo Windows según
+continuidad; no asumir activación en otras bases.
+Pérdidas/recuperaciones y rechazo/retorno implementados el 2026-12-10 con migraciones
+registradas en desarrollo Mac. Cuarentena implementada y activada con aprobación
+en desarrollo Mac el 2026-12-11; recorrido manual confirmado por el usuario el
+2026-12-12. Devoluciones y correcciones sólo de valoración siguen
+pendientes, al igual que valoración avanzada y contabilidad.
 Conteos/ajustes físicos y aperturas están activados en desarrollo Mac según continuidad.
 
 ## Pendiente: cargas masivas tras madurar Productos e Inventario (2026-12-07)

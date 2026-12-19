@@ -42,6 +42,32 @@ required/unique false, default propio, sensitive, compute, related, minLength ni
 trim false. `maxLength`, si se declara, debe permitir el formato; si el número
 crece más allá de ese límite, se rechaza el guardado y se revierte el contador.
 
+## Ámbito de servidor por sucursal y almacén (2026-12-13)
+
+Un modelo puede declarar `sequenceScope(values, context): Promise<string>` para
+resolver un prefijo adicional al crear. Es un hook exclusivo de servidor, anterior
+a la asignación y a beforeSave, con env de sólo lectura y empresa revalidada. No es
+un campo, parámetro JSON, acción ni reacción; debe reautorizar sus referencias.
+El prefijo se añade antes de sequence.prefix y separa el contador por modelo/campo,
+prefijo resuelto y período. No modifica la configuración de la serie global previa.
+Sin hook, el contrato global anterior permanece intacto. Reutilizar exactamente
+el mismo prefijo continúa su contador; no reserva números al consultar formularios.
+
+Inventario declara este hook para componer `SUC01/BOD01/INV-000001`, y lo reutiliza
+en documentos locales generados automáticamente. Mantiene INV/TRF/DEV/RES/VAL,
+seis dígitos mínimos, sin reinicio anual. Las nuevas series empiezan en uno por
+sucursal/almacén/tipo. No se renumera ningún documento existente, aunque cambien
+después sus códigos o referencias; el folio es una copia inmutable de su creación.
+Si los códigos cambian, las altas usan la serie del prefijo nuevo; al reutilizar
+códigos anteriores se continúa la serie anterior, conservando unicidad.
+
+No requiere SQL ni columnas nuevas: usa ModelSequence con clave de ámbito hasheada,
+dentro de la misma transacción Serializable, rollback y reintentos existentes.
+La asignación sigue rechazando folios aportados por el cliente y cambios de hooks.
+El prefijo resuelto admite hasta 120 caracteres, sin llaves, controles ni espacios
+exteriores; el resultado también respeta maxLength si el campo lo declara.
+Uso y elección del almacén por documento en la guía de Inventario.
+
 ## Borrador, guardado y vistas
 
 - El default es `""`. ModelForm muestra «Nuevo» mediante el placeholder de FieldText

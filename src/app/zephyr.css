@@ -1,0 +1,142 @@
+/* Zephyr: component treatment for the ERP, no Bootstrap or remote fonts.
+   Donut scope: rules apply inside a Zephyr theme and stop at any nested preview
+   of another theme. Scoped rules win ties against plain utilities by proximity;
+   state/variant utilities (errors, One2many cells, focus) remain authoritative.
+   Without @scope support only the palette applies. */
+@layer utilities {
+  @scope ([data-theme^="zephyr"]) to ([data-theme]:not([data-theme^="zephyr"])) {
+    :scope {
+      /* Resolved here, so menus inside the blue bar can restore the real surfaces. */
+      --zephyr-surface: var(--color-base-100);
+      --zephyr-muted: var(--color-base-200);
+      --zephyr-line: var(--color-base-300);
+      --zephyr-ink: var(--color-base-content);
+      --zephyr-primary: var(--color-primary);
+      --zephyr-primary-ink: var(--color-primary-content);
+      --zephyr-danger: var(--color-error);
+      --zephyr-shadow: 0 1px 2px rgb(0 0 0 / .07);
+      --zephyr-raised: 0 1px 3px rgb(20 30 70 / .12), 0 6px 18px -8px rgb(20 30 70 / .18);
+      --zephyr-font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: var(--zephyr-font);
+    }
+
+    /* Shell: edge-to-edge bar over a canvas where each view is a raised sheet. */
+    :scope > body { font-family: var(--zephyr-font); padding: 0; background-color: var(--color-base-200); }
+    :scope:has(> [data-slot="app-header"]) { gap: 0; }
+    [data-slot="app-main"] { border-radius: 0; background-color: var(--color-base-200); padding: .5rem; }
+    [data-slot="app-header"], [data-slot="preview-bar"] {
+      --color-base-100: var(--zephyr-bar);
+      --color-base-200: color-mix(in srgb, #fff 14%, var(--zephyr-bar));
+      --color-base-300: color-mix(in srgb, #fff 26%, var(--zephyr-bar));
+      --color-base-content: #fff;
+      --color-primary: #fff;
+      --color-primary-content: var(--zephyr-bar);
+      --color-error: #ffd9d6;
+      border-radius: 0;
+      background-color: var(--zephyr-bar);
+      color: #fff;
+    }
+    [data-slot="app-header"] { padding-inline: 1rem; box-shadow: 0 2px 10px rgb(20 30 70 / .28); }
+    [data-slot="app-header"] .btn { box-shadow: none; }
+    [data-slot="app-header"] .btn-soft { border-color: transparent; background-color: rgb(0 0 0 / .28); color: #fff; }
+    [data-slot="app-header"] .dropdown-content {
+      --color-base-100: var(--zephyr-surface);
+      --color-base-200: var(--zephyr-muted);
+      --color-base-300: var(--zephyr-line);
+      --color-base-content: var(--zephyr-ink);
+      --color-primary: var(--zephyr-primary);
+      --color-primary-content: var(--zephyr-primary-ink);
+      --color-error: var(--zephyr-danger);
+      color: var(--zephyr-ink);
+    }
+    /* Native option lists do not inherit the bar's background on every system. */
+    [data-slot="app-header"] option { background-color: var(--zephyr-surface); color: var(--zephyr-ink); }
+    [data-slot="preview-bar"] { margin: -1rem -1rem 1rem; padding: .75rem 1rem; }
+
+    /* Menus */
+    .dropdown-content { border-radius: .5rem; box-shadow: var(--zephyr-raised); }
+    .dropdown-content a { border-radius: .375rem; font-weight: 500; }
+    .dropdown-content a:hover { background-color: var(--color-primary); color: var(--color-primary-content); }
+
+    /* Application drawer: solid color icons directly on the canvas, no outer card. */
+    [data-slot="app-tile"] { --tile: #3459e6; }
+    [data-slot="app-tile"]:nth-child(6n + 2) { --tile: #6f42c1; }
+    [data-slot="app-tile"]:nth-child(6n + 3) { --tile: #1c8560; }
+    [data-slot="app-tile"]:nth-child(6n + 4) { --tile: #cf4f35; }
+    [data-slot="app-tile"]:nth-child(6n + 5) { --tile: #2373ab; }
+    [data-slot="app-tile"]:nth-child(6n + 6) { --tile: #d63384; }
+    [data-slot="app-tile"] [data-slot="app-tile-icon"],
+    [data-slot="app-tile"]:hover [data-slot="app-tile-icon"] {
+      border-color: transparent;
+      background-color: var(--tile);
+      color: #fff;
+      box-shadow: 0 6px 14px -5px var(--tile);
+    }
+    [data-slot="app-tile"]:hover [data-slot="app-tile-icon"] { box-shadow: 0 10px 20px -6px var(--tile); }
+
+    /* Sheets */
+    .card { border-radius: .5rem; box-shadow: var(--zephyr-raised); }
+    [data-slot="header"] { border-radius: .5rem .5rem 0 0; background-color: var(--color-base-100); background-image: none; }
+    [data-slot="footer"], .card > footer { border-radius: 0 0 .5rem .5rem; background-color: var(--color-base-200); }
+    [data-slot="breadcrumbs"] {
+      width: fit-content;
+      max-width: 100%;
+      padding: .375rem .75rem;
+      border: 1px solid var(--color-base-300);
+      border-radius: .375rem;
+      box-shadow: var(--zephyr-shadow);
+      font-weight: 500;
+    }
+    [data-slot="breadcrumbs"] [aria-current="page"] { color: var(--color-primary); font-weight: 600; }
+
+    /* Forms: groups and notebooks rise from a tinted body. */
+    form [data-slot="body"] { background-color: color-mix(in srgb, var(--color-base-200) 65%, var(--color-base-100)); }
+    [data-slot="form-group"], [data-slot="notebook"] { border-radius: .5rem; background-color: var(--color-base-100); box-shadow: var(--zephyr-raised); }
+    [data-slot="notebook"] [data-slot="form-group"] { box-shadow: none; }
+    [data-slot="form-group-legend"] {
+      padding: .15rem .6rem;
+      border-radius: .375rem;
+      background-color: var(--color-primary);
+      color: var(--color-primary-content);
+      font-size: .72rem;
+    }
+    .tabs-border .tab::before { display: none; }
+    .tabs-border .tab-active { box-shadow: inset 0 -3px 0 var(--color-primary); }
+
+    /* Buttons and controls */
+    .btn { font-weight: 500; box-shadow: var(--zephyr-shadow); }
+    .btn:is(.btn-ghost, .btn-link) { box-shadow: none; }
+    .btn-soft:not(.btn-primary, .btn-secondary, .btn-accent, .btn-info, .btn-success, .btn-warning, .btn-error) {
+      border-color: var(--color-base-300);
+      background-color: var(--color-base-100);
+    }
+    .btn-soft:not(.btn-primary, .btn-secondary, .btn-accent, .btn-info, .btn-success, .btn-warning, .btn-error):hover { background-color: var(--color-base-200); }
+    .input:not(td *), .select:not(td *), .textarea:not(td *) { box-shadow: var(--zephyr-shadow); }
+    .input:focus, .input:focus-within, .select:focus, .textarea:focus {
+      outline: 4px solid color-mix(in srgb, var(--color-primary) 25%, transparent);
+      outline-offset: 0;
+    }
+    .badge { font-weight: 600; }
+
+    /* Lists. One2many (role=table) keeps its compact, mixed-case headings. */
+    .table:not([role="table"]) thead th {
+      color: color-mix(in srgb, var(--color-base-content) 78%, transparent);
+      font-size: .7rem;
+      letter-spacing: .03em;
+      text-transform: uppercase;
+    }
+    .table thead th { border-bottom: 2px solid var(--color-base-300); }
+    .table tbody tr:is(:hover, [aria-selected="true"]) { background-color: color-mix(in srgb, var(--color-primary) 8%, var(--color-base-100)); }
+    .table:not([role="table"]) tbody tr:is(:hover, [aria-selected="true"]) > td:first-child { box-shadow: inset 3px 0 0 var(--color-primary); }
+
+    /* Dialogs */
+    .modal-box { border-radius: .5rem; box-shadow: 0 24px 60px -12px rgb(10 18 50 / .45); }
+    .modal-box > footer { margin: 0 -1.25rem -1.25rem; padding: 1rem 1.25rem; background-color: var(--color-base-200); }
+
+    @media (width >= 40rem) {
+      [data-slot="app-main"] { padding: .75rem; }
+      [data-slot="preview-bar"] { margin: -1.25rem -1.25rem 1.25rem; padding-inline: 1.25rem; }
+      .modal-box > footer { margin: 0 -1.5rem -1.5rem; padding-inline: 1.5rem; }
+    }
+  }
+}

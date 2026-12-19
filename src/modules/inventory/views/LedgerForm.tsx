@@ -1,5 +1,6 @@
 "use client";
 import ModelForm from "@/components/modules/ModelForm";
+import ModelRelatedLinks, { ModelRelationLink } from "@/components/modules/ModelRelatedLinks";
 import type { ModelClientConfig } from "@/lib/modules/config";
 import FormGroup from "@/components/ui/form/FormGroup";
 import FieldText from "@/components/ui/form/FieldText";
@@ -10,7 +11,9 @@ import FieldDate from "@/components/ui/form/FieldDate";
 /** Presentation is readonly even for superusers; model guards independently enforce immutability. */
 export default function LedgerForm({ config, id }: { config: ModelClientConfig; id?: string }) {
   const readonly = { ...config, capabilities: { ...config.capabilities, read: config.capabilities?.read ?? false, create: false, write: false, unlink: false, move: false } };
-  if (config.id === "inventory.movement") return <ModelForm config={readonly} id={id}><FormGroup legend="Movimiento confirmado">
+  if (config.id === "inventory.movement") return <ModelForm config={readonly} id={id}>
+    <ModelRelatedLinks><ModelRelationLink name="returnIds" label="Devoluciones vinculadas" /><ModelRelationLink name="valueAdjustmentIds" label="Correcciones de valor" /><ModelRelationLink name="recoveryIds" label="Recuperaciones de baja" /></ModelRelatedLinks>
+    <FormGroup legend="Movimiento confirmado">
     <FieldMany2One name="operationId" readOnly direction="inline" />
     <FieldMany2One name="productId" readOnly direction="inline" />
     <FieldMany2One name="uomId" readOnly direction="inline" />

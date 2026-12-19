@@ -4,12 +4,17 @@ import { Fields } from "@/lib/orm/fields";
 import { recordIdentityShape, validateRecordIdentity } from "@/lib/orm/record";
 
 export const InventoryOperationlineFields = {
+  putawayDestinationId: Fields.Many2one("InventoryLocation", {"label":"Ubicación final","required":false,"unique":false,"list":false,"onDelete":"Restrict"}),
+  storageRuleId: Fields.Many2one("InventoryStoragerule", {"label":"Regla aplicada","required":false,"unique":false,"list":false,"onDelete":"Restrict"}),
+  storageRuleSnapshot: Fields.Text({"label":"Regla al acomodar","required":false,"unique":false,"list":false,"trim":true}),
+  recoveryOfMovementId: Fields.Many2one("InventoryMovement", {"label":"Movimiento de baja original","required":false,"unique":false,"tracking":true,"list":false,"onDelete":"Restrict","candidateDomain": () => ({"field":"type","operator":"eq","value":"scrap"})}),
   operationId: Fields.Many2one("InventoryOperation", {"label":"Operación","required":true,"unique":false,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}})}),
   branchTransferLineKey: Fields.Many2one("InventoryBranchtransferline", {"label":"Línea de traslado entre sucursales","required":false,"unique":false,"invisible":true,"list":false,"onDelete":"Restrict"}),
   productId: Fields.Many2one("ProductProduct", {"label":"Producto","required":true,"unique":false,"onDelete":"Restrict","candidateDomain": () => ({"all":[{"field":"active","operator":"eq","value":true},{"field":"type","operator":"eq","value":"goods"}]})}),
   uomId: Fields.Many2one("ProductUom", {"label":"UdM","required":true,"unique":false,"onDelete":"Restrict"}),
   plannedQuantity: Fields.Decimal({"label":"Cantidad prevista","required":true,"unique":false,"tracking":true,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
   doneQuantity: Fields.Decimal({"label":"Cantidad a ejecutar","required":true,"unique":false,"tracking":true,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
+  destinationKind: Fields.Selection([{"value":"internal","label":"Existencias aptas"},{"value":"quarantine","label":"Cuarentena"}], {"label":"Recepción en","required":true,"unique":false,"tracking":true,"default":"internal","list":false}),
   inputUnitCost: Fields.Decimal({"label":"Costo de entrada · MXN","required":false,"unique":false,"tracking":true,"precision":24,"scale":6,"min":"0.000000"}),
   costReason: Fields.Text({"label":"Motivo de costo cero","required":false,"unique":false,"tracking":true,"trim":true,"maxLength":500}),
   baseQuantity: Fields.Decimal({"label":"Existencia al iniciar","required":false,"unique":false,"tracking":true,"list":false,"precision":24,"scale":6,"min":"0.000000"}),
@@ -18,12 +23,17 @@ export const InventoryOperationlineFields = {
 } as const;
 
 export const InventoryOperationlineSchema = z.strictObject({
+  putawayDestinationId: InventoryOperationlineFields.putawayDestinationId.schema,
+  storageRuleId: InventoryOperationlineFields.storageRuleId.schema,
+  storageRuleSnapshot: InventoryOperationlineFields.storageRuleSnapshot.schema,
+  recoveryOfMovementId: InventoryOperationlineFields.recoveryOfMovementId.schema,
   operationId: InventoryOperationlineFields.operationId.schema,
   branchTransferLineKey: InventoryOperationlineFields.branchTransferLineKey.schema,
   productId: InventoryOperationlineFields.productId.schema,
   uomId: InventoryOperationlineFields.uomId.schema,
   plannedQuantity: InventoryOperationlineFields.plannedQuantity.schema,
   doneQuantity: InventoryOperationlineFields.doneQuantity.schema,
+  destinationKind: InventoryOperationlineFields.destinationKind.schema,
   inputUnitCost: InventoryOperationlineFields.inputUnitCost.schema,
   costReason: InventoryOperationlineFields.costReason.schema,
   baseQuantity: InventoryOperationlineFields.baseQuantity.schema,
@@ -42,12 +52,17 @@ export const InventoryOperationlineCollectionFields = { ...InventoryOperationlin
 
 export function createInventoryOperationlineDefaults() {
   return {
+    putawayDestinationId: InventoryOperationlineFields.putawayDestinationId.createDefault(),
+    storageRuleId: InventoryOperationlineFields.storageRuleId.createDefault(),
+    storageRuleSnapshot: InventoryOperationlineFields.storageRuleSnapshot.createDefault(),
+    recoveryOfMovementId: InventoryOperationlineFields.recoveryOfMovementId.createDefault(),
     operationId: InventoryOperationlineFields.operationId.createDefault(),
     branchTransferLineKey: InventoryOperationlineFields.branchTransferLineKey.createDefault(),
     productId: InventoryOperationlineFields.productId.createDefault(),
     uomId: InventoryOperationlineFields.uomId.createDefault(),
     plannedQuantity: InventoryOperationlineFields.plannedQuantity.createDefault(),
     doneQuantity: InventoryOperationlineFields.doneQuantity.createDefault(),
+    destinationKind: InventoryOperationlineFields.destinationKind.createDefault(),
     inputUnitCost: InventoryOperationlineFields.inputUnitCost.createDefault(),
     costReason: InventoryOperationlineFields.costReason.createDefault(),
     baseQuantity: InventoryOperationlineFields.baseQuantity.createDefault(),

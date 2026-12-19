@@ -1,8 +1,37 @@
 # FormLayout y densidad
 
+La apariencia compartida usa la adaptación Litera desde 2026-12-13: controles con
+borde completo y grupos transparentes sin sombra, conservando medidas y densidades.
+Contrato en [Apariencia Litera](../../../../docs/apariencia-litera.md).
+
 FormLayout aporta un formulario y su contexto RHF, validadores de Fields,
 reacciones y revelado de errores en Notebook. Conserva `autoComplete="off"`.
 FormView y ModelForm lo reutilizan.
+
+## Distribución de información y captura
+
+Convención de composición (2026-12-12): en formularios que separen consulta y
+captura, declarar los campos de captura a la izquierda y la información a la
+derecha. La clasificación expresa la función prevista del campo; no se calcula
+con permisos ni con su readOnly/disabled efectivo. Un campo de captura bloqueado
+por permisos conserva la posición, al igual que los que dejan de editarse al
+cambiar de estado. Las condiciones de visibilidad del negocio se conservan.
+Las colecciones de líneas permanecen debajo a todo el ancho. En una sola columna
+se mantiene el orden de composición. No introduce una prop ni un clasificador
+automático: se aplica en la vista de cada formulario. Inventario lo aplica en
+sus documentos de captura y catálogos; si sólo hay captura, conserva un grupo
+a la izquierda, sin fabricar información para llenar la otra columna. Por
+petición del usuario, Tipos de operación reparte captura por función en dos
+grupos (Datos generales y Configuración del flujo) para reducir altura. Las
+consultas puras sin name Text mantienen su presentación informativa.
+
+El título del registro se coloca antes de los grupos, en un contenedor
+`col-span-full min-w-0`, usando `FieldText name="name" widget="header"` si hay
+un name Text. El widget header sólo presenta texto: para un nombre capturable
+se mantiene además la entrada editable dentro del grupo de captura, reflejada
+en el título; los folios automáticos sólo necesitan el encabezado. Se conservan
+las restricciones originales. No crear campos ni convertir identificadores de
+otro tipo sólo para obtener un encabezado.
 
 ## Densidad opcional
 

@@ -22,6 +22,7 @@ export const InventoryBranchtransferFields = {
   reference: Fields.Text({"label":"Referencia","required":false,"unique":false,"tracking":true,"trim":true,"maxLength":120}),
   backorderPolicy: Fields.Selection([{"value":"ask","label":"Preguntar"},{"value":"always","label":"Siempre"},{"value":"never","label":"Nunca"}], {"label":"Política de pendientes","required":true,"unique":false,"tracking":true,"default":"ask"}),
   backorderKey: Fields.Text({"label":"Traslado original","required":false,"unique":false,"invisible":true,"list":false,"trim":true}),
+  requestId: Fields.Many2one("InventoryTransferrequest", {"label":"Solicitud de traspaso","required":false,"unique":false,"tracking":true,"list":false,"onDelete":"Restrict"}),
 } as const;
 
 export const InventoryBranchtransferSchema = z.strictObject({
@@ -42,6 +43,7 @@ export const InventoryBranchtransferSchema = z.strictObject({
   reference: InventoryBranchtransferFields.reference.schema,
   backorderPolicy: InventoryBranchtransferFields.backorderPolicy.schema,
   backorderKey: InventoryBranchtransferFields.backorderKey.schema,
+  requestId: InventoryBranchtransferFields.requestId.schema,
 });
 
 export const InventoryBranchtransferReactionRules = [] as const;
@@ -72,6 +74,7 @@ export function createInventoryBranchtransferDefaults() {
     reference: InventoryBranchtransferFields.reference.createDefault(),
     backorderPolicy: InventoryBranchtransferFields.backorderPolicy.createDefault(),
     backorderKey: InventoryBranchtransferFields.backorderKey.createDefault(),
+    requestId: InventoryBranchtransferFields.requestId.createDefault(),
   };
 }
 

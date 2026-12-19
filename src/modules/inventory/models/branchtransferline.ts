@@ -1,7 +1,8 @@
 import "server-only";
 import { Fields, Model, ModelValidationError, onchange, type ModelContext, type ReactionContext } from "@/lib/orm";
 import type { RemoveContext } from "@/lib/orm/context";
-import { assertStep, quantity, decimal } from "../lib/arithmetic";
+import { assertStep, quantity } from "../lib/arithmetic";
+import { resolutionCounters, transitProjection } from "../lib/transit-values";
 
 export class BranchTransferLine extends Model {
   readonly uniqueTogether = [["transferId", "productId"]] as const;
@@ -15,6 +16,13 @@ export class BranchTransferLine extends Model {
   cancelledQuantity = Fields.Decimal({ label: "Demanda retirada", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true });
   incomingQuantity = Fields.Decimal({ label: "Por llegar al almacén", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true });
   transitQuantity = Fields.Decimal({ label: "Pendiente en tránsito", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true });
+  rejectedQuantity = Fields.Decimal({ label: "Rechazado", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true });
+  returnedQuantity = Fields.Decimal({ label: "Regresado", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true });
+  lostQuantity = Fields.Decimal({ label: "Pérdida para destino", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true, list: false });
+  recoveredQuantity = Fields.Decimal({ label: "Recuperado para destino", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true, list: false });
+  returnLostQuantity = Fields.Decimal({ label: "Pérdida de retorno", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true, list: false });
+  returnRecoveredQuantity = Fields.Decimal({ label: "Recuperado para retorno", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true, list: false });
+  returnQuantity = Fields.Decimal({ label: "Por regresar a origen", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true, list: false });
 
   @onchange({ fields: ["productId"], writes: ["uomId"] })
   async selectProduct(values: Readonly<Record<string, unknown>>, context: ReactionContext) {
@@ -25,8 +33,9 @@ export class BranchTransferLine extends Model {
   async beforeSave(values: Record<string, unknown>, context: ModelContext) {
     const owner = await context.tx.inventoryBranchtransfer.findUniqueOrThrow({ where: { id: String(values.transferId) } });
     const previous = context.previous;
-    const executing = ["enviar", "recibir", "cancelar"].includes(context.action ?? "");
+    const executing = ["enviar", "recibir", "recibirTodo", "recibirLlegada", "cancelar"].includes(context.action ?? "");
     const changed = (keys: string[]) => keys.some(key => values[key] !== previous?.[key]);
+    if (resolutionCounters.some(key => quantity(String(values[key] ?? "0")) !== quantity(String(previous?.[key] ?? "0")))) throw new ModelValidationError("Las resoluciones de tránsito sólo cambian desde sus documentos vinculados.");
     if (!executing && owner.companyId !== context.company?.id) throw new ModelValidationError("Sólo origen edita la planificación.");
     if (previous && changed(["transferId"])) throw new ModelValidationError("No se pueden mover líneas entre traslados.");
     if (previous && owner.state !== "draft" && changed(["productId", "uomId", "plannedQuantity"])) throw new ModelValidationError("Vuelve a Borrador para cambiar la planificación.");
@@ -38,8 +47,7 @@ export class BranchTransferLine extends Model {
     if (!unit) throw new ModelValidationError("Unidad no disponible.");
     for (const field of ["plannedQuantity", "sendQuantity", "sentQuantity", "receivedQuantity", "cancelledQuantity"]) assertStep(String(values[field]), unit.quantityStep, field);
     if (quantity(String(values.sendQuantity)) > quantity(String(values.plannedQuantity)) || quantity(String(values.receivedQuantity)) > quantity(String(values.sentQuantity)) || quantity(String(values.sentQuantity)) + quantity(String(values.cancelledQuantity)) > quantity(String(values.plannedQuantity))) throw new ModelValidationError("Las cantidades superan el remanente del traslado.");
-    const pending = quantity(String(values.plannedQuantity)) - quantity(String(values.cancelledQuantity)) - quantity(String(values.receivedQuantity));
-    return { ...values, incomingQuantity: ["draft", "cancelled"].includes(owner.state) ? "0" : decimal(pending, 6, 24), transitQuantity: decimal(quantity(String(values.sentQuantity)) - quantity(String(values.receivedQuantity)), 6, 24) };
+    return { ...values, ...transitProjection(values as unknown as Parameters<typeof transitProjection>[0], owner.state) };
   }
   async beforeRemove(record: Readonly<Record<string, unknown>>, context: RemoveContext) {
     const owner = await context.tx.inventoryBranchtransfer.findUniqueOrThrow({ where: { id: String(record.transferId) } });

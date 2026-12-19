@@ -23,8 +23,8 @@ async function ProtectedErp({ children }: { children: ReactNode }) {
   });
   const headerContributions = await Promise.all(installedModules().filter(module => module.header).map(async module => ({ id: module.id, Component: (await module.header!()).default })));
   return (
-    <UserTheme initialDarkMode={user.darkMode}>
-      <header className="relative z-40 grid min-h-14 shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-md bg-base-100 px-3 py-2 lg:flex">
+    <UserTheme initialDarkMode={user.darkMode} userId={user.id}>
+      <header data-slot="app-header" className="relative z-40 grid min-h-14 shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-md bg-base-100 px-3 py-2 lg:flex">
         <Link href="/erp" className="btn btn-ghost btn-sm font-semibold">
           Lite ERP
         </Link>
@@ -37,7 +37,7 @@ async function ProtectedErp({ children }: { children: ReactNode }) {
         <UserMenu user={{ login: user.login, name: user.name, image: user.image, isAdmin: user.isAdmin }} />
       </header>
       {maintenance && <div role="status" className="rounded-md bg-warning/15 px-3 py-2 text-sm">El ERP está en mantenimiento de módulos. {user.isAdmin && <Link href={operation ? `/erp/ajustes/modulos/${operation.module}/operaciones/${operation.id}` : "/erp/ajustes/modulos"} className="link">Revisar operaciones y finalizar mantenimiento</Link>}</div>}
-      <main className="rounded-md flex-1 flex flex-col min-h-0 min-w-0 bg-base-100">{children}</main>
+      <main data-slot="app-main" className="rounded-md flex-1 flex flex-col min-h-0 min-w-0 bg-base-100">{children}</main>
     </UserTheme>
   );
 }

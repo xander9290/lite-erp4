@@ -1,11 +1,11 @@
 import type { FieldDirection } from "./field.types";
 
 const fieldControlClassName =
-  "w-full min-w-0 rounded-none border-0 border-b-2 border-base-content/20 bg-transparent shadow-none transition-colors duration-150 hover:border-base-content/40 focus:border-base-content focus:bg-transparent focus:shadow-none focus:outline-none focus-within:border-base-content focus-within:shadow-none focus-within:outline-none disabled:border-base-content/10 disabled:bg-transparent disabled:text-base-content/40 motion-reduce:transition-none";
+  "w-full min-w-0 rounded-[var(--radius-field)] border border-base-300 bg-base-100 shadow-none transition-colors duration-150 hover:border-base-content/40 focus:border-primary focus:shadow-none focus-within:border-primary focus-within:shadow-none disabled:border-base-300 disabled:bg-base-200 disabled:text-base-content/60 motion-reduce:transition-none";
 
 // Set daisyUI's size token, keeping explicit h-* classes (e.g. One2many cells) authoritative.
 export const fieldInputClassName = `input [--size:var(--form-control-height,calc(var(--size-field,0.25rem)*var(--in-size-mul,10)))] ${fieldControlClassName}`;
-export const fieldTextareaClassName = `textarea ${fieldControlClassName} min-h-32 resize-none rounded-t-xl! bg-base-200/60! px-4 py-3 text-sm leading-relaxed placeholder:text-base-content/40`;
+export const fieldTextareaClassName = `textarea ${fieldControlClassName} min-h-32 resize-none px-4 py-3 text-sm leading-relaxed placeholder:text-base-content/40`;
 export const fieldSelectClassName = `select [--size:var(--form-control-height,calc(var(--size-field,0.25rem)*var(--sl-size-mul,10)))] ${fieldControlClassName} pl-1 pr-8 [&::picker(select)]:bg-base-100 [&::picker(select)]:text-base-content`;
 
 export function fieldDirectionClassName(direction: FieldDirection, label?: string) {

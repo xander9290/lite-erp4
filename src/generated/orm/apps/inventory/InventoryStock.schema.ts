@@ -7,10 +7,10 @@ export const InventoryStockFields = {
   productId: Fields.Many2one("ProductProduct", {"label":"Producto","required":true,"unique":false,"onDelete":"Restrict"}),
   locationId: Fields.Many2one("InventoryLocation", {"label":"Ubicación","required":true,"unique":false,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}})}),
   companyId: Fields.Many2one("CompanyCompany", {"label":"Empresa","required":true,"unique":false,"onDelete":"Restrict","domain": () => ({"field":"id","operator":"eq","value":{"company":"id"}})}),
-  quantity: Fields.Decimal({"label":"Existencias disponibles","required":true,"unique":false,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
+  quantity: Fields.Decimal({"label":"Existencia física","required":true,"unique":false,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
   incoming: Fields.Decimal({"label":"Por llegar","required":true,"unique":false,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
   outgoing: Fields.Decimal({"label":"Salidas previstas","required":true,"unique":false,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
-  forecast: Fields.Decimal({"label":"Existencias futuras","required":true,"unique":false,"default":"0.000000","precision":24,"scale":6}),
+  forecast: Fields.Decimal({"label":"Pronóstico físico","required":true,"unique":false,"default":"0.000000","precision":24,"scale":6}),
   physicalVersion: Fields.Integer({"label":"Revisión física","required":true,"unique":false,"invisible":true,"default":0,"list":false,"min":0}),
 } as const;
 
@@ -25,13 +25,19 @@ export const InventoryStockSchema = z.strictObject({
   physicalVersion: InventoryStockFields.physicalVersion.schema,
 });
 
-export const InventoryStockReactionRules = [] as const;
+export const InventoryStockReactionRules = [{"fields":["quantity","forecast","locationId"],"reads":["quantity","forecast","locationId"],"writes":[],"preview":["availableQuantity","receivingQuantity","quarantineQuantity","availableForecast"]}] as const;
 export const InventoryStockPreviewFields = {
-
+  availableQuantity: Fields.Text({"label":"Disponible para entregas","required":true,"unique":false,"trim":true}),
+  receivingQuantity: Fields.Text({"label":"Pendiente de revisión","required":true,"unique":false,"trim":true}),
+  quarantineQuantity: Fields.Text({"label":"En cuarentena","required":true,"unique":false,"trim":true}),
+  availableForecast: Fields.Text({"label":"Pronóstico disponible","required":true,"unique":false,"trim":true}),
 } as const;
 
 export const InventoryStockCollectionFields = { ...InventoryStockFields,
-
+  availableQuantity: { metadata: { ...InventoryStockPreviewFields.availableQuantity.metadata, readOnly: true } },
+  receivingQuantity: { metadata: { ...InventoryStockPreviewFields.receivingQuantity.metadata, readOnly: true } },
+  quarantineQuantity: { metadata: { ...InventoryStockPreviewFields.quarantineQuantity.metadata, readOnly: true } },
+  availableForecast: { metadata: { ...InventoryStockPreviewFields.availableForecast.metadata, readOnly: true } },
 } as const;
 
 export function createInventoryStockDefaults() {

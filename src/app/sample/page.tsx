@@ -56,6 +56,7 @@ export default function PageSample() {
             <p className="max-w-2xl text-sm text-base-content/65">Ejemplos con React Hook Form y Zod. Prueba los campos vacíos para ver los errores en toast o carga un ejemplo válido para consultar el resultado. Validar muestra los datos localmente; FormView demuestra acciones de servidor sin persistencia y FieldImage sube a Cloudinary al confirmar su edición.</p>
           </div>
           <nav aria-label="Ejemplos de Fields" className="flex flex-wrap gap-2">
+            <Link className="btn btn-sm btn-primary" href="/sample/litera">Propuesta Litera · Lista y formulario</Link>
             <a className="btn btn-sm btn-outline" href="#field-decimal">Decimales exactos</a>
             <a className="btn btn-sm btn-outline" href="#calendar-date">Fechas sin hora</a>
             <a className="btn btn-sm btn-outline" href="#insertions">Inserciones</a>

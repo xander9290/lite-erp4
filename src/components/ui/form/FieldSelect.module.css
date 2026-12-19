@@ -1,0 +1,75 @@
+/* Versa-inspired horizontal stepper. Current state only; no inferred history. */
+.statebar {
+  --step-size: 1.75rem;
+  padding: .4rem .2rem;
+  scrollbar-width: thin;
+}
+.steps {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  min-width: 100%;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.step {
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 6.5rem;
+  min-width: 0;
+}
+.step:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--step-size) / 2);
+  inset-inline-start: calc(-50% + var(--step-size) / 2 + .25rem);
+  width: calc(100% - var(--step-size) - .5rem);
+  height: 1px;
+  background: var(--color-base-300);
+  z-index: -1;
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .4rem;
+  padding-inline: .5rem;
+  color: color-mix(in srgb, var(--color-base-content) 75%, transparent);
+}
+.indicator {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--step-size);
+  height: var(--step-size);
+  border: 1px solid var(--color-base-300);
+  border-radius: 50%;
+  background: var(--color-base-100);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.stepLabel {
+  max-width: 11rem;
+  text-align: center;
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.step[data-current] .indicator {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+.step[data-current] .stepLabel { color: var(--color-base-content); font-weight: 650; }
+.selectable { cursor: pointer; }
+.selectable:hover .indicator { border-color: var(--color-primary); }
+.content:has(input:focus-visible) .indicator {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) { .indicator { transition: none; } }

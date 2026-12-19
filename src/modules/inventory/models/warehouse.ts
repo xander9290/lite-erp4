@@ -1,5 +1,5 @@
 import "server-only";
-import { Fields, Model, type DisplayRecord } from "@/lib/orm";
+import { Fields, Model, ModelValidationError, type DisplayRecord } from "@/lib/orm";
 import { ModelTypes } from "@/types/model-types";
 import { protectWarehouse, protectTransferReference } from "../lib/history";
 import type { RemoveContext } from "@/lib/orm/context";
@@ -27,6 +27,11 @@ export class Warehouse extends Model {
     domain: (d) => d.all(d.neq("parentId", null), d.eq("id", d.company.id)),
   });
   active = Fields.Boolean({ label: "Activo", default: true, tracking: true });
+  transferReceiptTypeId = Fields.Many2one("InventoryOperationtype", {
+    label: "Preferencia anterior de recepción", onDelete: "Restrict", tracking: true, invisible: true, list: false,
+    domain: d => d.all(d.eq("companyId", d.company.id), d.eq("type", "transfer")),
+    candidateDomain: d => d.eq("active", true),
+  });
   displayName(record: DisplayRecord<Warehouse, "name">): string {
     return record.name;
   }
@@ -40,6 +45,7 @@ export class Warehouse extends Model {
   }
 
   async beforeSave(values: Record<string, unknown>, context: ModelTypes["context"]) {
+    if ((values.transferReceiptTypeId ?? null) !== (context.previous?.transferReceiptTypeId ?? null)) throw new ModelValidationError("La preferencia anterior de recepción ya no se utiliza; el destino se determina por la ubicación de tipo Recepción.");
     await protectWarehouse(values, context); return values;
   }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import ActionParametersDialog from "./ActionParametersDialog";
+import type { FormActionParametersRequest } from "./formActions";
 import type { ClientModelAction } from "@/lib/orm/action-parameters";
 import FormPendingStatus from "./FormPendingStatus";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -184,7 +185,7 @@ export default function FormView<TValues extends FieldValues, TContext = unknown
    * is new or dirty (no second pipeline); only after success run the action with the saved
    * ID/revision. A failed save stops; a failed action keeps the saved record and revision.
    */
-  async function runFormAction(name: string, confirmation?: string): Promise<boolean> {
+  async function runFormAction(name: string, confirmation?: string, requestParameters?: FormActionParametersRequest): Promise<boolean> {
     if (publishedActions && !publishedActions.some(item => item.name === name)) return false;
     // Synchronous lock: two clicks in the same frame must not both pass before `acting` renders.
     if (!runAction || locked || readOnly || inFlight.current || saveWaiter.current || actionLock.current) return false;
@@ -213,7 +214,9 @@ export default function FormView<TValues extends FieldValues, TContext = unknown
       }
       if (!available() || !sameRecord()) return false;
       const declared = actionRuntime.current.publishedActions?.find(action => action.name === name);
-      const params = declared?.params ? await new Promise<Record<string, unknown> | null>(resolve => { parameterWaiter.current = resolve; setParameterAction({ action: declared, values: parameterDrafts.current.get(name), errors: parameterErrors.current.get(name) }); }) : undefined;
+      const params = declared?.params ? await (requestParameters
+        ? requestParameters(declared, parameterDrafts.current.get(name), parameterErrors.current.get(name))
+        : new Promise<Record<string, unknown> | null>(resolve => { parameterWaiter.current = resolve; setParameterAction({ action: declared, values: parameterDrafts.current.get(name), errors: parameterErrors.current.get(name) }); })) : undefined;
       if (params === null || !available() || !sameRecord()) return false;
       if (params !== undefined) parameterDrafts.current.set(name, params);
       parameterErrors.current.delete(name);

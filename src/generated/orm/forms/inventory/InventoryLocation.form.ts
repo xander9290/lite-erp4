@@ -2,8 +2,9 @@
 import { defineModelFormReference } from "@/lib/modules/form-reference";
 
 export const InventoryLocationForm = defineModelFormReference<{
+  "parentId": string | null;
   "name": string;
-  "type": "internal" | "supplier" | "customer" | "adjustment" | "transit" | null;
+  "type": "grouping" | "internal" | "receiving" | "supplier" | "customer" | "adjustment" | "transit" | "quarantine" | null;
   "warehouseId": string | null;
   "companyId": string | null;
   "active": boolean;

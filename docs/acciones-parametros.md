@@ -59,7 +59,7 @@ import { SoporteTicketActions as ticketActions } from "@/generated/orm/actions/s
 </FormHeader>
 ```
 
-No se escribe otro esquema ni un modal por aplicación. ModelForm transmite el
+Por defecto no se escribe otro esquema ni un modal por aplicación. ModelForm transmite el
 contrato autorizado; FormButton abre el diálogo con los Fields existentes.
 Las referencias se generan con `orm:sync` o
 `npm run orm:generate -- soporte --actions-only --write`, sin BD en este último caso.
@@ -86,6 +86,25 @@ Tras un rechazo, se conservan los argumentos confirmados y sus errores en memori
 mientras viva esa instancia de FormView, para reabrir y corregir. Se eliminan al
 completar la acción. No se guardan en localStorage ni se promete conservarlos al
 recargar, cambiar de registro o navegar después de crear uno nuevo.
+
+## Diálogo propio optativo (2026-12-12)
+
+FormButton admite `requestParameters(action, draft, errors)`, un callback asíncrono
+que devuelve argumentos o null al cancelar. Se invoca bajo el mismo bloqueo de
+FormView, antes de cualquier guardado; no ejecuta acciones por su cuenta. Sin
+callback conserva el diálogo automático. Tras confirmar se revalidan disponibilidad
+e identidad/revisión antes de guardar/ejecutar; servidor valida el contrato de
+parámetros y autoriza la acción normalmente. No permite introducir campos de modelo,
+identidad ni contexto desde los parámetros.
+
+La vista es responsable de su RHF/Zod y Modal/portal, autocomplete off, cierre sin
+escrituras y resolver null al desmontar. Si se monta dentro del árbol de ModelForm,
+FormLayout detiene el submit del portal; aislar FormActionsContext para que los
+inputs transitorios no hereden el bloqueo del documento. Los argumentos confirmados
+y errores se reciben en el siguiente intento y se borran tras éxito.
+Ejemplo funcional ficticio con RHF/Zod en `/sample#action-parameters`, botón
+Cerrar con diálogo propio. Inventario lo usa para la tabla transitoria de Recibir
+llegada, sin extender los tipos permitidos por params ni el límite de 16.000 bytes.
 
 ## Errores de parámetros y del registro
 

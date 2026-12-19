@@ -158,7 +158,8 @@ export async function authorizeModel(tx: Prisma.TransactionClient, actor: ModelA
   if (!user?.active || user.sessionVersion !== actor.sessionVersion) throw new AccessError("UNAUTHENTICATED");
   const { models, rules } = accessCatalog();
   const candidates = (rules.get(model) ?? []).filter(rule => rule.operations.includes(operation) && (!user.isAdmin || rule.bypassAdmin === false));
-  if (user.isAdmin && !candidates.length) return undefined;
+  // A child still inherits the owner's non-bypassable record rules for superusers.
+  if (user.isAdmin && !candidates.length && !accessCatalog().owners?.has(model)) return undefined;
   const metadata = models.get(model);
   if (!metadata) throw new AccessError("DENIED");
   const direct = user.isAdmin ? new Set<string>() : await directUserGroups(tx, actor.id);

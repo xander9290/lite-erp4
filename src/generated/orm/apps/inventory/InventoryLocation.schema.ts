@@ -4,14 +4,16 @@ import { Fields } from "@/lib/orm/fields";
 import { recordIdentityShape, validateRecordIdentity } from "@/lib/orm/record";
 
 export const InventoryLocationFields = {
+  parentId: Fields.Many2one("InventoryLocation", {"label":"Ubicación principal","required":false,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"all":[{"field":"companyId","operator":"eq","value":{"company":"id"}},{"field":"warehouseId","operator":"eq","value":{"draft":"warehouseId"}},{"field":"id","operator":"neq","value":{"record":"id"}}]}),"candidateDomain": () => ({"all":[{"field":"type","operator":"eq","value":"grouping"},{"field":"active","operator":"eq","value":true}]})}),
   name: Fields.Text({"label":"Nombre","required":true,"unique":false,"tracking":true,"trim":true,"maxLength":120}),
-  type: Fields.Selection([{"value":"internal","label":"Interno"},{"value":"supplier","label":"Proveedor"},{"value":"customer","label":"Cliente"},{"value":"adjustment","label":"Ajuste"},{"value":"transit","label":"Tránsito entre sucursales"}], {"label":"Tipo","required":true,"unique":false,"tracking":true,"default":"internal"}),
+  type: Fields.Selection([{"value":"grouping","label":"Agrupación"},{"value":"internal","label":"Interno"},{"value":"receiving","label":"Recepción"},{"value":"supplier","label":"Proveedor"},{"value":"customer","label":"Cliente"},{"value":"adjustment","label":"Ajuste"},{"value":"transit","label":"Tránsito entre sucursales"},{"value":"quarantine","label":"Cuarentena"}], {"label":"Tipo","required":true,"unique":false,"tracking":true,"default":"internal"}),
   warehouseId: Fields.Many2one("InventoryWarehouse", {"label":"Almacén","required":false,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}})}),
   companyId: Fields.Many2one("CompanyCompany", {"label":"Empresa","required":true,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"field":"id","operator":"eq","value":{"company":"id"}})}),
   active: Fields.Boolean({"label":"Activo","unique":false,"tracking":true,"default":true}),
 } as const;
 
 export const InventoryLocationSchema = z.strictObject({
+  parentId: InventoryLocationFields.parentId.schema,
   name: InventoryLocationFields.name.schema,
   type: InventoryLocationFields.type.schema,
   warehouseId: InventoryLocationFields.warehouseId.schema,
@@ -19,17 +21,18 @@ export const InventoryLocationSchema = z.strictObject({
   active: InventoryLocationFields.active.schema,
 });
 
-export const InventoryLocationReactionRules = [] as const;
+export const InventoryLocationReactionRules = [{"fields":["name","parentId"],"reads":["name","parentId"],"writes":[],"preview":["fullPath"]}] as const;
 export const InventoryLocationPreviewFields = {
-
+  fullPath: Fields.Text({"label":"Ruta completa","required":false,"unique":false,"list":false,"trim":true}),
 } as const;
 
 export const InventoryLocationCollectionFields = { ...InventoryLocationFields,
-
+  fullPath: { metadata: { ...InventoryLocationPreviewFields.fullPath.metadata, readOnly: true } },
 } as const;
 
 export function createInventoryLocationDefaults() {
   return {
+    parentId: InventoryLocationFields.parentId.createDefault(),
     name: InventoryLocationFields.name.createDefault(),
     type: InventoryLocationFields.type.createDefault(),
     warehouseId: InventoryLocationFields.warehouseId.createDefault(),

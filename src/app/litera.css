@@ -1,0 +1,56 @@
+/* ERP adaptation of the approved /sample/litera preview. No Bootstrap dependency. */
+@layer base {
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+}
+
+/* Utilities remain able to express component states and One2many cell variants.
+   Do not impose heights, padding on rows, or styles on inner inputs of composites. */
+@layer utilities {
+  .btn {
+    border-radius: var(--erp-button-radius, 1.1em);
+    font-weight: 600;
+    text-transform: none;
+    box-shadow: none;
+  }
+  .btn-primary { background-image: none; }
+  .btn:not(:is(.btn-ghost, .btn-link, .btn-outline, .btn-soft)) { background-image: var(--erp-button-gradient, none); }
+  .btn-ghost { font-weight: 500; }
+  .card { border-radius: var(--radius-box); }
+
+  .input, .select, .textarea {
+    --input-color: var(--color-base-300);
+    --select-color: var(--color-base-300);
+    --textarea-color: var(--color-base-300);
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+    box-shadow: none;
+  }
+  .input:focus, .input:focus-within, .select:focus, .textarea:focus {
+    outline: 3px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
+    outline-offset: 1px;
+  }
+  .input:disabled, .select:disabled, .textarea:disabled,
+  fieldset:disabled :is(.input, .select, .textarea) {
+    background-color: var(--color-base-200);
+    color: color-mix(in srgb, var(--color-base-content) 65%, transparent);
+  }
+  .input[aria-invalid="true"], .select[aria-invalid="true"], .textarea[aria-invalid="true"] {
+    border-color: var(--color-error);
+    outline-color: color-mix(in srgb, var(--color-error) 20%, transparent);
+  }
+
+  .label {
+    color: color-mix(in srgb, var(--color-base-content) 85%, transparent);
+    font-size: .82rem;
+  }
+  .table { font-size: .85rem; }
+  .table thead { background: var(--color-base-200); background-image: var(--erp-header-gradient, none); color: var(--color-base-content); }
+  .table th { font-size: .75rem; font-weight: 600; }
+  .table tbody tr:hover { background-color: color-mix(in srgb, var(--color-primary) 5%, var(--color-base-100)); }
+  .table td, .table th { border-color: var(--color-base-300); }
+  .badge { border-radius: var(--erp-badge-radius, 2rem); font-weight: 500; }
+  .tab { font-weight: 600; }
+  .tab-active { color: var(--color-primary); }
+}

@@ -37,8 +37,13 @@ model CompanyCompany {
   companyCoreUserCompanyIdsLinkTargetRecords CompanyCoreUserCompanyIdsLink[] @relation("CompanyCoreUserCompanyIdsLink_target")
 
   // BEGIN lite-erp:inventory:CompanyCompany
+  inventoryReplenishmentruleCompanyIdRecords InventoryReplenishmentrule[] @relation("InventoryReplenishmentrule_companyId")
+  inventoryStorageruleCompanyIdRecords InventoryStoragerule[] @relation("InventoryStoragerule_companyId")
+  inventoryReceivingallocationCompanyIdRecords InventoryReceivingallocation[] @relation("InventoryReceivingallocation_companyId")
   inventoryWarehouseCompanyIdRecords InventoryWarehouse[] @relation("InventoryWarehouse_companyId")
   inventoryLocationCompanyIdRecords InventoryLocation[] @relation("InventoryLocation_companyId")
+  inventoryValueadjustmentCompanyIdRecords InventoryValueadjustment[] @relation("InventoryValueadjustment_companyId")
+  inventoryStockreturnCompanyIdRecords InventoryStockreturn[] @relation("InventoryStockreturn_companyId")
   inventoryOperationtypeCompanyIdRecords InventoryOperationtype[] @relation("InventoryOperationtype_companyId")
   inventoryOperationCompanyIdRecords InventoryOperation[] @relation("InventoryOperation_companyId")
   inventoryStockCompanyIdRecords InventoryStock[] @relation("InventoryStock_companyId")

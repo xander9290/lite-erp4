@@ -87,3 +87,16 @@ test("a permissive group cannot widen the global company rule and resolution is 
     assert.equal(mock.resolutions, 2, "no cached company or grants across decisions");
   } finally { catalog.rules.set("scope.warehouse", original); }
 });
+
+test("superuser child reads and writes inherit the owner's non-bypassable company scope", async () => {
+  catalog.models.set("scope.line", { warehouseId: Fields.Many2one("Warehouse", { required: true }).metadata });
+  catalog.owners!.set("scope.line", { model: "scope.warehouse", relation: "warehouse" });
+  try {
+    for (const operation of ["read", "create", "write", "unlink"] as const) {
+      const mock = fixture({ admin: true });
+      const parentScope = await authorizeModel(mock.tx, actor, "scope.warehouse", "read");
+      assert.deepEqual(await authorizeModel(mock.tx, actor, "scope.line", operation), { AND: [{ warehouse: { is: parentScope } }] });
+    }
+    await assert.rejects(authorizeModel(fixture({ admin: true, companies: [] }).tx, actor, "scope.line", "read"));
+  } finally { catalog.models.delete("scope.line"); catalog.owners!.delete("scope.line"); }
+});

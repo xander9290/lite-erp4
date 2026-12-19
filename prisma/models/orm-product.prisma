@@ -21,7 +21,10 @@ model ProductUom {
   productProductUomIdRecords ProductProduct[] @relation("ProductProduct_uomId")
 
   // BEGIN lite-erp:inventory:ProductUom
+  inventoryTransferrequestlineUomIdRecords InventoryTransferrequestline[] @relation("InventoryTransferrequestline_uomId")
+  inventoryStockreturnUomIdRecords InventoryStockreturn[] @relation("InventoryStockreturn_uomId")
   inventoryBranchtransferlineUomIdRecords InventoryBranchtransferline[] @relation("InventoryBranchtransferline_uomId")
+  inventoryTransitresolutionUomIdRecords InventoryTransitresolution[] @relation("InventoryTransitresolution_uomId")
   inventoryOperationlineUomIdRecords InventoryOperationline[] @relation("InventoryOperationline_uomId")
   inventoryMovementUomIdRecords InventoryMovement[] @relation("InventoryMovement_uomId")
   // END lite-erp:inventory:ProductUom
@@ -42,6 +45,10 @@ model ProductCategory {
   @@map("product_category")
   productCategoryParentIdRecords ProductCategory[] @relation("ProductCategory_parentId")
   productProductCategoryIdRecords ProductProduct[] @relation("ProductProduct_categoryId")
+
+  // BEGIN lite-erp:inventory:ProductCategory
+  inventoryStorageruleCategoryIdRecords InventoryStoragerule[] @relation("InventoryStoragerule_categoryId")
+  // END lite-erp:inventory:ProductCategory
 }
 
 model ProductProduct {
@@ -65,7 +72,13 @@ model ProductProduct {
   @@map("product_product")
 
   // BEGIN lite-erp:inventory:ProductProduct
+  inventoryTransferrequestlineProductIdRecords InventoryTransferrequestline[] @relation("InventoryTransferrequestline_productId")
+  inventoryReplenishmentruleProductIdRecords InventoryReplenishmentrule[] @relation("InventoryReplenishmentrule_productId")
+  inventoryStorageruleProductIdRecords InventoryStoragerule[] @relation("InventoryStoragerule_productId")
+  inventoryValueadjustmentProductIdRecords InventoryValueadjustment[] @relation("InventoryValueadjustment_productId")
+  inventoryStockreturnProductIdRecords InventoryStockreturn[] @relation("InventoryStockreturn_productId")
   inventoryBranchtransferlineProductIdRecords InventoryBranchtransferline[] @relation("InventoryBranchtransferline_productId")
+  inventoryTransitresolutionProductIdRecords InventoryTransitresolution[] @relation("InventoryTransitresolution_productId")
   inventoryOperationlineProductIdRecords InventoryOperationline[] @relation("InventoryOperationline_productId")
   inventoryStockProductIdRecords InventoryStock[] @relation("InventoryStock_productId")
   inventoryValuationProductIdRecords InventoryValuation[] @relation("InventoryValuation_productId")

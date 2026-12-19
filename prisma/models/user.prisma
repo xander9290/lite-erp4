@@ -54,10 +54,18 @@ model User {
   // END lite-erp:product:User
 
   // BEGIN lite-erp:inventory:User
+  inventoryTransferrequestCreatedRecords InventoryTransferrequest[] @relation("InventoryTransferrequest_createBy")
+  inventoryTransferrequestlineCreatedRecords InventoryTransferrequestline[] @relation("InventoryTransferrequestline_createBy")
+  inventoryReplenishmentruleCreatedRecords InventoryReplenishmentrule[] @relation("InventoryReplenishmentrule_createBy")
+  inventoryStorageruleCreatedRecords InventoryStoragerule[] @relation("InventoryStoragerule_createBy")
+  inventoryReceivingallocationCreatedRecords InventoryReceivingallocation[] @relation("InventoryReceivingallocation_createBy")
   inventoryWarehouseCreatedRecords InventoryWarehouse[] @relation("InventoryWarehouse_createBy")
   inventoryLocationCreatedRecords InventoryLocation[] @relation("InventoryLocation_createBy")
+  inventoryValueadjustmentCreatedRecords InventoryValueadjustment[] @relation("InventoryValueadjustment_createBy")
+  inventoryStockreturnCreatedRecords InventoryStockreturn[] @relation("InventoryStockreturn_createBy")
   inventoryBranchtransferCreatedRecords InventoryBranchtransfer[] @relation("InventoryBranchtransfer_createBy")
   inventoryBranchtransferlineCreatedRecords InventoryBranchtransferline[] @relation("InventoryBranchtransferline_createBy")
+  inventoryTransitresolutionCreatedRecords InventoryTransitresolution[] @relation("InventoryTransitresolution_createBy")
   inventoryOperationtypeCreatedRecords InventoryOperationtype[] @relation("InventoryOperationtype_createBy")
   inventoryOperationCreatedRecords InventoryOperation[] @relation("InventoryOperation_createBy")
   inventoryOperationlineCreatedRecords InventoryOperationline[] @relation("InventoryOperationline_createBy")

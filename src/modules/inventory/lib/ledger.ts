@@ -3,6 +3,8 @@ import { ModelValidationError, type ActionContext, type ModelContext } from "@/l
 import { nestedWrite } from "@/lib/orm/environment";
 import { decimal, quantity, units, receive, deliver, divide, MILLION, type CostState } from "./arithmetic";
 import { document, planKey, requireBranch, validateOperation, type OperationData, type LineData } from "./documents";
+import { isQuarantineOperation } from "./quarantine-values";
+import { settleReceivingApplications } from "./receiving-applications";
 
 type Context = Pick<ModelContext, "tx" | "actor" | "company">;
 type Delta = { productId: string; locationId: string; quantity?: bigint; incoming?: bigint; outgoing?: bigint; expected?: { version: number; quantity: bigint } };
@@ -30,11 +32,11 @@ export async function saveValuations(context: Context, costs: ReadonlyMap<string
   for (const cost of costs.values()) await context.tx.inventoryValuation.update({ where: { id: cost.id }, data: { quantity: decimal(cost.state.quantity, 6, 24), value: decimal(cost.state.value, 12), averageCost: decimal(cost.state.average, 12), posting: cost.posting } });
 }
 
-export async function postMovement(record: OperationData, line: LineData, context: Context, cost: LockedCost, amount: bigint, unitCost: bigint, value: bigint, confirmedAt: Date, sourceLocationId = record.sourceLocationId, destinationLocationId = record.destinationLocationId) {
+export async function postMovement(record: OperationData, line: LineData, context: Context, cost: LockedCost, amount: bigint, unitCost: bigint, value: bigint, confirmedAt: Date, sourceLocationId = record.sourceLocationId, destinationLocationId = record.destinationLocationId, receiptMovementId?: string) {
   if (!record.id || !line.id || !destinationLocationId) throw new ModelValidationError("Guarda las líneas y completa las ubicaciones antes de ejecutar.");
   if (++cost.posting > 2147483647) throw new ModelValidationError("Se agotó el contador de valoración; requiere ampliar su rango.");
   const locations = await context.tx.inventoryLocation.findMany({ where: { id: { in: [sourceLocationId, destinationLocationId].filter((id): id is string => Boolean(id)) } }, select: { id: true, name: true } });
-  await context.tx.inventoryMovement.create({ data: {
+  const movement = await context.tx.inventoryMovement.create({ data: {
     operationId: record.id, lineId: line.id, productId: line.productId, uomId: line.uomId,
     companyId: record.companyId, sourceLocationId, destinationLocationId, type: record.type,
     quantity: decimal(amount, 6, 24), unitCost: decimal(unitCost, 12), value: decimal(value, 12),
@@ -42,6 +44,14 @@ export async function postMovement(record: OperationData, line: LineData, contex
     sourceName: locations.find(location => location.id === sourceLocationId)?.name ?? null,
     destinationName: locations.find(location => location.id === destinationLocationId)?.name ?? null,
   } });
+  if (sourceLocationId && (await context.tx.inventoryLocation.findUniqueOrThrow({ where: { id: sourceLocationId }, select: { type: true } })).type === "receiving") {
+    if (!receiptMovementId && record.type === "supplier_return") {
+      const owner = await context.tx.inventoryOperation.findUniqueOrThrow({ where: { id: record.id }, select: { stockReturnId: true } });
+      if (owner.stockReturnId) receiptMovementId = (await context.tx.inventoryStockreturn.findUniqueOrThrow({ where: { id: owner.stockReturnId }, select: { originalMovementId: true } })).originalMovementId;
+    }
+    await settleReceivingApplications(context, sourceLocationId, line.productId, receiptMovementId ? { outgoingId: movement.id, receiptId: receiptMovementId } : undefined);
+  }
+  return movement;
 }
 
 /** Mutating upserts obtain row locks, with schema/name mapping handled by Prisma. */
@@ -74,7 +84,7 @@ function planChanges(record: OperationData, sign: bigint): Delta[] {
     const amount = quantity(line.plannedQuantity) * sign;
     return [
       ...(record.type !== "receipt" && record.sourceLocationId ? [{ productId: line.productId, locationId: record.sourceLocationId, outgoing: amount }] : []),
-      ...(record.type !== "delivery" && record.destinationLocationId ? [{ productId: line.productId, locationId: record.destinationLocationId, incoming: amount }] : []),
+      ...(record.type !== "delivery" && record.destinationLocationId && !(record.type === "receipt" && line.destinationKind === "quarantine") ? [{ productId: line.productId, locationId: record.destinationLocationId, incoming: amount }] : []),
     ];
   });
 }
@@ -82,7 +92,7 @@ function planChanges(record: OperationData, sign: bigint): Delta[] {
 /** A scheduled document contributes once; replace old/new plans atomically. */
 export async function updateForecast(record: Record<string, unknown>, context: ModelContext) {
   const next = document(record), previous = context.previous ? document(context.previous) : null;
-  if (previous && previous.state === next.state && planKey(previous) === planKey(next)) return;
+  if (previous && previous.state === next.state && planKey(previous) === planKey(next) && JSON.stringify(previous.lineIds.map(line => line.destinationKind ?? "internal")) === JSON.stringify(next.lineIds.map(line => line.destinationKind ?? "internal"))) return;
   const changes = [...(previous ? planChanges(previous, -1n) : []), ...planChanges(next, 1n)];
   if (changes.length) await adjustStock(context, next.companyId, changes);
 }
@@ -90,7 +100,7 @@ export async function updateForecast(record: Record<string, unknown>, context: M
 async function pendingDocument(record: OperationData, context: ActionContext) {
   const lines = record.lineIds.flatMap(line => {
     const remaining = quantity(line.plannedQuantity) - quantity(line.doneQuantity);
-    return remaining > 0n ? [{ branchTransferLineKey: null, productId: line.productId, uomId: line.uomId, plannedQuantity: decimal(remaining, 6, 24), doneQuantity: "0", inputUnitCost: line.inputUnitCost, costReason: line.costReason, baseQuantity: null, baseStockVersion: null, countedQuantity: null }] : [];
+    return remaining > 0n ? [{ branchTransferLineKey: null, recoveryOfMovementId: null, productId: line.productId, uomId: line.uomId, plannedQuantity: decimal(remaining, 6, 24), doneQuantity: "0", destinationKind: line.destinationKind ?? "internal", inputUnitCost: line.inputUnitCost, costReason: line.costReason, baseQuantity: null, baseStockVersion: null, countedQuantity: null }] : [];
   });
   if (!lines.length) return;
   // Reuse the complete authorized document pipeline, including children, audit and sequence.
@@ -110,6 +120,7 @@ export async function assertUnexecuted(record: OperationData, context: ActionCon
 
 /** All writes run inside the Serializable action transaction, after actor/record authorization. */
 export async function execute(record: OperationData, context: ActionContext, decision?: "create" | "cancel") {
+  if (isQuarantineOperation(record.type) || ["scrap", "scrap_recovery"].includes(record.type)) throw new ModelValidationError("Usa las acciones específicas de ingreso o liberación de cuarentena.");
   if (record.type === "count") throw new ModelValidationError("Usa Iniciar conteo y Confirmar conteo para un conteo físico.");
   const branch = requireBranch(record, context);
   const opening = record.type === "opening";
@@ -161,7 +172,7 @@ export async function execute(record: OperationData, context: ActionContext, dec
       const result = deliver(cost.state, amount);
       value = result.value; cost.state = result.next;
     } else value = divide(amount * unitCost, MILLION);
-    await postMovement(record, line, context, cost, amount, unitCost, value, confirmedAt);
+    await postMovement(record, line, context, cost, amount, unitCost, value, confirmedAt, record.sourceLocationId, record.destinationLocationId);
   }
   await saveValuations(context, costs);
   if (createPending) await pendingDocument(record, context);

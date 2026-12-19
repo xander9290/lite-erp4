@@ -106,7 +106,8 @@ el futuro publican menús configurables por grupos.
 - No cambia CRUD, pertenencia a grupos, acceso por URL ni lectura de relaciones.
   Desmarcar no concede acceso cuando falta grupo/lectura. El cajón conserva su
   política de acceso y `drawer`; no desaparece una app sólo por ocultar sus menús.
-- La raíz convencional `/erp/<módulo>` elige el primer enlace visible/autorizado.
+- La raíz convencional `/erp/<módulo>` usa `defaultMenuId` si está declarado y
+  visible/autorizado; en otro caso elige el primer enlace visible/autorizado.
   Si no hay ninguno muestra un mensaje, sin seleccionar un modelo oculto ni
   entrar en un ciclo de redirecciones. Las rutas concretas y presentaciones
   manuales como `/erp/contactos` conservan su acceso habitual.

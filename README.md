@@ -3,6 +3,16 @@
 ERP modular con Next.js, React, TypeScript, Prisma ORM 7 y PostgreSQL.
 Las aplicaciones se componen con modelos declarativos y vistas TSX editables.
 
+El [catálogo de apariencias](docs/apariencia-litera.md) incluye Litera, Spacelab,
+Versa, Darkly, Superhero, Flatly, Cyborg y Zephyr sobre DaisyUI/Tailwind, con componentes compartidos.
+Se comparan y aplican desde
+Ajustes → Apariencia; selección personal en este navegador. Demo en `/sample/litera`.
+
+Inventario incorpora [reglas de mínimos/máximos y sugerencias de reabastecimiento](docs/ideas/reabastecimiento-inventario.md); activado en desarrollo Mac según continuidad.
+
+Las [solicitudes de traspaso desde destino](docs/ideas/solicitudes-traspaso.md) están
+activadas en desarrollo Mac según continuidad. Desde las sugerencias se puede preparar un borrador mediante Crear solicitud, descontando la cobertura de solicitudes abiertas y reutilizando borradores.
+
 `Fields.Date` representa fechas sin hora con valores YYYY-MM-DD y SQL DATE;
 `Fields.DateTime` conserva instantes. [Contrato y ejemplo](docs/campos-fecha.md).
 
@@ -119,10 +129,27 @@ físico invalida el conteo; diferencias cero dejan historial sin movimiento.
 [Uso y límites](src/modules/inventory/README.md#conteos-y-ajustes-físicos).
 
 Envío/recepción entre sucursales implementados el 2026-12-09, con tránsito único,
-parciales y remanentes por traslado; sus dos migraciones están preparadas y
-pendientes de aprobación/aplicación. [Uso y límites](src/modules/inventory/README.md#traslados-entre-sucursales).
-Pérdidas/recuperaciones, rechazo/retorno, cuarentena, devoluciones vinculadas
-y correcciones de valoración siguen para siguientes fases operativas.
+parciales y remanentes por traslado; ambas migraciones constan aplicadas en el
+historial de desarrollo Windows consultado el 2026-12-09. El usuario confirmó el
+ejercicio de envío de 10 y recepciones de 8 + 2. No asumir activación en Mac u
+otras bases. [Uso y límites](src/modules/inventory/README.md#traslados-entre-sucursales).
+Pérdidas/recuperaciones y rechazo/retorno implementados el 2026-12-10: documentos
+vinculados, confirmación según sucursal/grupo, recuperación al valor original y
+retornos parciales con fecha propia. Sus dos migraciones constan aplicadas en
+desarrollo Mac; no asumir otras bases. [Uso y activación](src/modules/inventory/README.md#resoluciones-de-tránsito).
+Cuarentena implementada en código el 2026-12-11: ingreso desde stock o recepción,
+cantidades bloqueadas separadas de disponible y liberación parcial por Administrador.
+Sus dos migraciones se aplicaron con autorización en desarrollo Mac: 130 al día,
+diff Prisma vacío; recorrido manual confirmado por el usuario el 2026-12-12,
+sin asumir otras bases.
+[Uso y límites](src/modules/inventory/README.md#cuarentena).
+Devoluciones vinculadas de clientes/proveedores activadas con aprobación en
+desarrollo Mac el 2026-12-12: 132 migraciones al día y diff vacío en esa comprobación.
+[Uso y límites](src/modules/inventory/README.md#devoluciones-vinculadas).
+Baja/recuperación desde cuarentena y correcciones sólo de valor implementadas en
+código y activadas con aprobación para cerrar el alcance básico en desarrollo Mac:
+134 migraciones al día, diff vacío, regresión completa aprobada y formularios
+comprobados sin guardar operaciones de prueba reales. [Uso y límites](src/modules/inventory/README.md#bajas-definitivas-y-recuperación-de-cuarentena).
 Deterioro/VNR y contabilidad permanecen diferidos en el
 [diseño de costeo](docs/ideas/costeo-inventario.md).
 
@@ -271,7 +298,7 @@ permisos, concurrencia y eliminación con cuentas y un esquema PostgreSQL tempor
 ## Otras guías
 
 - [Gestor de Módulos](docs/gestor-modulos.md): catálogo administrativo en `Ajustes → Módulos` (`/erp/ajustes/modulos`), planes e instalación/actualización/desinstalación en desarrollo.
-- [Estado actual y continuidad entre agentes](docs/estado-proyecto.md). Leer junto con [AGENTS.md](AGENTS.md) al retomar el proyecto.
+- [Estado actual y continuidad entre agentes](docs/estado-proyecto.md). Leer junto con [AGENTS.md](AGENTS.md) al retomar el proyecto. El [historial por partes](docs/estado-proyecto-historial/README.md) conserva la evidencia anterior; consultarlo según la tarea.
 - [Módulos declarativos](docs/modulos-declarativos.md) (prototipo: `defineModule`, opciones de Field y `eject:view`).
 - [Aplicaciones y navegación](docs/desarrollo-aplicaciones.md).
 - [Instalación de modelos y propiedad](docs/instalar-modelos.md).

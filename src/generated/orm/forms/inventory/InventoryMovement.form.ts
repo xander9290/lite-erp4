@@ -12,7 +12,7 @@ export const InventoryMovementForm = defineModelFormReference<{
   "sourceName": string;
   "destinationName": string;
   "branchTransferKey": string | null;
-  "type": "receipt" | "delivery" | "transfer" | "opening" | "count" | null;
+  "type": "receipt" | "delivery" | "transfer" | "opening" | "count" | "loss" | "recovery" | "quarantine" | "release" | "customer_return" | "supplier_return" | "scrap" | "scrap_recovery" | null;
   "quantity": string | null;
   "unitCost": string | null;
   "value": string | null;

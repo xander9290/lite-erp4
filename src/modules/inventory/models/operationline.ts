@@ -4,14 +4,19 @@ import type { RemoveContext } from "@/lib/orm/context";
 import { assertStep, quantity } from "../lib/arithmetic";
 import { countDifference } from "../lib/count-values";
 
-const comparable = ["productId", "uomId", "plannedQuantity", "doneQuantity", "inputUnitCost", "costReason", "baseQuantity", "baseStockVersion", "countedQuantity"];
+const comparable = ["productId", "uomId", "recoveryOfMovementId", "plannedQuantity", "doneQuantity", "destinationKind", "inputUnitCost", "costReason", "baseQuantity", "baseStockVersion", "countedQuantity"];
 export class OperationLine extends Model {
+  putawayDestinationId = Fields.Many2one("InventoryLocation", { label: "Ubicación final", onDelete: "Restrict", list: false });
+  storageRuleId = Fields.Many2one("InventoryStoragerule", { label: "Regla aplicada", onDelete: "Restrict", list: false });
+  storageRuleSnapshot = Fields.Text({ label: "Regla al acomodar", list: false });
+  recoveryOfMovementId = Fields.Many2one("InventoryMovement", { label: "Movimiento de baja original", onDelete: "Restrict", tracking: true, list: false, candidateDomain: d => d.eq("type", "scrap") });
   operationId = Fields.Many2one("InventoryOperation", { label: "Operación", required: true, onDelete: "Restrict", domain: (d) => d.eq("companyId", d.company.id) });
   branchTransferLineKey = Fields.Many2one("InventoryBranchtransferline", { label: "Línea de traslado entre sucursales", onDelete: "Restrict", list: false, invisible: true });
   productId = Fields.Many2one("ProductProduct", { label: "Producto", required: true, onDelete: "Restrict", candidateDomain: (d) => d.all(d.eq("active", true), d.eq("type", "goods")) });
   uomId = Fields.Many2one("ProductUom", { label: "UdM", required: true, onDelete: "Restrict" });
   plannedQuantity = Fields.Decimal({ label: "Cantidad prevista", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true });
   doneQuantity = Fields.Decimal({ label: "Cantidad a ejecutar", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true });
+  destinationKind = Fields.Selection([{ value: "internal", label: "Existencias aptas" }, { value: "quarantine", label: "Cuarentena" }], { label: "Recepción en", required: true, default: "internal", tracking: true, list: false });
   inputUnitCost = Fields.Decimal({ label: "Costo de entrada · MXN", precision: 24, scale: 6, min: "0", tracking: true });
   costReason = Fields.Text({ label: "Motivo de costo cero", maxLength: 500, tracking: true });
   baseQuantity = Fields.Decimal({ label: "Existencia al iniciar", precision: 24, scale: 6, min: "0", tracking: true, list: false });
@@ -27,6 +32,7 @@ export class OperationLine extends Model {
   }
 
   async beforeSave(values: Record<string, unknown>, context: ModelContext) {
+    if (["putawayDestinationId", "storageRuleId", "storageRuleSnapshot"].some(field => values[field] || context.previous?.[field])) throw new ModelValidationError("Las líneas de acomodo son generadas e inmutables.");
     if (values.branchTransferLineKey || context.previous?.branchTransferLineKey) throw new ModelValidationError("Las aplicaciones de un traslado se generan desde sus acciones y son inmutables.");
     const owner = await context.env.InventoryOperation.read(String(values.operationId), ["state", "type", "companyId"]);
     if (!owner || owner.companyId !== context.company?.id) throw new ModelValidationError("La operación no está disponible en la sucursal activa.");
@@ -34,12 +40,12 @@ export class OperationLine extends Model {
     const changed = comparable.some((field) => values[field] !== previous?.[field]);
     const difference =
       owner.type === "count" && values.baseQuantity != null && values.countedQuantity != null ? quantity(countDifference(String(values.baseQuantity), String(values.countedQuantity))!) : 0n;
-    // The parent is persisted before its children. Only its authorized opening
+    // The parent is persisted before its children. An authorized direct
     // confirmation may fill execution from zero; all other closed edits still fail.
     const openingExecution =
-      owner.type === "opening" &&
+      ["opening", "quarantine", "release", "scrap", "scrap_recovery"].includes(owner.type) &&
       owner.state === "confirmed" &&
-      context.action === "confirmarApertura" &&
+      context.action === ({ opening: "confirmarApertura", quarantine: "confirmarCuarentena", release: "liberarCuarentena", scrap: "confirmarBaja", scrap_recovery: "recuperarBaja" } as Record<string, string>)[owner.type] &&
       previous &&
       quantity(String(previous.doneQuantity)) === 0n &&
       quantity(String(values.doneQuantity)) === quantity(String(values.plannedQuantity)) &&
@@ -55,6 +61,8 @@ export class OperationLine extends Model {
       quantity(String(values.doneQuantity)) === (difference < 0n ? -difference : difference) &&
       comparable.filter((field) => !["plannedQuantity", "doneQuantity"].includes(field)).every((field) => values[field] === previous[field]);
     if (["confirmed", "cancelled"].includes(owner.state) && changed && !openingExecution && !countExecution) throw new ModelValidationError("Las líneas de operaciones cerradas son inmutables.");
+    if (owner.type !== "scrap_recovery" && values.recoveryOfMovementId) throw new ModelValidationError("Sólo una recuperación vincula una baja original.");
+    if (owner.type !== "receipt" && values.destinationKind !== "internal") throw new ModelValidationError("Sólo las recepciones de compra clasifican su destino por línea.");
     if (owner.type !== "count" && ["baseQuantity", "baseStockVersion", "countedQuantity"].some((field) => values[field] != null))
       throw new ModelValidationError("Los datos de conteo sólo pertenecen a un conteo físico.");
     if (owner.type === "count") {
@@ -76,12 +84,12 @@ export class OperationLine extends Model {
         throw new ModelValidationError("Vuelve a Borrador para cambiar productos; las cantidades de ajuste se calculan al confirmar.");
     }
     if (
-      owner.type === "opening" &&
+      ["opening", "quarantine", "release", "scrap", "scrap_recovery"].includes(owner.type) &&
       !["confirmed", "cancelled"].includes(owner.state) &&
-      quantity(String(values.doneQuantity)) !== (context.action === "confirmarApertura" ? quantity(String(values.plannedQuantity)) : 0n)
+      quantity(String(values.doneQuantity)) !== (["confirmarApertura", "confirmarCuarentena", "liberarCuarentena", "confirmarBaja", "recuperarBaja"].includes(context.action ?? "") ? quantity(String(values.plannedQuantity)) : 0n)
     ) {
-      throw new ModelValidationError("La cantidad inicial se captura en Cantidad prevista; su ejecución completa se asigna al confirmar la apertura.", {
-        doneQuantity: "No captures ejecución manual en una apertura.",
+      throw new ModelValidationError("Captura la cantidad prevista; su ejecución completa se asigna al confirmar esta operación.", {
+        doneQuantity: "Esta operación no admite captura manual de ejecución.",
       });
     }
     if (owner.state === "scheduled" && !["confirmar", "confirmarParcial", "confirmarCancelando"].includes(context.action ?? "")) {

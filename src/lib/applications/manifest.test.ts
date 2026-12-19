@@ -9,6 +9,24 @@ import { activeApplication, activeApplicationMenu, applicationNavigation } from 
 const contacts = defineApplication({ id: "contactos", name: "Contactos", description: "Contactos compartidos.", version: "0.1.0", icon: UsersRound, depends: [], access: "authenticated", models: ["Partner"] });
 const users = defineApplication({ ...contacts, id: "usuarios", name: "Usuarios", access: "admin", depends: ["contactos"], models: ["User"] });
 
+test("a preferred entry only selects a visible authorized link, with the existing first-link fallback", () => {
+  const application = defineApplication({ ...contacts, defaultMenuId: "catalog", accessModels: ["contactos.item", "contactos.catalog"], menus: [
+    { id: "items", label: "Items", href: "/erp/contactos/item", model: "contactos.item" },
+    { id: "queries", label: "Consultas", items: [{ id: "catalog", label: "Catálogo", href: "/erp/contactos/catalog", model: "contactos.catalog" }] },
+  ] });
+  const read = { read: true, create: false, write: false, unlink: false };
+  const actor = { isAdmin: false, directGroups: new Set(["contactos.default"]), modelAccess: { "contactos.item": read, "contactos.catalog": read } };
+  const initial = (who: typeof actor & { hiddenMenus?: { application: string; menu: string }[] }) => firstApplicationMenu(applicationNavigation(application, who)!.menus, application.defaultMenuId)?.id;
+  assert.equal(initial(actor), "catalog");
+  assert.equal(initial({ ...actor, modelAccess: { ...actor.modelAccess, "contactos.catalog": { ...read, read: false } } }), "items");
+  for (const menu of ["catalog", "queries"]) assert.equal(initial({ ...actor, hiddenMenus: [{ application: application.id, menu }] }), "items");
+  assert.equal(firstApplicationMenu([], application.defaultMenuId), undefined);
+  assert.equal(firstApplicationMenu(application.menus)?.id, "items", "applications without a preference keep the original order");
+  assert.throws(() => defineApplication({ ...application, defaultMenuId: "queries" }), /enlace declarado/);
+  assert.throws(() => defineApplication({ ...application, defaultMenuId: "missing" }), /enlace declarado/);
+  assert.throws(() => defineApplication({ ...contacts, defaultMenuId: "catalog" }), /no declarado/);
+});
+
 test("applications presenting core models follow native read capabilities and fail closed without a snapshot", () => {
   const app = defineApplication({ ...contacts, accessModels: ["core.partner"], menus: [{ id: "contacts", label: "Contactos", href: "/erp/contactos", model: "core.partner" }] });
   assert.equal(canOpenApplication(app, { isAdmin: false }), false);

@@ -14,6 +14,13 @@ export const InventoryBranchtransferlineFields = {
   cancelledQuantity: Fields.Decimal({"label":"Demanda retirada","required":true,"unique":false,"tracking":true,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
   incomingQuantity: Fields.Decimal({"label":"Por llegar al almacén","required":true,"unique":false,"tracking":true,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
   transitQuantity: Fields.Decimal({"label":"Pendiente en tránsito","required":true,"unique":false,"tracking":true,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
+  rejectedQuantity: Fields.Decimal({"label":"Rechazado","required":true,"unique":false,"tracking":true,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
+  returnedQuantity: Fields.Decimal({"label":"Regresado","required":true,"unique":false,"tracking":true,"default":"0.000000","precision":24,"scale":6,"min":"0.000000"}),
+  lostQuantity: Fields.Decimal({"label":"Pérdida para destino","required":true,"unique":false,"tracking":true,"default":"0.000000","list":false,"precision":24,"scale":6,"min":"0.000000"}),
+  recoveredQuantity: Fields.Decimal({"label":"Recuperado para destino","required":true,"unique":false,"tracking":true,"default":"0.000000","list":false,"precision":24,"scale":6,"min":"0.000000"}),
+  returnLostQuantity: Fields.Decimal({"label":"Pérdida de retorno","required":true,"unique":false,"tracking":true,"default":"0.000000","list":false,"precision":24,"scale":6,"min":"0.000000"}),
+  returnRecoveredQuantity: Fields.Decimal({"label":"Recuperado para retorno","required":true,"unique":false,"tracking":true,"default":"0.000000","list":false,"precision":24,"scale":6,"min":"0.000000"}),
+  returnQuantity: Fields.Decimal({"label":"Por regresar a origen","required":true,"unique":false,"tracking":true,"default":"0.000000","list":false,"precision":24,"scale":6,"min":"0.000000"}),
 } as const;
 
 export const InventoryBranchtransferlineSchema = z.strictObject({
@@ -27,6 +34,13 @@ export const InventoryBranchtransferlineSchema = z.strictObject({
   cancelledQuantity: InventoryBranchtransferlineFields.cancelledQuantity.schema,
   incomingQuantity: InventoryBranchtransferlineFields.incomingQuantity.schema,
   transitQuantity: InventoryBranchtransferlineFields.transitQuantity.schema,
+  rejectedQuantity: InventoryBranchtransferlineFields.rejectedQuantity.schema,
+  returnedQuantity: InventoryBranchtransferlineFields.returnedQuantity.schema,
+  lostQuantity: InventoryBranchtransferlineFields.lostQuantity.schema,
+  recoveredQuantity: InventoryBranchtransferlineFields.recoveredQuantity.schema,
+  returnLostQuantity: InventoryBranchtransferlineFields.returnLostQuantity.schema,
+  returnRecoveredQuantity: InventoryBranchtransferlineFields.returnRecoveredQuantity.schema,
+  returnQuantity: InventoryBranchtransferlineFields.returnQuantity.schema,
 });
 
 export const InventoryBranchtransferlineReactionRules = [{"fields":["productId"],"reads":["productId"],"writes":["uomId"],"preview":[]}] as const;
@@ -50,6 +64,13 @@ export function createInventoryBranchtransferlineDefaults() {
     cancelledQuantity: InventoryBranchtransferlineFields.cancelledQuantity.createDefault(),
     incomingQuantity: InventoryBranchtransferlineFields.incomingQuantity.createDefault(),
     transitQuantity: InventoryBranchtransferlineFields.transitQuantity.createDefault(),
+    rejectedQuantity: InventoryBranchtransferlineFields.rejectedQuantity.createDefault(),
+    returnedQuantity: InventoryBranchtransferlineFields.returnedQuantity.createDefault(),
+    lostQuantity: InventoryBranchtransferlineFields.lostQuantity.createDefault(),
+    recoveredQuantity: InventoryBranchtransferlineFields.recoveredQuantity.createDefault(),
+    returnLostQuantity: InventoryBranchtransferlineFields.returnLostQuantity.createDefault(),
+    returnRecoveredQuantity: InventoryBranchtransferlineFields.returnRecoveredQuantity.createDefault(),
+    returnQuantity: InventoryBranchtransferlineFields.returnQuantity.createDefault(),
   };
 }
 

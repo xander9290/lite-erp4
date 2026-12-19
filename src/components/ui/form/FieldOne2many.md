@@ -70,9 +70,9 @@ texto `text-sm` (≈37px por fila con controles simples; antes ≈64px). Se cons
 padding lateral de 12px y la disposición apilada en contenedores estrechos.
 
 Sin bordes en las celdas (2026-11-19, preferencia del usuario): los inputs y selects dentro
-de un One2many ocultan su línea inferior en reposo; aparece al pasar el mouse (30%), con
+de un One2many ocultan su borde en reposo; aparece al pasar el mouse (30%), con
 foco (color base) y en rojo con error (`aria-invalid`). Aplica en tabla y en disposición
-apilada; los campos fuera de las líneas conservan su línea habitual.
+apilada; los campos fuera de las líneas usan el contorno completo de Litera.
 
 La tabla cambia a `display: table` con `@3xl/o2m:[display:table]!`, no con `table!`: el
 modificador `!` sobre el componente `table` de daisyUI volvía `!important` su padding de
@@ -158,3 +158,10 @@ tabla puede aprovechar todo el ancho disponible.
 
 Dentro de NotebookPage se omite el borde exterior de la tabla de líneas para
 conservar un solo contorno: el del Notebook. Las divisiones entre filas permanecen.
+
+### Filas de parámetros transitorios
+
+Una fila sin ID se considera nueva y requiere capabilities.create para editarse,
+aunque capabilities.write sea true. En tablas de captura transitoria con productos
+fijos, habilitar create en el FormLineModel local y usar canCreate=false para
+ocultar la inserción. Esto no concede permisos de persistencia al modelo de servidor.

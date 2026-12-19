@@ -8,6 +8,7 @@ export const InventoryWarehouseFields = {
   code: Fields.Text({"label":"Código","required":true,"unique":false,"tracking":true,"trim":true,"maxLength":6}),
   companyId: Fields.Many2one("CompanyCompany", {"label":"Empresa","required":true,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"all":[{"field":"parentId","operator":"neq","value":null},{"field":"id","operator":"eq","value":{"company":"id"}}]})}),
   active: Fields.Boolean({"label":"Activo","unique":false,"tracking":true,"default":true}),
+  transferReceiptTypeId: Fields.Many2one("InventoryOperationtype", {"label":"Preferencia anterior de recepción","required":false,"unique":false,"tracking":true,"invisible":true,"list":false,"onDelete":"Restrict","domain": () => ({"all":[{"field":"companyId","operator":"eq","value":{"company":"id"}},{"field":"type","operator":"eq","value":"transfer"}]}),"candidateDomain": () => ({"field":"active","operator":"eq","value":true})}),
 } as const;
 
 export const InventoryWarehouseSchema = z.strictObject({
@@ -15,6 +16,7 @@ export const InventoryWarehouseSchema = z.strictObject({
   code: InventoryWarehouseFields.code.schema,
   companyId: InventoryWarehouseFields.companyId.schema,
   active: InventoryWarehouseFields.active.schema,
+  transferReceiptTypeId: InventoryWarehouseFields.transferReceiptTypeId.schema,
 });
 
 export const InventoryWarehouseReactionRules = [] as const;
@@ -32,6 +34,7 @@ export function createInventoryWarehouseDefaults() {
     code: InventoryWarehouseFields.code.createDefault(),
     companyId: InventoryWarehouseFields.companyId.createDefault(),
     active: InventoryWarehouseFields.active.createDefault(),
+    transferReceiptTypeId: InventoryWarehouseFields.transferReceiptTypeId.createDefault(),
   };
 }
 

@@ -135,6 +135,8 @@ export type ModuleSpec = {
   /** Models of other modules extended by this one: `{ "flota.vehicle": extendModel(Vehicle, ...) }`. */
   readonly extends?: Readonly<Record<string, ModuleExtensionSpec>>;
   readonly menu?: ModuleMenu;
+  /** Stable menu link id preferred at the module root, with authorized fallback. */
+  readonly defaultMenuId?: string;
   /**
    * Framework infrastructure (`core`): always registered, never listed in the app drawer,
    * never installed/uninstalled by the module manager, over hand-written schema files.
@@ -613,6 +615,7 @@ export function defineModule(spec: ModuleSpec): ModuleDefinition {
     models: models.map((model) => model.contract.name),
     accessModels: models.map((model) => model.id),
     menus,
+    ...(spec.defaultMenuId !== undefined ? { defaultMenuId: spec.defaultMenuId } : {}),
     ...(spec.drawer !== undefined ? { drawer: spec.drawer } : {}),
   };
   // Validate ids, menus and dependencies now; the icon component is attached by the registry.

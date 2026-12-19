@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,6 +11,9 @@ import FormView from "@/components/ui/form/FormView";
 import FormGroup from "@/components/ui/form/FormGroup";
 import FormHeader from "@/components/ui/form/FormHeader";
 import FormButton from "@/components/ui/form/FormButton";
+import ActionParametersDialog from "@/components/ui/form/ActionParametersDialog";
+import type { FormActionParametersRequest } from "@/components/ui/form/formActions";
+import type { ClientModelAction } from "@/lib/orm/action-parameters";
 import FieldText from "@/components/ui/form/FieldText";
 import type { FormViewResult } from "@/components/ui/form/formView.types";
 import type { FormActionTarget } from "@/components/ui/form/formActions";
@@ -27,6 +30,11 @@ const next = (revision: string) => new Date(Date.parse(revision) + 1).toISOStrin
 
 function Editor() {
   const stored = useRef(initial);
+  const [custom, setCustom] = useState<{ action: ClientModelAction; values?: Record<string, unknown>; errors?: Record<string, string> } | null>(null);
+  const parameterWaiter = useRef<((params: Record<string, unknown> | null) => void) | null>(null);
+  useEffect(() => () => { parameterWaiter.current?.(null); }, []);
+  const requestParameters: FormActionParametersRequest = (action, values, errors) => new Promise(resolve => { parameterWaiter.current = resolve; setCustom({ action, values, errors }); });
+  const finishParameters = (values: Record<string, unknown> | null) => { const resolve = parameterWaiter.current; parameterWaiter.current = null; setCustom(null); resolve?.(values); };
   const [log, setLog] = useState<string[]>([]);
   const methods = useForm<Values>({ resolver: zodResolver(schema), defaultValues: initial });
   const estado = useWatch({ control: methods.control, name: "estado" });
@@ -51,13 +59,14 @@ function Editor() {
   };
   return <>
     <FormView title="Ticket ficticio con parámetros" methods={methods} actionModel="SampleParameterTicket" actions={actions} onSubmit={save} runAction={run}>
-      <FormHeader><FormButton action={ticketActions.cerrar} confirm="¿Quieres iniciar el cierre de este ticket ficticio?" invisible={estado === "cerrado"} /></FormHeader>
+      <FormHeader><FormButton action={ticketActions.cerrar} confirm="¿Quieres iniciar el cierre de este ticket ficticio?" invisible={estado === "cerrado"} /><FormButton action={ticketActions.cerrar} variant="secondary" requestParameters={requestParameters} invisible={estado === "cerrado"}>Cerrar con diálogo propio</FormButton></FormHeader>
       <FormGroup legend="Datos del ticket">
         <FieldText<Values> name="name" label="Título del ticket" />
         <FieldText<Values> name="resolucion" label="Resolución guardada" widget="long" readOnly />
         <FieldText<Values> name="estado" label="Estado" readOnly />
       </FormGroup>
     </FormView>
+    {custom && <ActionParametersDialog action={custom.action} initialValues={custom.values} errors={custom.errors} onConfirm={finishParameters} onCancel={() => finishParameters(null)} />}
     <ol aria-label="Orden de llamadas del ejemplo" className="list-decimal pl-5 text-xs">{log.map((message, index) => <li key={index}>{message}</li>)}</ol>
   </>;
 }
@@ -66,7 +75,7 @@ export default function ActionParametersSample() {
   const [version, setVersion] = useState(0);
   return <section id="action-parameters" className="min-w-0 scroll-mt-6 space-y-3">
     <h2 className="text-xl font-semibold">Acciones con parámetros</h2>
-    <p className="text-sm">Demo en memoria, sin BD ni avisos reales. Cerrar ticket primero pide confirmación y después una nota; cancelar cualquiera no guarda ni ejecuta. Modifica el título para probar guardado → acción. La nota «rechazar» simula un error del servidor; al reintentar conserva los argumentos confirmados.</p>
+    <p className="text-sm">Demo en memoria, sin BD ni avisos reales. Cerrar ticket primero pide confirmación y después una nota; cancelar cualquiera no guarda ni ejecuta. Modifica el título para probar guardado → acción. La nota «rechazar» simula un error del servidor; al reintentar conserva los argumentos confirmados. El botón de diálogo propio demuestra requestParameters bajo el mismo bloqueo; cancelar tampoco guarda.</p>
     <button type="button" className="btn btn-soft btn-sm" onClick={() => setVersion(value => value + 1)}>Restablecer parámetros de ejemplo</button>
     <Editor key={version} />
   </section>;

@@ -6,4 +6,5 @@ export const InventoryWarehouseForm = defineModelFormReference<{
   "code": string;
   "companyId": string | null;
   "active": boolean;
+  "transferReceiptTypeId": string | null;
 }>("inventory.warehouse");

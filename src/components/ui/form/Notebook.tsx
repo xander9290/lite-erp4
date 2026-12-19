@@ -120,7 +120,7 @@ export default function Notebook({ children, pages: declaredPages, label = "Secc
 
   return <>{around && renderInsertions(around.before, scope)}<NotebookContext.Provider value={context}>
     {hiddenNotice}
-    <section id={id} aria-label={label} className={`col-span-full min-w-0 scroll-mt-6 rounded-xl border border-base-300 bg-base-100 ${className}`}>
+    <section data-slot="notebook" id={id} aria-label={label} className={`col-span-full min-w-0 scroll-mt-6 rounded-xl border border-base-300 bg-base-100 ${className}`}>
       <div className="min-w-0 overflow-x-auto rounded-t-xl border-b border-base-300 bg-base-200/40 px-2 pt-1">
         <div role="tablist" aria-label={label} aria-orientation="horizontal" className="tabs tabs-border w-max min-w-full flex-nowrap">
           {/* ARIA tabs stay navigable inside FormView's read-only disabled fieldset. */}

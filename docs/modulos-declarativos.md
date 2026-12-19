@@ -83,6 +83,11 @@ export default defineModule({
 });
 ```
 
+La opción `defaultMenuId` elige un enlace inicial independiente del orden visual
+(por ejemplo `"tarea-list"`), sólo si es visible y autorizado. Los IDs de grupos
+no son destinos iniciales; ocultar o retirar lectura del enlace conserva la
+alternativa al primer enlace disponible. [Contrato](desarrollo-aplicaciones.md#navegación-de-cada-aplicación-en-el-topnav).
+
 Cada clave de `models` define la convención completa. Para `demo.tarea`:
 
 | Elemento | Valor |

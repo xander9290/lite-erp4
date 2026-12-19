@@ -26,7 +26,7 @@ function SelectableStatebarSample() {
   const [result, setResult] = useState<SelectableStateValues>();
   return <section id="field-select-statebar" aria-labelledby="statebar-sample-title" className="card min-w-0 scroll-mt-6 border border-base-300 bg-base-100 shadow-sm">
     <div className="card-body min-w-0 gap-4 p-4 sm:p-6">
-      <header className="space-y-1"><h2 id="statebar-sample-title" className="text-xl font-semibold">FieldSelect · Statebar</h2><p className="text-sm text-base-content/65">Por defecto muestra el estado sin permitir editarlo. Con readOnly=false permite seleccionar; conserva el valor numérico, incluido el cero.</p></header>
+      <header className="space-y-1"><h2 id="statebar-sample-title" className="text-xl font-semibold">FieldSelect · Stepper horizontal</h2><p className="text-sm text-base-content/65">Estados inspirados en Versa: círculos conectados y estado actual resaltado, sin inferir que los anteriores estén completados. Por defecto es readonly; este ejemplo permite seleccionar con teclado, conserva el valor numérico cero y deshabilita la última opción.</p></header>
       <FormLayout methods={methods} onSubmit={values => setResult(values)}>
         <FormGroup legend="Selección directa" fullWidth>
           <FieldSelect<SelectableStateValues, number> name="stage" label="Etapa del ejemplo" widget="statebar" readOnly={false} required onChange={setChange} options={[{ value: 0, label: "Pendiente" }, { value: 1, label: "En curso" }, { value: 2, label: "Terminado" }, { value: 3, label: "No disponible", disabled: true }]} />

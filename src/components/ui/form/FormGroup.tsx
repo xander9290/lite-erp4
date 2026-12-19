@@ -20,10 +20,11 @@ export default function FormGroup({
   const anchor = useInsertionAnchor(fieldsetProps.id ? `group:${fieldsetProps.id}` : undefined);
   return anchor.wrap(
     <fieldset
+      data-slot="form-group"
       {...fieldsetProps}
-      className={`m-0 flex min-w-0 flex-col gap-[var(--form-layout-gap,1rem)] rounded-box border border-base-300 bg-base-200/20 p-[var(--form-group-padding,1rem)] shadow-xs ${fullWidth ? "col-span-full" : ""} ${className}`}
+      className={`m-0 flex min-w-0 flex-col gap-[var(--form-layout-gap,1rem)] rounded-[.45rem] border border-base-300 bg-transparent p-[var(--form-group-padding,1rem)] ${fullWidth ? "col-span-full" : ""} ${className}`}
     >
-      {legend != null && <legend className="px-2 text-sm font-semibold text-base-content">{legend}</legend>}
+      {legend != null && <legend data-slot="form-group-legend" className="px-2 text-[.8rem] font-semibold tracking-[.02em] text-base-content">{legend}</legend>}
       {children}
       {anchor.inside}
     </fieldset>

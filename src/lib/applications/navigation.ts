@@ -21,8 +21,9 @@ export function applicationNavigation(application: ApplicationManifest, actor: A
   return { id: application.id, name: application.name, href: applicationHref(application), menus };
 }
 
-export function firstApplicationMenu(menus: readonly ApplicationMenu[]) {
-  return menus.flatMap(item => "items" in item ? item.items : [item])[0];
+export function firstApplicationMenu(menus: readonly ApplicationMenu[], preferredId?: string) {
+  const links = menus.flatMap(item => "items" in item ? item.items : [item]);
+  return links.find(item => item.id === preferredId) ?? links[0];
 }
 
 export function activeApplication(applications: readonly ApplicationNavigation[], pathname: string) {

@@ -21,7 +21,7 @@ async function resolveRoute(params: Props["params"]) {
     const application = applications.get(moduleId);
     const navigation = application && applicationNavigation(application, actor);
     if (!navigation) redirect("/erp");
-    const first = firstApplicationMenu(navigation.menus);
+    const first = firstApplicationMenu(navigation.menus, application?.defaultMenuId);
     if (first) redirect(menuLinkHref(first));
     return { modelId: undefined, rest: [], label: definition.application.name };
   }

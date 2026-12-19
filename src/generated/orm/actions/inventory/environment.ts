@@ -17,6 +17,7 @@ declare module "@/lib/orm/environment" {
       operationTypeKey: string;
       originName: string | null;
       reference: string | null;
+      requestId: string | null;
       scheduledDate: string | null;
       sourceLocationKey: string;
       sourceName: string | null;
@@ -26,9 +27,16 @@ declare module "@/lib/orm/environment" {
     InventoryBranchtransferline: {
       cancelledQuantity: string;
       incomingQuantity: string;
+      lostQuantity: string;
       plannedQuantity: string;
       productId: string;
       receivedQuantity: string;
+      recoveredQuantity: string;
+      rejectedQuantity: string;
+      returnLostQuantity: string;
+      returnQuantity: string;
+      returnRecoveredQuantity: string;
+      returnedQuantity: string;
       sendQuantity: string;
       sentQuantity: string;
       transferId: string;
@@ -39,7 +47,8 @@ declare module "@/lib/orm/environment" {
       active: boolean;
       companyId: string;
       name: string;
-      type: "internal" | "supplier" | "customer" | "adjustment" | "transit";
+      parentId: string | null;
+      type: "grouping" | "internal" | "receiving" | "supplier" | "customer" | "adjustment" | "transit" | "quarantine";
       warehouseId: string | null;
     };
     InventoryMovement: {
@@ -55,7 +64,7 @@ declare module "@/lib/orm/environment" {
       quantity: string;
       sourceLocationId: string | null;
       sourceName: string | null;
-      type: "receipt" | "delivery" | "transfer" | "opening" | "count";
+      type: "receipt" | "delivery" | "transfer" | "opening" | "count" | "loss" | "recovery" | "quarantine" | "release" | "customer_return" | "supplier_return" | "scrap" | "scrap_recovery";
       unitCost: string;
       uomId: string;
       valuationId: string;
@@ -75,13 +84,18 @@ declare module "@/lib/orm/environment" {
       name: string;
       openingReason: string | null;
       operationTypeId: string;
+      physicalPresenceConfirmed: boolean;
+      putawayOfId: string | null;
+      quarantineReason: string | null;
       reference: string | null;
       remoteLocationName: string | null;
       scheduledDate: string | null;
       sourceLocationId: string | null;
       state: "draft" | "scheduled" | "counting" | "confirmed" | "cancelled";
-      transferStage: "send" | "receive" | null;
-      type: "receipt" | "delivery" | "transfer" | "opening" | "count";
+      stockReturnId: string | null;
+      transferStage: "send" | "receive" | "return" | "loss" | "recovery" | null;
+      transitResolutionId: string | null;
+      type: "receipt" | "delivery" | "transfer" | "opening" | "count" | "loss" | "recovery" | "quarantine" | "release" | "customer_return" | "supplier_return" | "scrap" | "scrap_recovery";
       warehouseId: string;
     };
     InventoryOperationline: {
@@ -90,11 +104,16 @@ declare module "@/lib/orm/environment" {
       branchTransferLineKey: string | null;
       costReason: string | null;
       countedQuantity: string | null;
+      destinationKind: "internal" | "quarantine";
       doneQuantity: string;
       inputUnitCost: string | null;
       operationId: string;
       plannedQuantity: string;
       productId: string;
+      putawayDestinationId: string | null;
+      recoveryOfMovementId: string | null;
+      storageRuleId: string | null;
+      storageRuleSnapshot: string | null;
       uomId: string;
     };
     InventoryOperationtype: {
@@ -105,7 +124,23 @@ declare module "@/lib/orm/environment" {
       destinationLocationId: string | null;
       name: string;
       sourceLocationId: string | null;
-      type: "receipt" | "delivery" | "transfer" | "opening" | "count";
+      type: "receipt" | "delivery" | "transfer" | "opening" | "count" | "quarantine" | "release" | "scrap" | "scrap_recovery";
+      warehouseId: string;
+    };
+    InventoryReceivingallocation: {
+      companyId: string;
+      outgoingMovementId: string;
+      quantity: string;
+      receiptMovementId: string;
+    };
+    InventoryReplenishmentrule: {
+      active: boolean;
+      companyId: string;
+      maximumQuantity: string;
+      minimumQuantity: string;
+      productId: string;
+      sourceWarehouseId: string | null;
+      supplyMethod: "purchase" | "transfer";
       warehouseId: string;
     };
     InventoryStock: {
@@ -118,6 +153,81 @@ declare module "@/lib/orm/environment" {
       productId: string;
       quantity: string;
     };
+    InventoryStockreturn: {
+      companyId: string;
+      confirmedAt: string | null;
+      locationId: string | null;
+      name: string;
+      originalMovementId: string;
+      productId: string;
+      quantity: string;
+      reason: string | null;
+      state: "draft" | "confirmed" | "cancelled";
+      type: "customer" | "supplier";
+      uomId: string;
+      warehouseId: string;
+    };
+    InventoryStoragerule: {
+      active: boolean;
+      categoryId: string | null;
+      companyId: string;
+      destinationLocationId: string;
+      name: string;
+      productId: string | null;
+      warehouseId: string;
+    };
+    InventoryTransferrequest: {
+      arrivalDate: string | null;
+      companyId: string;
+      decisionReason: string | null;
+      matrixId: string;
+      name: string;
+      operationTypeKey: string | null;
+      reference: string | null;
+      requesterName: string | null;
+      requiredDate: string | null;
+      scheduledDate: string | null;
+      sourceLocationKey: string | null;
+      state: "draft" | "requested" | "approved" | "attending" | "completed" | "rejected" | "cancelled";
+      submittedAt: string | null;
+      supplierCompanyId: string;
+      supplierName: string | null;
+      warehouseKey: string;
+    };
+    InventoryTransferrequestline: {
+      assignedQuantity: string;
+      authorizedQuantity: string;
+      closedQuantity: string;
+      productId: string;
+      receivedQuantity: string;
+      requestId: string;
+      requestedQuantity: string;
+      sentQuantity: string;
+      transferQuantity: string;
+      uomId: string;
+    };
+    InventoryTransitresolution: {
+      bucket: "receive" | "return";
+      companyId: string;
+      confirmedAt: string | null;
+      destinationCompanyId: string;
+      lossId: string | null;
+      matrixId: string;
+      name: string;
+      ownerCompanyId: string;
+      pendingQuantity: string;
+      productId: string;
+      quantity: string;
+      reason: string | null;
+      recoveredQuantity: string;
+      returnId: string | null;
+      returnedQuantity: string;
+      scheduledDate: string | null;
+      state: "draft" | "scheduled" | "confirmed" | "cancelled";
+      transferId: string;
+      type: "loss" | "recovery" | "rejection";
+      uomId: string;
+    };
     InventoryValuation: {
       averageCost: string;
       matrixId: string;
@@ -126,11 +236,26 @@ declare module "@/lib/orm/environment" {
       quantity: string;
       value: string;
     };
+    InventoryValueadjustment: {
+      companyId: string;
+      confirmedAt: string | null;
+      delta: string;
+      inventoryDelta: string | null;
+      name: string;
+      originalMovementId: string;
+      outsideInventoryDelta: string | null;
+      previousAverageCost: string | null;
+      productId: string;
+      reason: string | null;
+      resultingAverageCost: string | null;
+      state: "draft" | "confirmed" | "cancelled";
+    };
     InventoryWarehouse: {
       active: boolean;
       code: string;
       companyId: string;
       name: string;
+      transferReceiptTypeId: string | null;
     };
   }
 }

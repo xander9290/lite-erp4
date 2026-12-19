@@ -56,3 +56,34 @@ test("sequence detects series configuration changes and generates a unique non-n
   }
   assert.throws(() => defineModel(Bad, { name: "Bad", table: "bad" }), /sequence/);
 });
+
+test("server scopes keep independent counters, continue reused prefixes and preserve legacy folios", async () => {
+  const counters = new Map<string, { configuration: string; value: bigint }>();
+  const tx = { modelSequence: { upsert: async (args: { create: { key: string; period: string; configuration: string; value: bigint } }) => {
+    const key = `${args.create.key}:${args.create.period}`;
+    const current = counters.get(key);
+    const next = { configuration: args.create.configuration, value: current ? current.value + 1n : args.create.value };
+    counters.set(key, next); return next;
+  } } } as never;
+  const now = new Date("2026-12-13T18:00:00Z");
+  const a = await assignSequences(tx, contract.name, contract.metadata, {}, null, now, "SUC01/BOD01/");
+  const b = await assignSequences(tx, contract.name, contract.metadata, {}, null, now, "SUC01/BOD02/");
+  const again = await assignSequences(tx, contract.name, contract.metadata, {}, null, now, "SUC01/BOD01/");
+  assert.equal(a.values.name, "SUC01/BOD01/TCK-2026-000001");
+  assert.equal(b.values.name, "SUC01/BOD02/TCK-2026-000001");
+  assert.equal(again.values.name, "SUC01/BOD01/TCK-2026-000002");
+  const before = counters.size;
+  const old = await assignSequences(tx, contract.name, contract.metadata, { name: "TCK-2025-000123" }, { name: "TCK-2025-000123" }, now, "OTHER/NEW/");
+  assert.equal(old.values.name, "TCK-2025-000123"); assert.equal(counters.size, before);
+  await assert.rejects(assignSequences(tx, contract.name, contract.metadata, { name: "forged" }, null, now, "SUC01/BOD01/"), /servidor/);
+  await assert.rejects(assignSequences(tx, contract.name, contract.metadata, {}, null, now, "SUC01/{year}/"), /ámbito/);
+});
+
+test("a declared scope cannot silently fall back to a global series", async () => {
+  class BadScope extends Model {
+    name = Fields.Text({ sequence });
+    async sequenceScope() { return ""; }
+  }
+  const scoped = defineModel(BadScope, { name: "ScopedTicket", table: "scoped_ticket" });
+  await assert.rejects(scoped.sequenceScope!({}, {} as never), /ámbito/);
+});

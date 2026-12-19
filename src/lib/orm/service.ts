@@ -58,6 +58,7 @@ type Contract<T extends Record<string, unknown>> = CollectionComputed & {
   readonly identitySearchFields?: readonly string[];
   readonly uniqueTogether?: readonly (readonly string[])[];
   readonly computedFields?:Readonly<Record<string,Field>>;
+  sequenceScope?(values: Readonly<Record<string, unknown>>, context: ReactionContext): Promise<string>;
   readonly many2manyFields?: Readonly<Record<string, import("./fields").Many2manyField>>;
   readonly one2manyFields?: Readonly<Record<string, import("./fields").One2manyField>>;
   formSchema?: z.ZodType<T>;
@@ -334,7 +335,8 @@ export function createModelService<T extends Record<string, unknown>>(model: Con
     if (!options?.skipOwner && countDocumentRows(fields, lines) > MAX_DOCUMENT_ROWS) throw new ModelValidationError(`El documento supera el máximo de ${MAX_DOCUMENT_ROWS} líneas en total.`);
     validateLines(fields, current as Document | null, lines);
     await validateMany2many(fields, many, relationAccessFor(tx, actor));
-    const sequence = hasSequences ? await assignSequences(tx, model.name, sequenceFields, fields, current) : { values: fields, locked: {} };
+    const sequenceScope = hasSequences && !current && model.sequenceScope ? await model.sequenceScope(fields, { ...context, env: readEnvFor(tx, actor) }) : "";
+    const sequence = hasSequences ? await assignSequences(tx, model.name, sequenceFields, fields, current, new Date(), sequenceScope) : { values: fields, locked: {} };
     const normalized = formSchema.parse(model.normalize ? model.normalize(sequence.values) : sequence.values);
     assertSequences(normalized, sequence.locked);
     const owners = await captureOwners(tx, actor, scalarCurrent, normalized, presentation.owners ?? [], options);

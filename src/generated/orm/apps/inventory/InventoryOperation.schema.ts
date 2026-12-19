@@ -5,31 +5,38 @@ import { fieldInputSchema } from "@/lib/orm/sequence";
 import { recordIdentityShape, validateRecordIdentity } from "@/lib/orm/record";
 
 export const InventoryOperationFields = {
+  putawayOfId: Fields.Many2one("InventoryOperation", {"label":"Recepción de origen","required":false,"unique":false,"list":false,"onDelete":"Restrict"}),
   name: Fields.Text({"label":"Folio","required":true,"unique":true,"tracking":true,"trim":true,"sequence":{"prefix":"INV-","padding":6,"reset":"none"}}),
+  stockReturnId: Fields.Many2one("InventoryStockreturn", {"label":"Devolución vinculada","required":false,"unique":false,"list":false,"onDelete":"Restrict"}),
   state: Fields.Selection([{"value":"draft","label":"Borrador"},{"value":"scheduled","label":"Programado"},{"value":"counting","label":"En conteo"},{"value":"confirmed","label":"Confirmado"},{"value":"cancelled","label":"Cancelado"}], {"label":"Estado","required":true,"unique":false,"tracking":true,"default":"draft"}),
   operationTypeId: Fields.Many2one("InventoryOperationtype", {"label":"Tipo de operación","required":true,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}}),"candidateDomain": () => ({"field":"active","operator":"eq","value":true})}),
   companyId: Fields.Many2one("CompanyCompany", {"label":"Empresa","required":true,"unique":false,"tracking":true,"list":false,"onDelete":"Restrict","domain": () => ({"field":"id","operator":"eq","value":{"company":"id"}})}),
   warehouseId: Fields.Many2one("InventoryWarehouse", {"label":"Almacén","required":true,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}})}),
-  type: Fields.Selection([{"value":"receipt","label":"Recepción"},{"value":"delivery","label":"Entrega"},{"value":"transfer","label":"Traslado"},{"value":"opening","label":"Apertura"},{"value":"count","label":"Conteo físico"}], {"label":"Clase de operación","required":true,"unique":false,"tracking":true}),
+  type: Fields.Selection([{"value":"receipt","label":"Recepción"},{"value":"delivery","label":"Entrega"},{"value":"transfer","label":"Traslado"},{"value":"opening","label":"Apertura"},{"value":"count","label":"Conteo físico"},{"value":"loss","label":"Pérdida en tránsito"},{"value":"recovery","label":"Recuperación en tránsito"},{"value":"quarantine","label":"Ingreso a cuarentena"},{"value":"release","label":"Liberación de cuarentena"},{"value":"customer_return","label":"Devolución de cliente"},{"value":"supplier_return","label":"Devolución a proveedor"},{"value":"scrap","label":"Baja de cuarentena"},{"value":"scrap_recovery","label":"Recuperación de baja"}], {"label":"Clase de operación","required":true,"unique":false,"tracking":true}),
   backorderPolicy: Fields.Selection([{"value":"ask","label":"Preguntar"},{"value":"always","label":"Siempre"},{"value":"never","label":"Nunca"}], {"label":"Política de backorder","required":true,"unique":false,"tracking":true,"list":false}),
-  sourceLocationId: Fields.Many2one("InventoryLocation", {"label":"Origen","required":false,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}}),"candidateDomain": () => ({"field":"active","operator":"eq","value":true})}),
-  destinationLocationId: Fields.Many2one("InventoryLocation", {"label":"Destino","required":false,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}}),"candidateDomain": () => ({"field":"active","operator":"eq","value":true})}),
+  sourceLocationId: Fields.Many2one("InventoryLocation", {"label":"Origen","required":false,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}}),"candidateDomain": () => ({"all":[{"field":"active","operator":"eq","value":true},{"field":"type","operator":"neq","value":"grouping"}]})}),
+  destinationLocationId: Fields.Many2one("InventoryLocation", {"label":"Destino","required":false,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}}),"candidateDomain": () => ({"all":[{"field":"active","operator":"eq","value":true},{"field":"type","operator":"neq","value":"grouping"}]})}),
   scheduledDate: Fields.DateTime({"label":"Fecha prevista","required":false,"unique":false,"tracking":true}),
   confirmedAt: Fields.DateTime({"label":"Fecha de confirmación","required":false,"unique":false,"tracking":true}),
   reference: Fields.Text({"label":"Referencia externa","required":false,"unique":false,"tracking":true,"trim":true,"maxLength":120}),
   branchTransferKey: Fields.Many2one("InventoryBranchtransfer", {"label":"Traslado entre sucursales","required":false,"unique":false,"invisible":true,"list":false,"onDelete":"Restrict"}),
   branchTransferName: Fields.Text({"label":"Traslado entre sucursales","required":false,"unique":false,"tracking":true,"trim":true}),
-  transferStage: Fields.Selection([{"value":"send","label":"Envío"},{"value":"receive","label":"Recepción"}], {"label":"Etapa del traslado","required":false,"unique":false,"list":false}),
+  transferStage: Fields.Selection([{"value":"send","label":"Envío"},{"value":"receive","label":"Recepción"},{"value":"return","label":"Retorno"},{"value":"loss","label":"Pérdida"},{"value":"recovery","label":"Recuperación"}], {"label":"Etapa del traslado","required":false,"unique":false,"list":false}),
+  transitResolutionId: Fields.Many2one("InventoryTransitresolution", {"label":"Resolución de tránsito","required":false,"unique":false,"list":false,"onDelete":"Restrict"}),
   remoteLocationName: Fields.Text({"label":"Ubicación de contraparte","required":false,"unique":false,"list":false,"trim":true}),
   documentDate: Fields.Date({"label":"Fecha del documento","required":false,"unique":false,"tracking":true}),
   openingReason: Fields.Text({"label":"Motivo de apertura","required":false,"unique":false,"tracking":true,"list":false,"trim":true,"maxLength":500}),
   countReason: Fields.Text({"label":"Motivo del conteo/ajuste","required":false,"unique":false,"tracking":true,"list":false,"trim":true,"maxLength":500}),
+  physicalPresenceConfirmed: Fields.Boolean({"label":"Mercancía físicamente presente comprobada","unique":false,"tracking":true,"default":false,"list":false}),
+  quarantineReason: Fields.Text({"label":"Motivo de cuarentena/liberación","required":false,"unique":false,"tracking":true,"list":false,"trim":true,"maxLength":500}),
   countStartedAt: Fields.DateTime({"label":"Inicio del conteo","required":false,"unique":false,"tracking":true,"list":false}),
   backorderOfId: Fields.Many2one("InventoryOperation", {"label":"Operación original","required":false,"unique":false,"tracking":true,"onDelete":"Restrict","domain": () => ({"field":"companyId","operator":"eq","value":{"company":"id"}})}),
 } as const;
 
 export const InventoryOperationSchema = z.strictObject({
+  putawayOfId: InventoryOperationFields.putawayOfId.schema,
   name: fieldInputSchema(InventoryOperationFields.name),
+  stockReturnId: InventoryOperationFields.stockReturnId.schema,
   state: InventoryOperationFields.state.schema,
   operationTypeId: InventoryOperationFields.operationTypeId.schema,
   companyId: InventoryOperationFields.companyId.schema,
@@ -44,26 +51,31 @@ export const InventoryOperationSchema = z.strictObject({
   branchTransferKey: InventoryOperationFields.branchTransferKey.schema,
   branchTransferName: InventoryOperationFields.branchTransferName.schema,
   transferStage: InventoryOperationFields.transferStage.schema,
+  transitResolutionId: InventoryOperationFields.transitResolutionId.schema,
   remoteLocationName: InventoryOperationFields.remoteLocationName.schema,
   documentDate: InventoryOperationFields.documentDate.schema,
   openingReason: InventoryOperationFields.openingReason.schema,
   countReason: InventoryOperationFields.countReason.schema,
+  physicalPresenceConfirmed: InventoryOperationFields.physicalPresenceConfirmed.schema,
+  quarantineReason: InventoryOperationFields.quarantineReason.schema,
   countStartedAt: InventoryOperationFields.countStartedAt.schema,
   backorderOfId: InventoryOperationFields.backorderOfId.schema,
 });
 
-export const InventoryOperationReactionRules = [{"fields":["operationTypeId"],"reads":["operationTypeId"],"writes":["companyId","warehouseId","type","backorderPolicy","sourceLocationId","destinationLocationId"],"preview":[]}] as const;
+export const InventoryOperationReactionRules = [{"fields":["state","type","destinationLocationId","companyId","warehouseId","putawayOfId"],"reads":["state","type","destinationLocationId","companyId","warehouseId","putawayOfId"],"writes":[],"preview":["putawayStatus"]},{"fields":["operationTypeId"],"reads":["operationTypeId"],"writes":["companyId","warehouseId","type","backorderPolicy","sourceLocationId","destinationLocationId"],"preview":[]}] as const;
 export const InventoryOperationPreviewFields = {
-
+  putawayStatus: Fields.Text({"label":"Pendiente de acomodo","required":false,"unique":false,"list":false,"trim":true}),
 } as const;
 
 export const InventoryOperationCollectionFields = { ...InventoryOperationFields,
-
+  putawayStatus: { metadata: { ...InventoryOperationPreviewFields.putawayStatus.metadata, readOnly: true } },
 } as const;
 
 export function createInventoryOperationDefaults() {
   return {
+    putawayOfId: InventoryOperationFields.putawayOfId.createDefault(),
     name: InventoryOperationFields.name.createDefault(),
+    stockReturnId: InventoryOperationFields.stockReturnId.createDefault(),
     state: InventoryOperationFields.state.createDefault(),
     operationTypeId: InventoryOperationFields.operationTypeId.createDefault(),
     companyId: InventoryOperationFields.companyId.createDefault(),
@@ -78,10 +90,13 @@ export function createInventoryOperationDefaults() {
     branchTransferKey: InventoryOperationFields.branchTransferKey.createDefault(),
     branchTransferName: InventoryOperationFields.branchTransferName.createDefault(),
     transferStage: InventoryOperationFields.transferStage.createDefault(),
+    transitResolutionId: InventoryOperationFields.transitResolutionId.createDefault(),
     remoteLocationName: InventoryOperationFields.remoteLocationName.createDefault(),
     documentDate: InventoryOperationFields.documentDate.createDefault(),
     openingReason: InventoryOperationFields.openingReason.createDefault(),
     countReason: InventoryOperationFields.countReason.createDefault(),
+    physicalPresenceConfirmed: InventoryOperationFields.physicalPresenceConfirmed.createDefault(),
+    quarantineReason: InventoryOperationFields.quarantineReason.createDefault(),
     countStartedAt: InventoryOperationFields.countStartedAt.createDefault(),
     backorderOfId: InventoryOperationFields.backorderOfId.createDefault(),
   };

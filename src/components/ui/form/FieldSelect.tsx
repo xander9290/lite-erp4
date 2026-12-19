@@ -2,12 +2,12 @@
 
 import { useId, useMemo, type HTMLAttributes } from "react";
 import { useController, useFormContext, type FieldValues } from "react-hook-form";
-import { ChevronRight } from "lucide-react";
 import { useModelField } from "./modelFields";
 import FieldVisibility from "./FieldVisibility";
 import type { BaseFieldProps } from "./field.types";
 import { fieldDirectionClassName, fieldLabelClassName, fieldSelectClassName } from "./field.styles";
 import { prepareSelectOptions, type FieldSelectOption, type FieldSelectValue } from "./selectOptions";
+import styles from "./FieldSelect.module.css";
 
 export type { FieldSelectOption, FieldSelectValue } from "./selectOptions";
 
@@ -92,11 +92,11 @@ function SelectControl<TFieldValues extends FieldValues = FieldValues, TValue ex
   }
 
   return (
-    <div data-form-field={name} data-form-widget={widget} className={fieldDirectionClassName(direction, fieldLabel)}>
+    <div data-form-field={name} data-form-widget={widget} className={fieldDirectionClassName(direction, widget === "statebar" ? undefined : fieldLabel)}>
       {fieldLabel && (type === "dropdown" && widget !== "statebar" ? (
         <label id={labelId} htmlFor={inputId} className={fieldLabelClassName(direction)}>{fieldLabel}</label>
       ) : (
-        <span id={labelId} className={fieldLabelClassName(direction)}>{fieldLabel}</span>
+        <span id={labelId} className={widget === "statebar" ? "sr-only" : fieldLabelClassName(direction)}>{fieldLabel}</span>
       ))}
       <div className="min-w-0">
         {widget === "statebar" ? (
@@ -106,11 +106,12 @@ function SelectControl<TFieldValues extends FieldValues = FieldValues, TValue ex
             ref={readOnly ? fieldRef : undefined}
             tabIndex={readOnly ? 0 : undefined}
             role={readOnly ? "group" : "radiogroup"}
-            className={`max-w-full overflow-x-auto rounded-xl border border-base-300 bg-base-200/60 p-1 outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary ${fieldDisabled ? "opacity-45" : ""} ${className}`}
+            className={`${styles.statebar} max-w-full overflow-x-auto outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary ${fieldDisabled ? "opacity-45" : ""} ${className}`}
             style={style}
             aria-label={accessibleLabel}
             aria-labelledby={labelledBy || (!ariaLabel && fieldLabel ? labelId : undefined)}
             aria-required={!readOnly ? required : undefined}
+            aria-orientation={!readOnly ? "horizontal" : undefined}
             aria-disabled={fieldDisabled}
             aria-invalid={fieldState.invalid || controlProps["aria-invalid"]}
             aria-describedby={description}
@@ -121,15 +122,17 @@ function SelectControl<TFieldValues extends FieldValues = FieldValues, TValue ex
               if (!event.currentTarget.contains(event.relatedTarget)) onFocus?.(event);
             }}
           >
-            <ol className="m-0 flex w-max min-w-full list-none items-center p-0">
+            <ol className={styles.steps}>
               {prepared.length === 0 && <li className="px-3 py-2 text-sm text-base-content/50">No hay estados disponibles</li>}
               {prepared.map((option, index) => {
                 const checked = selected?.key === option.key;
                 const optionDisabled = fieldDisabled || option.disabled;
-                const segment = <span className={`block rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors motion-reduce:transition-none sm:text-sm ${checked ? "bg-primary text-primary-content shadow-sm" : "text-base-content/60"}`}>{option.label}</span>;
-                return <li key={option.key} className="flex shrink-0 items-center gap-0.5" aria-current={checked && readOnly ? "step" : undefined}>
-                  {index > 0 && <ChevronRight aria-hidden="true" size={13} className="mx-0.5 text-base-content/30" />}
-                  {readOnly ? <span className={option.disabled ? "opacity-45" : undefined}>{segment}</span> : <label className={`rounded-lg ${optionDisabled ? "cursor-not-allowed opacity-45" : "cursor-pointer hover:bg-base-300/60"} has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary`}>
+                const segment = <>
+                  <span aria-hidden="true" className={styles.indicator}>{index + 1}</span>
+                  <span className={styles.stepLabel}>{option.label}</span>
+                </>;
+                return <li key={option.key} className={styles.step} data-current={checked || undefined} aria-current={checked && readOnly ? "step" : undefined}>
+                  {readOnly ? <span className={`${styles.content} ${option.disabled ? "opacity-45" : ""}`}>{segment}</span> : <label className={`${styles.content} ${optionDisabled ? "cursor-not-allowed opacity-45" : styles.selectable}`}>
                     <input type="radio" id={`${inputId}-${index}`} name={fieldName} value={option.key}
                       checked={checked} disabled={optionDisabled} required={required} form={form} autoComplete="off"
                       autoFocus={autoFocus && option.key === focusOption?.key}

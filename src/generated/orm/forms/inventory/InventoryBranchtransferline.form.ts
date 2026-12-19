@@ -12,4 +12,11 @@ export const InventoryBranchtransferlineForm = defineModelFormReference<{
   "cancelledQuantity": string | null;
   "incomingQuantity": string | null;
   "transitQuantity": string | null;
+  "rejectedQuantity": string | null;
+  "returnedQuantity": string | null;
+  "lostQuantity": string | null;
+  "recoveredQuantity": string | null;
+  "returnLostQuantity": string | null;
+  "returnRecoveredQuantity": string | null;
+  "returnQuantity": string | null;
 }>("inventory.branchtransferline");

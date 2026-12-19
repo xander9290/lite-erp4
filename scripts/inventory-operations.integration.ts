@@ -47,7 +47,32 @@ try {
   const transferChecks = transferMigration.slice(transferMigration.indexOf("-- Transfer consistency checks:"), transferMigration.lastIndexOf("COMMIT;"));
   assert.ok(transferChecks.startsWith("-- Transfer consistency checks:"));
   await database.query(transferChecks);
+  const resolutionMigration = await readFile("prisma/migrations/20261210120100_inventory_transit_resolutions/migration.sql", "utf8");
+  const resolutionChecks = resolutionMigration.slice(resolutionMigration.indexOf("-- Resolution consistency checks:"), resolutionMigration.lastIndexOf("COMMIT;"));
+  assert.ok(resolutionChecks.startsWith("-- Resolution consistency checks:"));
+  await database.query(resolutionChecks);
+  const quarantineMigration = await readFile("prisma/migrations/20261211120100_inventory_quarantine/migration.sql", "utf8");
+  const quarantineChecks = quarantineMigration.slice(quarantineMigration.indexOf("-- Quarantine consistency checks:"), quarantineMigration.lastIndexOf("COMMIT;"));
+  assert.ok(quarantineChecks.startsWith("-- Quarantine consistency checks:"));
+  await database.query(quarantineChecks);
+  const returnMigration = await readFile("prisma/migrations/20261212120100_inventory_stock_returns/migration.sql", "utf8");
+  const returnChecks = returnMigration.slice(returnMigration.indexOf("-- Return consistency checks:"), returnMigration.lastIndexOf("COMMIT;"));
+  await database.query(returnChecks);
+  const completionMigration = await readFile("prisma/migrations/20261212130100_inventory_completion/migration.sql", "utf8");
+  const completionChecks = completionMigration.slice(completionMigration.indexOf("-- Completion consistency checks:"), completionMigration.lastIndexOf("COMMIT;"));
+  await database.query(completionChecks);
   const { modelService, withActor, getModuleModel } = await import("../src/lib/modules/registry");
+  await database.query(await readFile("prisma/migrations/20261212160100_inventory_receiving_policy/migration.sql", "utf8"));
+  const hierarchyMigration = await readFile("prisma/migrations/20261212170100_inventory_location_hierarchy/migration.sql", "utf8");
+  const hierarchySafety = hierarchyMigration.slice(hierarchyMigration.indexOf("-- Hierarchy safety:"), hierarchyMigration.lastIndexOf("COMMIT;"));
+  assert.ok(hierarchySafety.startsWith("-- Hierarchy safety:")); await database.query(hierarchySafety);
+  const storageMigration = await readFile("prisma/migrations/20261213120000_inventory_storage_putaway/migration.sql", "utf8");
+  const storageChecks = storageMigration.slice(storageMigration.indexOf("-- Storage consistency checks:"), storageMigration.lastIndexOf("COMMIT;"));
+  assert.ok(storageChecks.startsWith("-- Storage consistency checks:")); await database.query(storageChecks);
+  const replenishmentMigration = await readFile("prisma/migrations/20261214120000_inventory_replenishment/migration.sql", "utf8");
+  await database.query(replenishmentMigration.slice(replenishmentMigration.indexOf("-- Replenishment consistency checks:"), replenishmentMigration.lastIndexOf("COMMIT;")));
+  const requestMigration = await readFile("prisma/migrations/20261216120000_inventory_transfer_requests/migration.sql", "utf8");
+  await database.query(requestMigration.slice(requestMigration.indexOf("-- Request consistency checks:"), requestMigration.lastIndexOf("COMMIT;")));
   shared = (await import("../src/lib/prisma")).prisma;
   const operation = modelService("inventory.operation"), lineService = modelService("inventory.operationline");
   const root = await prisma.companyCompany.create({ data: { name: "Matriz A", code: "MATA" } });
@@ -85,9 +110,9 @@ try {
   function input(type: typeof ra, amount: string, cost: string | null = null, selected = product) {
     return { name: "", state: "draft", operationTypeId: type.id, companyId: type.companyId, warehouseId: type.warehouseId, type: type.type,
       backorderPolicy: type.backorderPolicy, sourceLocationId: type.sourceLocationId, destinationLocationId: type.destinationLocationId,
-      scheduledDate: "2026-12-10T18:00:00.000Z", confirmedAt: null, documentDate: "2026-12-04", reference: null, openingReason: null, countReason: null, countStartedAt: null, backorderOfId: null,
-      branchTransferKey: null, branchTransferName: null, transferStage: null, remoteLocationName: null,
-      lineIds: [{ branchTransferLineKey: null, productId: selected.id, uomId: selected.uomId, plannedQuantity: amount, doneQuantity: "0", inputUnitCost: cost, costReason: null, baseQuantity: null, baseStockVersion: null, countedQuantity: null }],
+      scheduledDate: "2026-12-10T18:00:00.000Z", confirmedAt: null, documentDate: "2026-12-04", reference: null, openingReason: null, countReason: null, countStartedAt: null, quarantineReason: null, backorderOfId: null,
+      physicalPresenceConfirmed: false, stockReturnId: null, branchTransferKey: null, branchTransferName: null, transferStage: null, remoteLocationName: null, transitResolutionId: null,
+      lineIds: [{ recoveryOfMovementId: null, branchTransferLineKey: null, productId: selected.id, uomId: selected.uomId, plannedQuantity: amount, doneQuantity: "0", destinationKind: "internal", inputUnitCost: cost, costReason: null, baseQuantity: null, baseStockVersion: null, countedQuantity: null }],
     };
   }
   async function save(values: Record<string, unknown>, who = admin): Promise<Doc> {
@@ -113,12 +138,69 @@ try {
   const stock = (locationId: string, productId = product.id) => prisma.inventoryStock.findUniqueOrThrow({ where: { locationId_productId: { locationId, productId } } });
   const cost = (matrixId = root.id, productId = product.id) => prisma.inventoryValuation.findUniqueOrThrow({ where: { matrixId_productId: { matrixId, productId } } });
 
+  const { verifyQuarantine } = await import("./inventory-quarantine.integration");
+  const verifyQuarantineFlow = () => verifyQuarantine({ prisma, admin, auxiliary, reader, a, b, root, uom, la, lb, connectionString, schema, sql, checks: checks + openingChecks + countChecks + transferChecks + resolutionChecks });
+  const { verifyReturns } = await import("./inventory-returns.integration");
+  const verifyReturnFlow = async () => {
+    const { rehearseReturnMigration } = await import("./inventory-return-migration");
+    await rehearseReturnMigration(connectionString, schema, sql, checks + openingChecks + countChecks + transferChecks + resolutionChecks + quarantineChecks);
+    await verifyReturns({ prisma, admin, auxiliary, reader, a, b, root, uom, la, lb });
+  };
+  const verifyCompletionFlow = async () => {
+    const { rehearseCompletionMigration } = await import("./inventory-completion-migration");
+    await rehearseCompletionMigration(connectionString, schema, sql, checks + openingChecks + countChecks + transferChecks + resolutionChecks + quarantineChecks + returnChecks);
+    const { verifyCompletion } = await import("./inventory-completion.integration");
+    await verifyCompletion({ schema, prisma, admin, auxiliary, reader, a, b, root, uom, la, lb });
+  };
+  const verifyReceivingFlow = async () => {
+    const { verifyReceiving } = await import("./inventory-receiving.integration");
+    await verifyReceiving({ connectionString, sql, schema, database, prisma, admin, auxiliary, reader, a, b, root, uom, la, lb });
+  };
+  const verifyHierarchyFlow = async () => {
+    const { verifyLocationHierarchy } = await import("./inventory-location-hierarchy.integration");
+    await verifyLocationHierarchy({ connectionString, sql, schema, database, prisma, admin, auxiliary, reader, a, b, root, uom, la, lb });
+  };
+  // Current contract. The historical runner below documents the superseded direct-to-stock policy.
+  const verifyStorageFlow = async () => {
+    const { verifyStorage } = await import("./inventory-storage.integration");
+    await verifyStorage({ connectionString, sql, schema, database, prisma, admin, auxiliary, reader, a, b, root, uom, la, lb });
+  };
+  const verifyFoliosFlow = async () => {
+    const { verifyInventoryFolios } = await import("./inventory-folios.integration");
+    await verifyInventoryFolios({ prisma, admin, auxiliary, a, b, root, la });
+  };
+  const verifyReplenishmentFlow = async () => {
+    const { rehearseReplenishmentMigration } = await import("./inventory-replenishment-migration");
+    await rehearseReplenishmentMigration(connectionString, sql);
+    const { verifyReplenishment } = await import("./inventory-replenishment.integration");
+    await verifyReplenishment({ prisma, admin, auxiliary, reader, a, b, root, uom, la, lb });
+  };
+  const verifyRequestsFlow = async () => {
+    const { rehearseRequestsMigration } = await import("./inventory-requests-migration");
+    await rehearseRequestsMigration(connectionString, sql);
+    const { verifyRequests } = await import("./inventory-requests.integration");
+    await verifyRequests({ prisma, database, admin, auxiliary, reader, a, b, root, uom, la, lb });
+  };
+  const verifyReplenishmentRequestsFlow = async () => {
+    const { verifyReplenishmentRequests } = await import("./inventory-replenishment-requests.integration");
+    await verifyReplenishmentRequests({ prisma, admin, auxiliary, reader, a, b, root, uom, la, lb });
+  };
+  if (process.argv.includes("--replenishment-requests-only")) await verifyReplenishmentRequestsFlow();
+  else if (process.argv.includes("--requests-only")) await verifyRequestsFlow();
+  else if (process.argv.includes("--replenishment-only")) await verifyReplenishmentFlow();
+  else if (process.argv.includes("--storage-only")) await verifyStorageFlow();
+  else if (process.argv.includes("--hierarchy-only")) await verifyHierarchyFlow();
+  else if (!process.argv.includes("--historical-contract")) { await verifyReceivingFlow(); await verifyHierarchyFlow(); await verifyStorageFlow(); await verifyFoliosFlow(); await verifyReplenishmentFlow(); await verifyRequestsFlow(); await verifyReplenishmentRequestsFlow(); }
+  else if (process.argv.includes("--completion-only")) await verifyCompletionFlow();
+  else if (process.argv.includes("--returns-only")) await verifyReturnFlow();
+  else if (process.argv.includes("--quarantine-only")) await verifyQuarantineFlow();
+  else {
   if (!process.argv.includes("--transfers-only")) {
   const empty = await save({ ...input(ra, "1", "1"), lineIds: [] });
   await rejected(empty, "programar"); await act(empty, "cancelar");
 
   let first = await save(input(ra, "10", "10"));
-  assert.match(first.name as string, /^INV-\d{6}$/); assert.equal(first.documentDate, "2026-12-04");
+  assert.match(first.name as string, /^[^/]+\/[^/]+\/INV-\d{6}$/); assert.equal(first.documentDate, "2026-12-04");
   assert.equal(await prisma.inventoryStock.count(), 0); assert.equal(await prisma.inventoryMovement.count(), 0);
   first = await act(first, "programar");
   await rejected(first, "confirmar");
@@ -604,9 +686,11 @@ try {
   const receiver = { ...receiverA, company: { id: b.id, name: b.name, parentId: root.id } };
   await full(ra, "40", "25", admin, transferProduct);
   function transferInput(amount = "10", selected = transferProduct) {
+    const lineDefaults: Record<string, unknown> = { ...getModuleModel("inventory.branchtransferline")!.entry.contract.createDefaults() };
+    delete lineDefaults.transferId;
     return { ...getModuleModel("inventory.branchtransfer")!.entry.contract.createDefaults(), operationTypeKey: transfer.id, sourceLocationKey: la.internal.id,
       destinationWarehouseKey: lb.warehouse.id, scheduledDate: "2026-12-10T18:00:00.000Z", arrivalDate: "2026-12-11T18:00:00.000Z",
-      lineIds: [{ productId: selected.id, uomId: selected.uomId, plannedQuantity: amount, sendQuantity: "0", sentQuantity: "0", receivedQuantity: "0", cancelledQuantity: "0", incomingQuantity: "0", transitQuantity: "0" }],
+      lineIds: [{ ...lineDefaults, productId: selected.id, uomId: selected.uomId, plannedQuantity: amount }],
     };
   }
   async function saveTransfer(values: Record<string, unknown>, who = sender) {
@@ -621,7 +705,7 @@ try {
     return transferAction(record, "recibir", who, { productId: selected.id, quantity: amount, locationId: lb.internal.id, operationTypeId: receiveType.id });
   }
   let outbound = await saveTransfer(transferInput());
-  assert.match(String(outbound.name), /^TRF-\d{6}$/);
+  assert.match(String(outbound.name), /^[^/]+\/[^/]+\/TRF-\d{6}$/);
   assert.equal((await transfers.read(prisma, receiver, outbound.id)).ok, false);
   assert.equal((await transfers.action(prisma, receiver, { id: outbound.id, revision: outbound.revision, action: "recibir", params: { productId: transferProduct.id, quantity: "1", locationId: lb.internal.id, operationTypeId: receiveType.id } })).ok, false);
   outbound = await transferAction(outbound, "programar");
@@ -770,6 +854,278 @@ try {
   assert.equal(alwaysPending.backorderPolicy, "always");
   assert.equal((await prisma.inventoryBranchtransferline.findFirstOrThrow({ where: { transferId: alwaysPending.id } })).plannedQuantity.toFixed(), "2");
   console.log("Transfer Never/Always policies and inherited immutable policy copies verified.");
+  const { rehearseResolutionMigration } = await import("./inventory-resolution-migration");
+  await rehearseResolutionMigration(connectionString, schema, sql, checks + openingChecks + countChecks + transferChecks);
+
+  const resolutions = modelService("inventory.transitresolution");
+  type ResolutionDoc = Record<string, unknown> & { id: string; revision: string };
+  async function saveResolution(values: Record<string, unknown>, who = sender) {
+    const result = await withActor(who, () => resolutions.save(prisma, who, values));
+    assert.ok(result.ok, JSON.stringify({ ...result, clientErrors })); return result.values as ResolutionDoc;
+  }
+  async function resolutionAction(record: ResolutionDoc, action: string, who = admin, params?: Record<string, unknown>) {
+    const result = await withActor(who, () => resolutions.action(prisma, who, { id: record.id, revision: record.revision, action, ...(params ? { params } : {}) }));
+    assert.ok(result.ok, JSON.stringify({ ...result, clientErrors })); return result.values as ResolutionDoc;
+  }
+  async function readResolution(record: ResolutionDoc, who = admin) {
+    const result = await withActor(who, () => resolutions.read(prisma, who, record.id));
+    assert.ok(result.ok, JSON.stringify(result)); return result.values as ResolutionDoc;
+  }
+  async function freshTransfer(record: Doc, who = sender) {
+    const result = await withActor(who, () => transfers.read(prisma, who, record.id));
+    assert.ok(result.ok, JSON.stringify(result)); return result.values as Doc;
+  }
+  function resolutionInput(shipment: Doc, type: "loss" | "recovery" | "rejection", amount: string, extra: Record<string, unknown> = {}) {
+    return { ...getModuleModel("inventory.transitresolution")!.entry.contract.createDefaults(), transferId: shipment.id, type,
+      productId: shipment.lineIds[0].productId, uomId: shipment.lineIds[0].uomId, quantity: amount, reason: "Hecho físico comprobado de fixture", ...extra };
+  }
+  async function ship(selected: typeof product, amount: string) {
+    let shipment = await transferAction(await saveTransfer(transferInput(amount, selected)), "programar");
+    shipment = await saveTransfer({ ...shipment, lineIds: shipment.lineIds.map(line => ({ ...line, sendQuantity: amount })) });
+    return transferAction(shipment, "enviar", sender, { decision: "create" });
+  }
+  const lossProduct = await prisma.productProduct.create({ data: { name: "Bajas y recuperaciones", sku: "RES-LOSS", type: "goods", uomId: uom.id } });
+  await full(ra, "10", "80", admin, lossProduct);
+  let lossShipment = await ship(lossProduct, "10");
+  const adjustmentA = await prisma.inventoryLocation.create({ data: { name: "Ajuste de tránsito", type: "adjustment", companyId: a.id } });
+  let lossDoc = await saveResolution(resolutionInput(lossShipment, "loss", "2"));
+  assert.equal((await resolutions.read(prisma, receiver, lossDoc.id)).ok, false, "Destination cannot discover source drafts");
+  assert.equal((await resolutions.action(prisma, sender, { id: lossDoc.id, revision: lossDoc.revision, action: "confirmarBaja", params: { adjustmentLocationId: adjustmentA.id } })).ok, false);
+  assert.equal((await resolutions.action(prisma, reader, { id: lossDoc.id, revision: lossDoc.revision, action: "confirmarBaja", params: { adjustmentLocationId: adjustmentA.id } })).ok, false);
+  lossDoc = await resolutionAction(lossDoc, "confirmarBaja", admin, { adjustmentLocationId: adjustmentA.id });
+  assert.equal((await stock(transit.id, lossProduct.id)).quantity.toFixed(), "8");
+  assert.equal((await cost(root.id, lossProduct.id)).value.toFixed(), "640");
+  assert.equal((await resolutions.read(prisma, receiver, lossDoc.id)).ok, true);
+  assert.equal((await resolutions.save(prisma, admin, { ...lossDoc, quantity: "1" })).ok, false);
+  assert.equal((await resolutions.action(prisma, atB, { id: lossDoc.id, revision: lossDoc.revision, action: "confirmarBaja", params: { adjustmentLocationId: adjustmentA.id } })).ok, false);
+  await full(ra, "2", "160", admin, lossProduct);
+  let recovery = await saveResolution(resolutionInput(lossShipment, "recovery", "1", { lossId: lossDoc.id }));
+  assert.equal((await resolutions.action(prisma, sender, { id: recovery.id, revision: recovery.revision, action: "confirmarRecuperacion" })).ok, false);
+  recovery = await resolutionAction(recovery, "confirmarRecuperacion");
+  assert.equal((await cost(root.id, lossProduct.id)).value.toFixed(), "1040");
+  assert.equal((await cost(root.id, lossProduct.id)).quantity.toFixed(), "11");
+  assert.equal((await cost(root.id, lossProduct.id)).averageCost.toFixed(12), "94.545454545455");
+  const restored = await prisma.inventoryMovement.findFirstOrThrow({ where: { operation: { transitResolutionId: recovery.id } } });
+  assert.equal(restored.value.toFixed(), "80");
+  assert.equal(restored.unitCost.toFixed(), "80");
+  lossShipment = await freshTransfer(lossShipment);
+  const lossDraftTooLarge = await saveResolution(resolutionInput(lossShipment, "recovery", "2", { lossId: lossDoc.id }));
+  assert.equal((await resolutions.action(prisma, admin, { id: lossDraftTooLarge.id, revision: lossDraftTooLarge.revision, action: "confirmarRecuperacion" })).ok, false);
+  const beforeArrival = await cost(root.id, lossProduct.id);
+  lossShipment = await receivePart(lossShipment, "9", receiver, lossProduct);
+  assert.equal(lossShipment.state, "completed");
+  assert.equal((await cost(root.id, lossProduct.id)).value.toFixed(), beforeArrival.value.toFixed());
+  const lastRecovery = await resolutionAction(await saveResolution(resolutionInput(lossShipment, "recovery", "1", { lossId: lossDoc.id })), "confirmarRecuperacion");
+  assert.equal(lastRecovery.state, "confirmed");
+  lossShipment = await freshTransfer(lossShipment);
+  assert.equal(lossShipment.state, "transit", "Recovery reopens a physically resolved shipment");
+  lossShipment = await receivePart(lossShipment, "1", receiver, lossProduct);
+  assert.equal(lossShipment.state, "completed");
+  assert.equal((await readResolution(lossDoc)).pendingQuantity, "0.000000");
+  assert.equal((await resolutions.read(prisma, atC, lossDoc.id)).ok, false);
+  const third = await prisma.companyCompany.create({ data: { name: "Tercera de matriz A", code: "THR-A", parentId: root.id } });
+  await prisma.companyCoreUserCompanyIdsLink.create({ data: { sourceId: (await prisma.companyCoreUser.findUniqueOrThrow({ where: { recordId: admin.id } })).id, targetId: third.id } });
+  const atThird = { ...admin, company: { id: third.id, name: third.name, parentId: root.id } };
+  assert.equal((await resolutions.read(prisma, atThird, lossDoc.id)).ok, false);
+  const thirdLinks = await transferLinks("inventory.branchtransfer", lossShipment.id, ["resolutionIds"], atThird);
+  assert.ok(thirdLinks.ok); assert.deepEqual(thirdLinks.links, []);
+  const sharedLoss = await resolutions.read(prisma, { ...reader, company: receiver.company }, lossDoc.id);
+  assert.ok(sharedLoss.ok); assert.equal("value" in sharedLoss.values, false); assert.equal("unitCost" in sharedLoss.values, false);
+  const privateLossMovement = await prisma.inventoryMovement.findFirstOrThrow({ where: { operation: { transitResolutionId: lossDoc.id } } });
+  assert.equal((await modelService("inventory.movement").read(prisma, receiver, privateLossMovement.id)).ok, false);
+  console.log("✓ Source-only admin losses/recoveries, current AVCO, original recovery cost, partial caps, privacy and reopening without double valuation.");
+
+  const returnProduct = await prisma.productProduct.create({ data: { name: "Rechazo y retorno", sku: "RES-RETURN", type: "goods", uomId: uom.id } });
+  await full(ra, "10", "25", admin, returnProduct);
+  let returningShipment = await ship(returnProduct, "10");
+  let rejection = await saveResolution(resolutionInput(returningShipment, "rejection", "4", { scheduledDate: "2026-12-01T18:00:00.000Z" }), receiver);
+  assert.equal((await resolutions.read(prisma, sender, rejection.id)).ok, false);
+  assert.equal((await resolutions.action(prisma, admin, { id: rejection.id, revision: rejection.revision, action: "rechazar" })).ok, false);
+  rejection = await resolutionAction(rejection, "rechazar", receiver);
+  assert.equal(rejection.state, "scheduled"); assert.equal(rejection.pendingQuantity, "4.000000");
+  returningShipment = await freshTransfer(returningShipment);
+  assert.equal(returningShipment.lineIds[0].incomingQuantity, "6.000000");
+  assert.equal(returningShipment.lineIds[0].returnQuantity, "4.000000");
+  assert.equal((await stock(transit.id, returnProduct.id)).quantity.toFixed(), "10");
+  assert.equal((await stock(la.internal.id, returnProduct.id)).quantity.toFixed(), "0");
+  assert.equal((await resolutions.action(prisma, receiver, { id: rejection.id, revision: rejection.revision, action: "reprogramar", params: { date: "2026-12-12T18:00:00.000Z" } })).ok, false);
+  rejection = await resolutionAction(rejection, "reprogramar", sender, { date: "2026-12-12T18:00:00.000Z" });
+  assert.equal((await resolutions.action(prisma, sender, { id: rejection.id, revision: rejection.revision, action: "cancelar" })).ok, false);
+  assert.equal((await transfers.action(prisma, receiver, { id: returningShipment.id, revision: returningShipment.revision, action: "recibir", params: { productId: returnProduct.id, quantity: "7", locationId: lb.internal.id, operationTypeId: receiveType.id } })).ok, false);
+  const returnParams = { quantity: "1", locationId: la.internal.id, operationTypeId: transfer.id };
+  assert.equal((await resolutions.action(prisma, receiver, { id: rejection.id, revision: rejection.revision, action: "recibirRetorno", params: returnParams })).ok, false);
+  rejection = await resolutionAction(rejection, "recibirRetorno", sender, returnParams);
+  assert.equal(rejection.pendingQuantity, "3.000000"); assert.equal(rejection.returnedQuantity, "1.000000");
+  returningShipment = await freshTransfer(returningShipment);
+  let returnLoss = await saveResolution(resolutionInput(returningShipment, "loss", "1", { bucket: "return", returnId: rejection.id }));
+  returnLoss = await resolutionAction(returnLoss, "confirmarBaja", admin, { adjustmentLocationId: adjustmentA.id });
+  rejection = await readResolution(rejection);
+  assert.equal(rejection.pendingQuantity, "2.000000");
+  assert.equal((await cost(root.id, returnProduct.id)).quantity.toFixed(), "9");
+  await resolutionAction(await saveResolution(resolutionInput(returningShipment, "recovery", "1", { bucket: "return", returnId: rejection.id, lossId: returnLoss.id })), "confirmarRecuperacion");
+  rejection = await readResolution(rejection);
+  assert.equal(rejection.pendingQuantity, "3.000000");
+  const returnValuation = await cost(root.id, returnProduct.id);
+  rejection = await resolutionAction(rejection, "recibirRetorno", sender, { ...returnParams, quantity: "3" });
+  assert.equal(rejection.state, "confirmed"); assert.equal(rejection.returnedQuantity, "4.000000");
+  assert.equal((await stock(la.internal.id, returnProduct.id)).quantity.toFixed(), "4");
+  assert.equal((await cost(root.id, returnProduct.id)).value.toFixed(), returnValuation.value.toFixed());
+  returningShipment = await receivePart(await freshTransfer(returningShipment), "6", receiver, returnProduct);
+  assert.equal(returningShipment.state, "completed");
+  assert.equal((await stock(transit.id, returnProduct.id)).quantity.toFixed(), "0");
+  assert.equal((await stock(lb.internal.id, returnProduct.id)).quantity.toFixed(), "6");
+  assert.equal((await cost(root.id, returnProduct.id)).value.toFixed(), "250");
+  const returnDocument = await prisma.inventoryOperation.findFirstOrThrow({ where: { transitResolutionId: rejection.id, transferStage: "return" } });
+  assert.equal((await operation.read(prisma, receiver, returnDocument.id)).ok, false);
+  const returnRead = await operation.read(prisma, sender, returnDocument.id); assert.ok(returnRead.ok);
+  assert.equal((await operation.save(prisma, sender, returnRead.values)).ok, false);
+  console.log("✓ Rejection preserves physical/value, schedules dated origin arrivals, supports partial returns/reprogramming and isolates losses/recoveries of rejected goods.");
+  const multiReturnShipment = await ship(returnProduct, "4");
+  let firstReturn = await resolutionAction(await saveResolution(resolutionInput(multiReturnShipment, "rejection", "1", { scheduledDate: "2026-12-12T18:00:00.000Z" }), receiver), "rechazar", receiver);
+  let otherReturn = await resolutionAction(await saveResolution(resolutionInput(multiReturnShipment, "rejection", "3", { scheduledDate: "2026-12-13T18:00:00.000Z" }), receiver), "rechazar", receiver);
+  const excessiveReturnLoss = await saveResolution(resolutionInput(multiReturnShipment, "loss", "2", { bucket: "return", returnId: firstReturn.id }));
+  assert.equal((await resolutions.action(prisma, admin, { id: excessiveReturnLoss.id, revision: excessiveReturnLoss.revision, action: "confirmarBaja", params: { adjustmentLocationId: adjustmentA.id } })).ok, false);
+  const entireReturnLoss = await resolutionAction(await saveResolution(resolutionInput(multiReturnShipment, "loss", "1", { bucket: "return", returnId: firstReturn.id })), "confirmarBaja", admin, { adjustmentLocationId: adjustmentA.id });
+  firstReturn = await readResolution(firstReturn);
+  assert.equal(firstReturn.state, "confirmed"); assert.equal(firstReturn.pendingQuantity, "0.000000");
+  otherReturn = await resolutionAction(otherReturn, "recibirRetorno", sender, { ...returnParams, quantity: "3" });
+  assert.equal((await freshTransfer(multiReturnShipment)).state, "completed");
+  await resolutionAction(await saveResolution(resolutionInput(multiReturnShipment, "recovery", "1", { bucket: "return", returnId: firstReturn.id, lossId: entireReturnLoss.id })), "confirmarRecuperacion");
+  firstReturn = await readResolution(firstReturn);
+  assert.equal(firstReturn.state, "scheduled"); assert.equal(firstReturn.pendingQuantity, "1.000000");
+  assert.equal((await freshTransfer(multiReturnShipment)).state, "transit");
+  assert.equal((await readResolution(otherReturn)).pendingQuantity, "0.000000");
+  await resolutionAction(firstReturn, "recibirRetorno", sender, returnParams);
+  assert.equal((await freshTransfer(multiReturnShipment)).state, "completed");
+  assert.equal((await cost(root.id, returnProduct.id)).value.toFixed(), "250");
+  console.log("✓ Each rejection owns its return remainder; recovering a fully lost return reopens only that return and its shipment.");
+
+  const raceProduct = await prisma.productProduct.create({ data: { name: "Carrera de tránsito", sku: "RES-RACE", type: "goods", uomId: uom.id } });
+  await full(ra, "3", "10", admin, raceProduct);
+  const raceShipment = await ship(raceProduct, "3");
+  const raceLoss = await saveResolution(resolutionInput(raceShipment, "loss", "2"));
+  const competing = await Promise.all([
+    withActor(receiver, () => transfers.action(prisma, receiver, { id: raceShipment.id, revision: raceShipment.revision, action: "recibir", params: { productId: raceProduct.id, quantity: "2", locationId: lb.internal.id, operationTypeId: receiveType.id } })),
+    withActor(admin, () => resolutions.action(prisma, admin, { id: raceLoss.id, revision: raceLoss.revision, action: "confirmarBaja", params: { adjustmentLocationId: adjustmentA.id } })),
+  ]);
+  assert.equal(competing.filter(result => result.ok).length, 1, JSON.stringify(competing));
+  assert.equal((await stock(transit.id, raceProduct.id)).quantity.toFixed(), "1");
+  let rollbackLoss = await saveResolution(resolutionInput(await freshTransfer(raceShipment), "loss", "1"));
+  const beforeRollback = await cost(root.id, raceProduct.id), beforeRollbackStock = await stock(transit.id, raceProduct.id);
+  await prisma.accessModelOverride.create({ data: { groupId: "inventory.admin", model: "inventory.operation", read: true, create: false, write: true, unlink: false } });
+  const inventoryAdmin = await actor("resolution_admin", "admin");
+  assert.equal((await resolutions.action(prisma, inventoryAdmin, { id: rollbackLoss.id, revision: rollbackLoss.revision, action: "confirmarBaja", params: { adjustmentLocationId: adjustmentA.id } })).ok, false);
+  assert.equal((await cost(root.id, raceProduct.id)).value.toFixed(), beforeRollback.value.toFixed());
+  assert.equal((await stock(transit.id, raceProduct.id)).physicalVersion, beforeRollbackStock.physicalVersion);
+  assert.equal(await prisma.inventoryMovement.count({ where: { operation: { transitResolutionId: rollbackLoss.id } } }), 0);
+  await prisma.accessModelOverride.delete({ where: { groupId_model: { groupId: "inventory.admin", model: "inventory.operation" } } });
+  rollbackLoss = await resolutionAction(rollbackLoss, "confirmarBaja", inventoryAdmin, { adjustmentLocationId: adjustmentA.id });
+  const rec1 = await saveResolution(resolutionInput(raceShipment, "recovery", "1", { lossId: rollbackLoss.id }));
+  const rec2 = await saveResolution(resolutionInput(raceShipment, "recovery", "1", { lossId: rollbackLoss.id }));
+  const recoveryRace = await Promise.all([rec1, rec2].map(row => withActor(inventoryAdmin, () => resolutions.action(prisma, inventoryAdmin, { id: row.id, revision: row.revision, action: "confirmarRecuperacion" }))));
+  assert.equal(recoveryRace.filter(result => result.ok).length, 1, JSON.stringify(recoveryRace));
+  assert.equal((await stock(transit.id, raceProduct.id)).quantity.toFixed(), "1");
+  console.log("✓ Concurrent reception/loss and competing recoveries reject double consumption; late permission failures roll back physical versions, postings and value.");
+  const residueProduct = await prisma.productProduct.create({ data: { name: "Residuo de baja", sku: "RES-RESIDUE", type: "goods", uomId: uom.id } });
+  await full(ra, "1", "1", admin, residueProduct);
+  const freeInput = input(ra, "2", "0", residueProduct);
+  const freeDraft = await save({ ...freeInput, lineIds: freeInput.lineIds.map(line => ({ ...line, costReason: "Mercancía gratuita de fixture" })) });
+  await act(await actual(await act(freeDraft, "programar"), ["2"]), "confirmar");
+  let residueShipment = await ship(residueProduct, "3");
+  const residueLoss = await resolutionAction(await saveResolution(resolutionInput(residueShipment, "loss", "3")), "confirmarBaja", admin, { adjustmentLocationId: adjustmentA.id });
+  assert.equal((await cost(root.id, residueProduct.id)).quantity.toFixed(), "0");
+  assert.equal((await cost(root.id, residueProduct.id)).value.toFixed(), "0");
+  const lostResidue = await prisma.inventoryMovement.findFirstOrThrow({ where: { operation: { transitResolutionId: residueLoss.id } } });
+  assert.equal(lostResidue.unitCost.toFixed(12), "0.333333333333"); assert.equal(lostResidue.value.toFixed(), "1");
+  let residueRecovery = await saveResolution(resolutionInput(residueShipment, "recovery", "1", { lossId: residueLoss.id }));
+  await prisma.accessModelOverride.create({ data: { groupId: "inventory.admin", model: "inventory.operation", read: true, create: false, write: true, unlink: false } });
+  assert.equal((await resolutions.action(prisma, inventoryAdmin, { id: residueRecovery.id, revision: residueRecovery.revision, action: "confirmarRecuperacion" })).ok, false);
+  assert.equal((await readResolution(residueLoss)).recoveredQuantity, "0.000000");
+  assert.equal((await cost(root.id, residueProduct.id)).value.toFixed(), "0");
+  await prisma.accessModelOverride.delete({ where: { groupId_model: { groupId: "inventory.admin", model: "inventory.operation" } } });
+  residueRecovery = await resolutionAction(residueRecovery, "confirmarRecuperacion", inventoryAdmin);
+  for (let index = 0; index < 2; index++) await resolutionAction(await saveResolution(resolutionInput(residueShipment, "recovery", "1", { lossId: residueLoss.id })), "confirmarRecuperacion");
+  const residueRestored = await prisma.inventoryMovement.findMany({ where: { type: "recovery", operation: { transitResolution: { lossId: residueLoss.id } } }, orderBy: { posting: "asc" } });
+  assert.deepEqual(residueRestored.map(row => row.value.toFixed(12)), ["0.333333333333", "0.333333333333", "0.333333333334"]);
+  residueShipment = await receivePart(await freshTransfer(residueShipment), "3", receiver, residueProduct);
+  assert.equal(residueShipment.state, "completed"); assert.equal((await cost(root.id, residueProduct.id)).value.toFixed(), "1");
+  const zeroResShipment = await ship(zeroProduct, "1");
+  const zeroLoss = await resolutionAction(await saveResolution(resolutionInput(zeroResShipment, "loss", "1")), "confirmarBaja", admin, { adjustmentLocationId: adjustmentA.id });
+  const zeroRecovery = await resolutionAction(await saveResolution(resolutionInput(zeroResShipment, "recovery", "1", { lossId: zeroLoss.id })), "confirmarRecuperacion");
+  assert.equal((await prisma.inventoryMovement.findFirstOrThrow({ where: { operation: { transitResolutionId: zeroRecovery.id } } })).value.toFixed(), "0");
+  assert.equal((await resolutions.save(prisma, sender, resolutionInput(fractionShipment, "loss", "0.0001"))).ok, false);
+  assert.equal((await resolutions.save(prisma, sender, resolutionInput(lossShipment, "recovery", "1", { lossId: residueLoss.id }))).ok, false);
+  assert.equal((await transfers.save(prisma, sender, { ...await freshTransfer(lossShipment), lineIds: (await freshTransfer(lossShipment)).lineIds.map(row => ({ ...row, lostQuantity: "99" })) })).ok, false);
+  const protectedLine = await prisma.inventoryBranchtransferline.findFirstOrThrow({ where: { transferId: returningShipment.id } });
+  await assert.rejects(prisma.inventoryBranchtransferline.update({ where: { id: protectedLine.id }, data: { rejectedQuantity: "100" } }));
+  await assert.rejects(prisma.inventoryTransitresolution.update({ where: { id: zeroLoss.id }, data: { pendingQuantity: "100" } }));
+  console.log("✓ Full-loss exhaustion and exact final recovery residue, zero original cost, late recovery rollback, quantity steps, forged links/counters and SQL guards.");
+  await verifyQuarantineFlow();
+  await verifyReturnFlow();
+  await verifyCompletionFlow();
+  // Run after predecessor-migration rehearsals: this fixture adds real quarantine facts.
+  // One arrival, one immutable document, with exactly the quantities explicitly supplied.
+  const arrivalParams = (items: { productId: string; quantity: string }[], extra: Record<string, unknown> = {}) => ({ operationTypeId: receiveType.id, locationId: lb.internal.id, destination: "internal", items: JSON.stringify(items), ...extra });
+  const batchCosts = await prisma.inventoryValuation.findMany({ where: { productId: { in: transferBulkProducts.map(row => row.id) } }, orderBy: { productId: "asc" }, select: { productId: true, quantity: true, value: true, averageCost: true } });
+  const arrivalStarted = performance.now();
+  batchTransfer = await transferAction(batchTransfer, "recibirLlegada", receiver, arrivalParams(transferBulkProducts.map(row => ({ productId: row.id, quantity: "1" }))));
+  assert.equal(batchTransfer.state, "completed");
+  const batchDocuments = await prisma.inventoryOperation.findMany({ where: { branchTransferKey: batchTransfer.id, transferStage: "receive" } });
+  assert.equal(batchDocuments.length, 1); assert.equal(await prisma.inventoryOperationline.count({ where: { operationId: batchDocuments[0].id } }), 50);
+  assert.equal(await prisma.inventoryMovement.count({ where: { operationId: batchDocuments[0].id } }), 50);
+  assert.deepEqual(await prisma.inventoryValuation.findMany({ where: { productId: { in: transferBulkProducts.map(row => row.id) } }, orderBy: { productId: "asc" }, select: { productId: true, quantity: true, value: true, averageCost: true } }), batchCosts);
+  assert.equal(await prisma.inventoryStock.count({ where: { locationId: transit.id, productId: { in: transferBulkProducts.map(row => row.id) }, quantity: "0" } }), 50);
+  console.log(`✓ One 50-line arrival creates one receipt document and preserves matrix quantity/value/AVCO (${Math.round(performance.now() - arrivalStarted)} ms).`);
+
+  const arrivalProducts = transferBulkProducts.slice(0, 2);
+  for (const selected of arrivalProducts) await full(ra, "5", "2", admin, selected);
+  const multiInput = transferInput("3", arrivalProducts[0]);
+  let multi = await transferAction(await saveTransfer({ ...multiInput, lineIds: arrivalProducts.map(selected => ({ ...multiInput.lineIds[0], productId: selected.id, uomId: selected.uomId })) }), "programar");
+  multi = await saveTransfer({ ...multi, lineIds: multi.lineIds.map(row => ({ ...row, sendQuantity: "3" })) });
+  multi = await transferAction(multi, "enviar", sender, { decision: "create" });
+  const arrivalAttempt = (items: { productId: string; quantity: string }[], who: ModelActor = receiver, extra: Record<string, unknown> = {}) => transfers.action(prisma, who, { id: multi.id, revision: multi.revision, action: "recibirLlegada", params: arrivalParams(items, extra) });
+  const arrived = () => prisma.inventoryOperation.count({ where: { branchTransferKey: multi.id, transferStage: "receive" } });
+  const physicalSnapshot = () => prisma.inventoryStock.findMany({ where: { productId: { in: arrivalProducts.map(row => row.id) } }, orderBy: { id: "asc" } });
+  const beforeBatchArrival = await physicalSnapshot();
+  const oneEach = arrivalProducts.map(row => ({ productId: row.id, quantity: "1" }));
+  for (const [items, who, extra] of [
+    [oneEach, sender, {}], [oneEach, { ...reader, company: receiver.company }, {}],
+    [oneEach, receiver, { locationId: la.internal.id }], [oneEach, receiver, { operationTypeId: transfer.id }],
+    [[], receiver, {}], [Array.from({ length: 51 }, (_, index) => ({ productId: `fake-${index}`, quantity: "1" })), receiver, {}],
+    [[oneEach[0], oneEach[0]], receiver, {}], [[{ productId: transferProduct.id, quantity: "1" }], receiver, {}],
+    [[{ ...oneEach[0], quantity: "-1" }], receiver, {}], [[{ ...oneEach[0], quantity: "0.1" }], receiver, {}],
+    [[oneEach[0], { ...oneEach[1], quantity: "4" }], receiver, {}],
+    [oneEach.map(row => ({ ...row, quantity: "0" })), receiver, {}],
+    [oneEach, receiver, { destination: "quarantine", locationId: null, reason: "" }],
+  ] as const) assert.equal((await arrivalAttempt([...items], who, extra)).ok, false);
+  assert.deepEqual(await physicalSnapshot(), beforeBatchArrival); assert.equal(await arrived(), 0);
+
+  // Fail after one local line has been inserted: stock, counters, sequence and document must all roll back.
+  await database.query(`CREATE FUNCTION "${schema}".fail_second_arrival_line() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+    IF EXISTS (SELECT 1 FROM "${schema}".inventory_operationline WHERE operation_id = NEW.operation_id) THEN RAISE EXCEPTION 'fixture arrival line failure'; END IF;
+    RETURN NEW; END $$;
+    CREATE TRIGGER fail_second_arrival_line BEFORE INSERT ON "${schema}".inventory_operationline FOR EACH ROW EXECUTE FUNCTION "${schema}".fail_second_arrival_line();`);
+  try { assert.equal((await arrivalAttempt(oneEach)).ok, false); }
+  finally { await database.query(`DROP TRIGGER fail_second_arrival_line ON "${schema}".inventory_operationline; DROP FUNCTION "${schema}".fail_second_arrival_line();`); }
+  assert.deepEqual(await physicalSnapshot(), beforeBatchArrival); assert.equal(await arrived(), 0);
+  assert.equal((await prisma.inventoryBranchtransferline.findUniqueOrThrow({ where: { id: String(multi.lineIds[0].id) } })).receivedQuantity.toFixed(), "0");
+
+  multi = await transferAction(multi, "recibirLlegada", receiver, arrivalParams([oneEach[0], { ...oneEach[1], quantity: "0" }]));
+  assert.equal(multi.state, "transit"); assert.equal(await arrived(), 1);
+  assert.equal(multi.lineIds.find(row => row.productId === oneEach[0].productId)!.receivedQuantity, "1.000000");
+  assert.equal(multi.lineIds.find(row => row.productId === oneEach[1].productId)!.receivedQuantity, "0.000000");
+  const arrivalRace = await Promise.all([1, 2].map(() => withActor(receiver, () => arrivalAttempt(oneEach))));
+  assert.equal(arrivalRace.filter(result => result.ok).length, 1, JSON.stringify(arrivalRace));
+  const afterRace = await transfers.read(prisma, receiver, multi.id); assert.ok(afterRace.ok); multi = afterRace.values as Doc;
+  assert.equal(await arrived(), 2);
+  multi = await transferAction(multi, "recibirLlegada", receiver, arrivalParams([{ ...oneEach[0], quantity: "1" }], { destination: "quarantine", locationId: null, reason: "Llegada dañada de fixture" }));
+  const quarantineArrival = await prisma.inventoryOperation.findFirstOrThrow({ where: { branchTransferKey: multi.id, quarantineReason: "Llegada dañada de fixture" }, include: { destinationLocation: true } });
+  assert.equal(quarantineArrival.destinationLocation?.type, "quarantine"); assert.equal(await prisma.inventoryOperationline.count({ where: { operationId: quarantineArrival.id } }), 1);
+  multi = await receivePart(multi, "2", receiver, arrivalProducts[1]);
+  assert.equal(multi.state, "completed"); assert.equal(await arrived(), 4);
+  console.log("✓ Arrival validation, zero/omitted remainders, partials, full rollback, concurrent double consumption, quarantine and individual receipt compatibility.");
+  await verifyReceivingFlow();
+  }
 } finally {
   await shared?.$disconnect(); await prisma.$disconnect();
   if (created) await database.query(`DROP SCHEMA "${schema}" CASCADE`);

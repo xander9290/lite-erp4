@@ -10,6 +10,8 @@ import { actionReferenceName, type ModelActionReference } from "@/lib/orm/action
 export type FormActionTarget = { id: string; revision: string };
 /** Server execution of a named, published action (e.g. `modelAction(model, {action, id, revision})`). */
 export type FormActionRunner<TValues extends FieldValues = FieldValues> = (action: string, target: FormActionTarget, params?: Record<string, unknown>) => Promise<FormViewResult<TValues>>;
+/** Optional custom parameter UI, requested under the same action lock, before any save. */
+export type FormActionParametersRequest = (action: import("@/lib/orm/action-parameters").ClientModelAction, draft?: Record<string, unknown>, errors?: Record<string, string>) => Promise<Record<string, unknown> | null>;
 
 type FormActionsContextValue = {
   /** Model contract name (config.name for declarative forms). */
@@ -23,7 +25,7 @@ type FormActionsContextValue = {
   /** Labels of the actions the server publishes for this form, when known. */
   actions?: readonly import("@/lib/orm/action-parameters").ClientModelAction[];
   /** Optional confirmation, parameters, save and action share one lock. Resolves true on success. */
-  run: ((action: string, confirmation?: string) => Promise<boolean>) | null;
+  run: ((action: string, confirmation?: string, requestParameters?: FormActionParametersRequest) => Promise<boolean>) | null;
   /** Which action is running, for its spinner. */
   running: string | null;
 };
@@ -54,6 +56,7 @@ export type FormButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "typ
   invisible?: boolean;
   /** Optional presentation-only question, asked before parameters, saving or execution. */
   confirm?: string;
+  requestParameters?: FormActionParametersRequest;
 };
 
 /**
@@ -62,7 +65,7 @@ export type FormButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "typ
  * named action with the saved ID/revision. One lock covers both phases; a failed save
  * never runs the action, and a failed action keeps what was already saved.
  */
-export function FormButton({ action, confirm, children, variant = "primary", invisible = false, disabled, className = "", ...props }: FormButtonProps) {
+export function FormButton({ action, confirm, requestParameters, children, variant = "primary", invisible = false, disabled, className = "", ...props }: FormButtonProps) {
   const { model, locked, readOnly, actions, run, running } = useFormActions("FormButton");
   const name = actionReferenceName(action, model);
   const published = name ? actions?.find(item => item.name === name) : undefined;
@@ -70,7 +73,7 @@ export function FormButton({ action, confirm, children, variant = "primary", inv
   const label = children ?? published.label;
   return <button {...props} type="button" disabled={disabled || locked}
     className={`btn btn-sm ${variant === "primary" ? "btn-primary" : "btn-soft"} gap-1.5 ${className}`}
-    onClick={() => { void run(name, confirm); }}>
+    onClick={() => { void run(name, confirm, requestParameters); }}>
     {running === name && <span className="loading loading-spinner loading-xs" aria-hidden="true" />}
     {label}
   </button>;

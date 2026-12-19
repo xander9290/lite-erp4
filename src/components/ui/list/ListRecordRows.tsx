@@ -24,7 +24,7 @@ export default function ListRecordRows({ data, displayColumns, selectedIds, busy
                   onChange={() => toggle(record.id)} /></td>
                 {displayColumns.map((column, index) => {
                   const text = renderCell?.(record, column) ?? <ListCellValue record={record} column={column} />;
-                  return <td key={column.field} className={`max-w-sm ${column.widget === "partner" ? "min-w-48" : ""} px-4 py-2 whitespace-normal wrap-anywhere ${alignmentClasses[columnAlignment(column)]} ${index === 0 ? "font-medium text-base-content" : "text-base-content/65"}`}>
+                  return <td key={column.field} className={`max-w-sm ${column.widget === "partner" ? "min-w-48" : ""} px-4 py-2 whitespace-normal wrap-anywhere ${alignmentClasses[columnAlignment(column)]} text-base-content`}>
                     {index === 0 || column.widget === "partner" || column.widget === "image" ? canNavigate ? <Link href={href} className="inline-block max-w-full rounded-sm text-left hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary">{text}</Link> : <button type="button" className="max-w-full cursor-pointer rounded-sm text-left hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary" onClick={event => openRecord(record, event.currentTarget)}>{text}</button> : text}
                   </td>;
                 })}

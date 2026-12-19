@@ -5,7 +5,6 @@ import { actorCompany } from "@/lib/company/context";
 import { authorizeModel, authorizeModelEntry, readActorElementPolicies } from "@/lib/access/engine";
 import type { Prisma } from "@/generated/prisma/client";
 import { AccessError } from "@/lib/auth/policy";
-
 export async function transferRoutingOptions() {
   try {
     const actor = await requireUser();

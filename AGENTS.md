@@ -14,6 +14,27 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Continuidad entre agentes y máquinas
 
+- Redis (2026-12-12): el usuario pide recomendarlo proactivamente cuando una
+  necesidad concreta del ERP lo justifique, por ejemplo caché con beneficio medido,
+  colas de trabajos o coordinación de sesiones/límites entre varias instancias.
+  Explicar el problema observado, las alternativas y el costo operativo antes de
+  proponer su incorporación. No instalarlo por anticipación ni sustituir PostgreSQL
+  como fuente oficial de existencias y movimientos. Es un criterio de seguimiento
+  del proyecto, sin automatización periódica ni implementación solicitada ahora.
+
+- Trabajo de frontend (2026-12-12): por decisión del usuario, el agente implementa
+  los cambios y el usuario realiza las pruebas y comprobaciones en el navegador
+  para reducir uso y tokens. No abrir/controlar el navegador ni repetir pruebas
+  visuales salvo petición expresa. Limitar verificaciones automáticas al mínimo
+  estático necesario; no ejecutar por rutina builds o regresiones completas por
+  ajustes visuales. No dar por comprobado manualmente un cambio hasta que el
+  usuario lo confirme. Esto no modifica las verificaciones necesarias de negocio,
+  integridad o migraciones cuando el cambio también afecte al backend.
+  Comandos: el agente ejecuta los necesarios, incluidas verificaciones puntuales
+  e iniciar/reiniciar dev cuando corresponda al trabajo. Migraciones, commit,
+  push y producción conservan la autorización separada acordada. El usuario
+  confirmó también esta distribución de trabajo el 2026-12-12.
+
 - Delegación vigente (2026-12-06): el usuario encarga al agente completar los
   pendientes del inventario básico; ya no requiere ejercicios manuales campo por
   campo en este módulo. La tutoría del framework se retomará al crear un módulo
@@ -42,24 +63,228 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Al comenzar, leer este archivo, el [README](README.md) y [el estado del proyecto](docs/estado-proyecto.md); seguir las guías relevantes y contrastar la documentación con el estado de Git y el código antes de asumir qué está implementado. Resumir brevemente lo entendido, las dudas y el siguiente paso al retomar una tarea.
 - Mantener aquí las reglas y decisiones duraderas; registrar el avance actual, verificaciones, pendientes y siguiente paso en `docs/estado-proyecto.md`. Las explicaciones técnicas corresponden a sus guías en `docs/`. Enlazar en lugar de duplicar y corregir indicaciones obsoletas al detectarlas.
+- Tamaño de continuidad (2026-12-17): mantener `docs/estado-proyecto.md` por debajo
+  de 32 KiB, sólo con estado vigente, pendientes y punto de retoma. Conservar el
+  detalle anterior en `docs/estado-proyecto-historial/`, con índice y partes de
+  menos de 128 KiB. Ajustar enlaces relativos/al ancla al trasladar secciones;
+  no borrar evidencia ni volver a acumular el historial completo en el resumen.
+  Esta estructura evita el límite de lectura completa de 512.000 bytes de algunos
+  agentes; pedir menos líneas no evita ese límite por archivo.
 - Al terminar cada tarea, actualizar los documentos afectados y el estado de continuidad cuando cambie el avance. Distinguir código existente, comportamiento comprobado, comprobaciones históricas y propuestas; incluir fecha, alcance de las verificaciones y limitaciones. Registrar oportunidades de simplificación con motivo y criterio de aceptación. No convertir el estado en una transcripción del chat ni guardar secretos o datos personales.
 - La continuidad entre máquinas depende de compartir código y documentación mediante Git. No asumir que procesos locales, dependencias, configuración privada, base de datos o pruebas ejecutadas en otra máquina están disponibles o vigentes en la actual. Commit, push y pull se realizan cuando el usuario los autorice; esta pauta no los ejecuta automáticamente.
 
 ## Cajón de aplicaciones
 
-- Recepción de traslados (2026-12-09): dejar pendiente el pulido para recibir
-  varias líneas en una sola confirmación y generar un documento por llegada,
-  conservando parciales/remanentes y la alternativa individual. Hoy se recibe un
-  producto por acción. Registrar solamente, sin implementar por esta decisión.
-  Alcance y aceptación en [operaciones](docs/ideas/operaciones-inventario.md#pendiente-recepción-de-varias-líneas-por-documento-2026-12-09).
+- Reabastecimiento → Crear solicitud (2026-12-18): cobertura por sucursal
+  receptora/almacén/producto, entre todas las abastecedoras. Solicitada cubre lo
+  solicitado; Autorizada/En atención cubren autorizado menos cerrado menos enviado.
+  Lo enviado ya participa en tránsito; no descontarlo otra vez. Borradores no
+  cubren: continuar el existente sin sobrescribirlo. Rechazada/Cancelada/Completada
+  no cubren. Mostrar sugerido, cubierto y faltante, conservando la fórmula física.
+  Crear solicitud revalida regla guardada y cobertura en Serializable bajo lock
+  de regla; prepara un único borrador por el faltante, con abastecedora elegida,
+  sin solicitarlo ni reservar/mover stock. Conflictos de serialización reintentan
+  hasta tres intentos completos; doble clic/usuarios concurrentes reutilizan el
+  borrador. Solicitudes manuales adicionales siguen permitidas. NoRead o registros
+  ocultos impiden totales incompletos; creación conserva permisos de solicitud y
+  líneas. Sin SQL nuevo. Contrato y verificaciones en
+  [reabastecimiento](docs/ideas/reabastecimiento-inventario.md).
 
-- Solicitudes de traspaso (2026-12-09): dejar como pendiente, sin implementar aún,
-  el inicio de solicitud por la sucursal receptora hacia la abastecedora/matriz/CEDIS.
-  Visibilidad de solicitud, traslado y documentos vinculados sólo para las dos
-  sucursales participantes, según sucursal activa y permisos; compartir matriz no
-  concede visibilidad a terceras. No revelar existencia mediante contadores,
-  búsquedas, auditoría ni enlaces directos. Flujo y criterios por concretar en
-  [operaciones](docs/ideas/operaciones-inventario.md#pendiente-solicitudes-de-traspaso-iniciadas-por-el-receptor-2026-12-09).
+- Reabastecimiento (2026-12-14): reglas por producto físico/almacén, únicas incluso
+  inactivas; mínimo ≥ 0, máximo > mínimo y pasos de UdM exactos. Disponible interno
+  + remanente recibible de traslados enviados hacia ese almacén; excluir Recepción,
+  cuarentena, planes aún sin enviar y salidas programadas. Al llegar o bajar del
+  mínimo, sugerir hasta máximo, sin reservas ni creación automática de documentos.
+  Admin configura; Auxiliar consulta; aislamiento por sucursal incluso superusuario,
+  NoRead y totales incompletos rechazados. Abastecimiento Compra o Traslado desde
+  otro almacén de la sucursal; conexión explícita con Crear solicitud implementada el 2026-12-18,
+  sin ampliar catálogo de almacenes ni generar documentos automáticamente. Consulta de formulario sobre regla guardada,
+  con actualización explícita. SQL preparado requiere aprobación separada; estado
+  vigente por máquina en docs/estado-proyecto.md. Política y límites en
+  [reabastecimiento](docs/ideas/reabastecimiento-inventario.md).
+
+- Folios de Inventario (2026-12-13): nuevos documentos usan código de sucursal/
+  código de almacén/tipo-consecutivo, con INV/TRF/DEV/RES/VAL y SOL para solicitudes, seis dígitos mínimos,
+  sin reinicio, contador independiente por prefijo y modelo/campo. Conservar todos
+  los folios existentes; asignación al crear, inmutable ante cambios posteriores.
+  Inventario resuelve códigos mediante env autorizado; documentos automáticos usan
+  el mismo mecanismo. TRF emisor; RES de quien prepara; DEV/VAL del origen; INV del
+  documento local. Nuevo hook opt-in sequenceScope del framework, sólo servidor y
+  env de lectura, sin series implícitas para otros módulos. No cambia ModelSequence
+  ni requiere SQL. Códigos reutilizados continúan su serie. Contrato y comprobaciones
+  en docs/folios-secuencias.md, Inventario y docs/estado-proyecto.md.
+
+- Menú de Inventario (2026-12-12): cuatro grupos, en orden Operaciones, Consultas,
+  Valoración y Configuración. Documentos de inventario sustituye el rótulo plano
+  Operaciones, y Traslados entre sucursales sustituye Entre sucursales. Conserva
+  IDs de enlaces y permisos; Almacenes corrige el rótulo anterior. Inicio en
+  Existencias mediante `defaultMenuId: "stock-list"`, sin cambiar orden visual.
+  Opción general validada contra enlaces declarados; sólo se elige entre los
+  visibles/autorizados y conserva fallback al primero o mensaje sin menús.
+  Contrato en docs/desarrollo-aplicaciones.md; comprobación en continuidad.
+
+- Cierre del alcance básico (2026-12-12): el usuario delega terminar el bloque
+  operativo pendiente para después afinar Inventario. Incluye activar las dos
+  migraciones de devoluciones ya presentadas, bajas/recuperaciones de cuarentena
+  y correcciones sólo de valor. No amplía a mejoras expresamente diferidas,
+  valoración avanzada, cargas masivas, tutoría, commit/push ni producción.
+  Migraciones nuevas conservan revisión/aprobación separada antes de aplicar.
+  Stock agotado: decisión explícita de documentar la corrección monetaria vinculada
+  fuera del inventario, manteniendo valor/AVCO cero, sin recálculo retroactivo ni
+  asientos. Con stock, una diferencia total explícita modifica el valor vigente
+  y AVCO sin tocar físico ni movimientos originales; nunca deja valor negativo.
+  Auxiliar prepara y Administrador confirma. Baja al AVCO vigente, recuperación
+  ligada al movimiento de baja al costo original y residuo final, exige presencia
+  física comprobada y permanece en cuarentena hasta liberación independiente.
+  Código y migraciones aplicados con aprobación en desarrollo Mac: 134 al día,
+  diff vacío y servidor reiniciado; formularios revisados sin guardar operaciones
+  reales, regresión completa en esquemas temporales. No asumir otras bases.
+  Activación/verificaciones y límites en continuidad.
+
+- Devoluciones vinculadas (2026-12-12): cliente siempre ingresa a cuarentena;
+  Auxiliar prepara y sólo Administrador confirma, según decisión explícita del
+  usuario. Liberación posterior independiente. StockReturn (DEV-) vincula un
+  movimiento ordinario de compra/entrega de la sucursal y genera un INV inmutable;
+  una cantidad parcial por documento, acumulado limitado al original bajo lock
+  de matriz/producto y Serializable. Cliente recupera costo histórico, con residuo
+  del valor original en la última parcial; proveedor sale al AVCO vigente desde
+  interna/cuarentena del almacén original, con disponibilidad y consumo de valor
+  restante al agotar matriz. Administrador confirma ambas clases; sin abonos,
+  reembolsos ni asientos. Sus dos migraciones aplicadas con autorización en Mac
+  el 2026-12-12: 132 al día y diff vacío antes del incremento de cierre. No asumir
+  otras bases. Casos sin original siguen pendientes; bajas/recuperaciones y
+  correcciones en el bloque anterior. Contrato y verificación en continuidad.
+
+- Cuarentena (2026-12-11): ingreso desde stock y recepción de compra/traslado,
+  separación de disponible y liberación parcial por Administrador implementados
+  en código; sus dos migraciones aplicadas con autorización en desarrollo Mac el
+  2026-12-11: 130 al día y diff Prisma vacío; recorrido manual confirmado por el
+  usuario el 2026-12-12, sin asumir otras bases. Location.quarantine única por almacén, incluidas inactivas; alta
+  sólo al primer ingreso autorizado, mediante servicio/permisos y misma transacción.
+  Inactiva exige reactivación explícita, identidad protegida. Operation usa clases
+  quarantine/release: Borrador→Confirmado completo, sin Programado/backorder;
+  Auxiliar ingresa y Administrador libera con motivo y cantidades explícitas.
+  Compra clasifica cada línea como apta/cuarentena; dos líneas del mismo producto
+  permiten 8+2 recibidas sin pendiente ficticio. Traslado conserva recepción por
+  producto, con acción adicional Recibir en cuarentena. No se habilitan entregas,
+  traslados ordinarios, aperturas ni conteos desde/hacia cuarentena para eludir
+  revisión. Conserva cantidad/valor/AVCO de matriz; físico cambia versiones de
+  conteos. Stock distingue físico, apto, cuarentena y pronóstico disponible;
+  proyecciones virtuales exactas de servidor, sin otro saldo persistido. Llegadas
+  planificadas a cuarentena no suman Stock.incoming de una ubicación no confirmada.
+  Devoluciones vinculadas implementadas según el apartado anterior; baja
+  definitiva y valoración avanzada siguen pendientes. Contrato y activación por
+  máquina en Inventario y continuidad.
+
+- Resoluciones de tránsito (2026-12-10): pérdidas/recuperaciones y rechazo/retorno
+  implementados; ambas migraciones constan aplicadas en desarrollo Mac según
+  consulta de sólo lectura posterior al «listo» del usuario: 128 sin pendientes.
+  No asumir otras bases ni dar por comprobada la interfaz por ese registro.
+  TransitResolution comparte sólo hechos operativos entre las dos participantes;
+  borradores/cancelados sólo para quien prepara y costos sólo en documentos locales.
+  Origen prepara bajas/recuperaciones, su Administrador confirma; destino rechaza
+  con motivo y fecha propia, origen reprograma/recibe retornos parciales. Rechazo no
+  cambia físico/valor. Remanentes recibibles y de cada retorno son excluyentes;
+  pérdida al AVCO vigente y recuperación contra cantidad/valor originales, con
+  consumo de residuo en la última parcial y recálculo AVCO. Recuperar reabre el
+  traslado/retorno si corresponde. Por regresar se proyecta por almacén original,
+  sin Stock.incoming en una ubicación no confirmada. Locks de matriz/producto,
+  coordinador y saldos bajo Serializable; documentos INV locales inmutables.
+  No aplicar SQL al ERP por la autorización de implementación: revisión y
+  autorización separadas. Uso, pruebas y activación en docs/estado-proyecto.md y
+  docs/ideas/operaciones-inventario.md. Cuarentena implementada en código el
+  2026-12-11 según el apartado anterior; devoluciones posteriores a recibir y
+  correcciones de valoración siguen pendientes.
+
+- Reglas de almacenamiento (2026-12-13): el usuario sustituye la propuesta de
+  entrada directa por dos pasos: todo ingreso ordinario a Recepción y luego
+  Enviar a ubicación desde el INV confirmado, después de capturar lo realmente
+  recibido. Reglas en Configuración de Inventario, por almacén/sucursal, producto
+  o categoría exclusiva; prioridad producto → categoría más cercana.
+  El nombre se genera desde almacén, producto/categoría y destino al cambiar
+  referencias y guardar, sin captura manual; conserva límite de 120 caracteres,
+  abreviando etiquetas largas, sin modificar snapshots históricos ni renombrar
+  registros masivamente. Contrato detallado en la guía de Inventario.
+  Sin regla permanece en Recepción; destino inválido bloquea, sin sustitución silenciosa.
+  Destino inicial Interno activo del mismo almacén, nunca Agrupación/Cuarentena.
+  Administrador configura; Auxiliar/Administrador ejecutan. Un INV de acomodo por
+  acción con movimientos a varios destinos, vínculo y copia de regla, hasta 50
+  líneas, sin backorders/pronóstico ni duplicar pendientes. Aplicaciones físicas
+  descuentan también salidas manuales de Recepción; orden de entrada, con preferencia
+  por original de devolución o recepción elegida, sin cambiar AVCO. Reconstrucción
+  de aplicaciones antiguas bajo locks sin reescribir historia. Migración aplicada
+  con aprobación separada en desarrollo Mac el 2026-12-13: 140 al día, diff vacío
+  y guardas comprobadas; no asumir otras máquinas. Capacidad/desbordamiento,
+  reparto manual, mínimos/máximos
+  y reabastecimiento siguen diferidos. Contrato y alcance de activación/pruebas en
+  docs/ideas/operaciones-inventario.md y docs/estado-proyecto.md.
+
+- Jerarquía de ubicaciones (2026-12-12): parentId opcional (Ubicación principal),
+  padre de tipo Agrupación, mismo almacén/sucursal y máximo cuatro niveles contando
+  raíz. Sin ciclos; validar también profundidad de descendientes al mover ramas.
+  Agrupación exige almacén y no admite saldos, operaciones, tipos de operación ni
+  movimientos propios; internas/Recepción/Cuarentena son hojas operativas. Nuevas
+  asignaciones requieren padre activo; conservar padre inactivo permite editar,
+  sin cascada de estados ni bloqueo de hijos activos. Reubicar dentro del almacén
+  no mueve stock ni reescribe valoración/historial; ubicaciones anteriores quedan
+  raíces, sin conversión automática de Existencias. Eliminación con hijos bloqueada.
+  Mostrar ruta completa; consulta por almacén/rama con resumen por producto y detalle
+  de hojas, cantidades exactas sin duplicar ni sumar unidades distintas, sin costos.
+  Respetar permisos de modelos/campos/registros antes de contar o sumar. Conserva
+  disponibilidad según tipo, independiente de sus ancestros. Migraciones nuevas
+  aplicadas con aprobación separada en desarrollo Mac el 2026-12-12: 139 al día,
+  diff Prisma vacío y guardas comprobadas; no asumir otras máquinas. Activación
+  y alcance en docs/estado-proyecto.md.
+
+- Recepción obligatoria (2026-12-12): política aprobada por el usuario que
+  sustituye entradas directas a Existencias y selección apto/cuarentena al recibir.
+  Nuevo tipo de ubicación receiving (Recepción), físico y valorado, siempre no
+  disponible para vender/consumir; sin check configurable. Una por almacén,
+  incluidas inactivas, con almacén obligatorio. Se crea manualmente: el ERP no la
+  crea ni convierte stock histórico. Compras y entradas de otros almacenes/
+  sucursales exigen Recepción activa en destino al programar/ejecutar; si falta,
+  bloquear con «El almacén destino debe tener una ubicación de recepción activa.»
+  Traslados dentro del mismo almacén respetan destino: revisar de Recepción a
+  interna habilita disponibilidad; a Cuarentena conserva bloqueo y exige motivo.
+  Auxiliar/Administrador operan según permisos vigentes; liberar Cuarentena sigue
+  siendo sólo Administrador. No permitir salida comercial/otro almacén desde
+  Recepción sin revisión. Conteos de Recepción e invalidez por cambios físicos
+  conservan las reglas de conteos. Aperturas/conteos no son entradas comerciales;
+  devoluciones de cliente y recuperaciones de bajas conservan Cuarentena; proveedor
+  puede devolver desde Recepción. Retornos de traslados ingresan a Recepción origen.
+  Cantidad/valor/AVCO de matriz no cambian al acomodar; compra valora una vez al recibir.
+
+- Recibir traslados (2026-12-12): una acción Recibir, con confirmación explícita de
+  todo lo pendiente recibible (excluye rechazo/pérdida), hasta 50 productos y un INV.
+  Registrar diferencias abre sólo cantidades vacías; cero/omitido conserva tránsito.
+  Sin elegir tipo, ubicación ni cuarentena en recepción. El motor genera/reutiliza
+  el tipo técnico local ERP-RCV bajo locks, servicios/permisos e historial; no
+  confundirlo con ubicación (ésta se exige y nunca se aprovisiona automáticamente).
+  El tipo reservado conserva identidad; inactivo exige reactivación explícita.
+  La preferencia anterior transferReceiptTypeId ya está aplicada (135 migraciones
+  verificadas en Mac) y se conserva oculta por compatibilidad, sin uso ni nuevas
+  asignaciones. No retirar ni modificar su migración aplicada. Nuevas migraciones
+  20261212160000_inventory_receiving_type y 20261212160100_inventory_receiving_policy
+  comprobadas como aplicadas en desarrollo Mac al retomar (137 migraciones);
+  no asumir activación en otras máquinas ni atribuir aceptación visual a esa consulta.
+  Alcance y pruebas vigentes en continuidad y docs/ideas/operaciones-inventario.md.
+
+- Solicitudes de traspaso (2026-12-16): implementadas y activadas en desarrollo
+  Mac con autorización SQL separada del usuario; sustituyen el pendiente registrado el 2026-12-09. Receptor prepara
+  Borrador y solicita; sólo Admin abastecedor autoriza cantidades o rechaza con
+  motivo. Auxiliar/Admin abastecedor genera TRF vinculados parciales, sin reservas
+  ni movimientos hasta el flujo ordinario de envío. Administrador participante
+  cierra sólo autorizado sin asignar con motivo; receptor cancela antes de autorizar.
+  Asignaciones no se duplican con backorders; cancelar TRF no enviado libera cantidad.
+  Estado/computación de hechos derivados y auditados; recuperación puede reabrir
+  atención hasta recibirla. Solicitado/autorizado confirmados inmutables.
+  Dos sucursales hermanas participantes exclusivamente, incluidos superusuarios;
+  borrador y cancelación sin solicitar privados del receptor, fecha de solicitud
+  del servidor. No ampliar catálogos, stock ni documentos locales. Owner One2many
+  hereda reglas no evitables también para superusuarios en todas las operaciones.
+  Folio receptor/almacén/SOL-, hasta 50 productos únicos. Migración aplicada sólo en
+  desarrollo Mac; no asumir otras bases. Activación por máquina en continuidad. Política y límites
+  en [solicitudes](docs/ideas/solicitudes-traspaso.md).
 
 - Conteos físicos (2026-12-07): clase count en Operation/OperationType/Movement,
   con Borrador→En conteo→Confirmado o Cancelado. Auxiliar/Administrador preparan,
@@ -100,7 +325,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   desarrollo Mac; ver docs/estado-proyecto.md. No asumir activación en otras bases.
 
 - Inventario (2026-12-06): primer flujo ordinario implementado: compra proveedor→
-  interna, entrega interna→cliente y traslado entre internas de la misma sucursal,
+  Recepción (actualizada el 2026-12-12), entrega interna→cliente y traslado entre internas de la misma sucursal,
   incluso entre almacenes. Operation/Operationline, Stock, Valuation y Movement;
   transacción Serializable, sin reservas ni stock físico negativo. Programado
   aporta pronóstico (actual + entradas − salidas); no garantiza disponibilidad.
@@ -118,17 +343,22 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   OperationType con documentos conserva empresa/almacén; copias de clase/política
   no cambian al editar el catálogo. Warehouse sigue creando Existencias incluso
   inactivo. No asignar grupos ni sucursales automáticamente.
-  Envío/recepción entre sucursales implementados el 2026-12-09, sin activar todavía:
+  Envío/recepción entre sucursales implementados el 2026-12-09:
   BranchTransfer/BranchTransferLine, tránsito único por emisora (incluidas inactivas),
   remanentes por traslado, parciales con pendiente atómico y documentos locales
   inmutables. Sólo la proyección del coordinador es compartida entre participantes;
   no ampliar reglas de catálogos/saldos ni asignar sucursales automáticamente.
   Por llegar se conserva por almacén en las líneas del coordinador, sin asignar
   Stock.incoming a una ubicación antes de recibir. Hasta 50 productos por traslado;
-  recepción actual de un producto por acción, repetible/parcial. Dos migraciones
-  preparadas, pendientes de aprobación separada y aplicación. Pérdidas/recuperaciones,
-  rechazo/retorno, cuarentena, devoluciones vinculadas y correcciones de valoración
-  siguen pendientes. Conteos activados en Mac según la sección anterior; registro
+  recepción individual y por llegada, repetible/parcial (ampliada el 2026-12-12). Dos migraciones
+  registradas como aplicadas en desarrollo Windows el 2026-12-09, con ejercicio
+  manual de envío de 10 y recepciones de 8 + 2 confirmado por el usuario. Activación
+  en Mac no verificada en la retoma del 2026-12-10; no aplicar ni asumir pendientes
+  sin consultar el estado local y obtener aprobación del SQL que corresponda.
+  Pérdidas/recuperaciones y rechazo/retorno implementados el 2026-12-10 según el
+  alcance anterior; cuarentena implementada en código el 2026-12-11, con activación
+  pendiente; siguen devoluciones vinculadas y correcciones de valoración.
+  Conteos activados en Mac según la sección anterior; registro
   de migraciones consultado en Windows en continuidad. Diseño de envío/recepción: ver
   [operaciones](docs/ideas/operaciones-inventario.md#diseño-de-traslados-entre-sucursales-2026-12-08).
   Deterioro/VNR,
@@ -244,7 +474,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   estable, con excepciones positivas en AccessMenuHidden. Sin configurar conserva
   navegación actual; contenedores vacíos desaparecen; admin conserva bypass.
   Sólo presentación: no bloquea URL, CRUD ni relaciones, ni modifica el cajón.
-  Raíz de módulos elige primer enlace visible/autorizado; sin enlaces muestra
+  Raíz de módulos elige defaultMenuId visible/autorizado si se declara, o el
+  primer enlace visible/autorizado; sin enlaces muestra
   mensaje. Los menús comparten metadata sin React con el manifest.
   Migración aditiva 20261121233000_group_menu_visibility aplicada con aprobación
   en desarrollo Mac el 2026-11-21; no asumir otras máquinas/producción. Contrato
@@ -305,6 +536,86 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Preferencias de diseño de formularios
 
+- Estados como stepper (2026-12-13): aplicar a FieldSelect widget=statebar el
+  estilo inspirado en Versa, horizontal, círculos numerados conectados y etiqueta
+  debajo; actual resaltado, resto neutral, sin inferir pasos completados ni poner
+  checks por posición (Cancelado puede ser una rama). Usa la paleta activa de
+  Litera/Spacelab/Versa claro/oscuro. Mantener readonly por defecto, radios/teclado sólo
+  con readOnly=false, tipos de valor/disabled, etiqueta sr-only y aria-current.
+  Etiquetas completas con salto y scroll horizontal interno; composición de
+  FormHeader intacta. El componente es independiente de la plantilla Versa y no
+  cambia transiciones.
+  Contrato en src/components/ui/form/FormView.md; demo /sample#field-select-statebar.
+
+- Catálogo de apariencias (2026-12-13): Ajustes → Apariencia lista Litera, Spacelab,
+  Versa, Darkly, Superhero, Flatly, Cyborg y Zephyr,
+  con previsualización, aplicación y modo claro/oscuro. Litera predeterminada;
+  selección de plantilla por usuario en localStorage del navegador, sin SQL ni
+  aplicación global a otros usuarios/equipos. Almacenamiento bloqueado: aplicar en
+  memoria e informar. User.darkMode mantiene persistencia de cuenta/servicio actual.
+  UserTheme aplica la combinación a html y contenedor sin remontar formularios;
+  catálogo cerrado, fallback Litera, sin CSS remoto. Mantener acceso admin de Ajustes.
+  IDs corporate/dark, spacelab/spacelab-dark, versa/versa-dark, darkly, superhero
+  y flatly/flatly-dark, cyborg-light/cyborg, zephyr/zephyr-dark;
+  variantes adaptadas al ERP. Versa usa superficies monocromáticas sin degradados;
+  Darkly y Superhero sólo admiten oscuro: fijan modo efectivo y deshabilitan toggle sin modificar
+  User.darkMode; al salir restaura el modo preferido. Se retira darkly-light.
+  Superhero usa azul nocturno/naranja y radios rectos; sin variante clara inventada.
+  Zephyr (2026-12-18) transforma también cabecera, fondo, cajón, tablas y formularios
+  mediante src/app/zephyr.css, aislada con @scope y anclas data-slot; no filtrar sus
+  reglas a otras plantillas/vistas previas ni cambiar densidad o One2many compacto.
+  Otras plantillas conservan ambos modos. Tokens de
+  radios/degradados conservan densidad y controles. Guía en docs/apariencia-litera.md.
+
+- Apariencia Litera (2026-12-13): el usuario aprueba aplicar al ERP la demostración
+  /sample/litera. Conservar DaisyUI/Tailwind y usar temas propios bajo los IDs
+  corporate/dark existentes, sin cambiar User.darkMode. Colores, botones, tablas,
+  badges/pestañas y Fields comparten la apariencia; controles de borde completo,
+  foco visible y errores, grupos transparentes sin sombra. Conserva densidades,
+  tamaños explícitos y One2many compacto con borde de celda oculto en reposo.
+  No aplicar serif a todas las ayudas ni importar Bootstrap/fuentes remotas.
+  Paletas en globals.css, componentes comunes en litera.css y field.styles.ts.
+  Contrato y revisión visual en docs/apariencia-litera.md y docs/estado-proyecto.md.
+
+- Barras de estado (2026-12-12): FieldSelect widget="statebar" no muestra label
+  visible (Estado u otros), ni reserva su espacio. Conservar nombre accesible
+  mediante etiqueta sr-only y aria-labelledby; selects normales no cambian.
+
+- Distribución información/captura (2026-12-12): convención acordada, campos
+  destinados a captura a la izquierda e información de consulta a la derecha. La
+  posición se declara por función del campo, no se deduce de readOnly/disabled,
+  permisos efectivos ni inspección del DOM. Si un permiso vuelve readonly un
+  campo de captura, conserva su posición; tampoco reclasificarlo automáticamente
+  al cerrar/programar el documento. Preservar visibilidad por flujo/estado y
+  permisos. Título de registro por encima de los grupos, a todo el ancho, con
+  FieldText widget="header" cuando existe name Text. Este widget sólo muestra
+  texto: si name es capturable, conservar también su entrada en el grupo de
+  captura para permitir alta y edición; el título refleja el mismo valor RHF.
+  Líneas a todo el ancho debajo. Aplicado a los formularios de
+  captura de Inventario, incluidos sus catálogos; los catálogos sin información
+  derivada conservan sólo captura a la izquierda. Excepción acordada: Tipos de
+  operación reparte captura en Datos generales (Nombre, código, empresa, almacén
+  y activo) y Configuración del flujo (clase, política, origen y destino), para
+  reducir altura; no depende de permisos. Las consultas puras sin name
+  Text conservan su presentación informativa. No migrar otros módulos automáticamente.
+
+- Columnas de traslado entre sucursales (2026-12-12): Borrador muestra Producto,
+  UdM y Cantidad prevista; Programado añade A enviar; En tránsito/Completado
+  muestran Producto, UdM, Enviado, Recibido y Pendiente de recibir. Cancelado
+  conserva las tres iniciales readonly. Prevista original, tránsito total,
+  demanda retirada, rechazos, retornos y pérdidas/recuperaciones se consultan
+  por línea en el desplegable readonly Seguimiento e incidencias tras el envío
+  o al cancelar. No montar otro FieldOne2many sobre el mismo arreglo; conservar
+  valores RHF, permisos y enlaces a documentos de resolución.
+
+- Líneas de Inventario (2026-12-12): OperationForm y BranchTransferForm presentan
+  Productos con Notebook/NotebookPage y FieldOne2many sin label visible, como
+  Correos adicionales de Directorio. No envolver esa tabla en otro FormGroup ni
+  repetir el título. Mantener aria-label Productos y etiquetas accesibles en
+  controles renderizados a medida; Producto y Cantidad a ejecutar no llevan
+  label visible dentro de la celda. Sin cambiar el componente global, columnas,
+  densidad general, RHF, permisos ni reglas de captura.
+
 - Densidad de formularios (2026-11-24): ModelForm/FormView/FormLayout admiten
   density="normal" (default) o "compact". Compact: inputs/selects 32px, fuente
   habitual 14px, gap de composición 8px, label block 4px y FormGroup padding 12px.
@@ -340,7 +651,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   Usar padding izquierdo estándar; conservar búsqueda, sugerencias, teclado,
   limpieza y flecha de apertura del modal.
 
-- FieldOne2many usa filas compactas en disposición de tabla (2026-11-19): padding vertical de 2px por lado, encabezados de 8px, inputs/selects de 32px con text-sm; conservar padding lateral y la disposición apilada. Nunca usar `table!` (vuelve !important el padding de daisyUI): `@3xl/o2m:[display:table]!`. Los inputs/selects de las celdas no muestran línea inferior en reposo; sí al hover, foco y en rojo con error. Contrato en src/components/ui/form/FieldOne2many.md.
+- FieldOne2many usa filas compactas en disposición de tabla (2026-11-19): padding vertical de 2px por lado, encabezados de 8px, inputs/selects de 32px con text-sm; conservar padding lateral y la disposición apilada. Nunca usar `table!` (vuelve !important el padding de daisyUI): `@3xl/o2m:[display:table]!`. Los inputs/selects de las celdas no muestran borde en reposo; sí al hover, foco y en rojo con error (contorno Litera desde 2026-12-13). Contrato en src/components/ui/form/FieldOne2many.md.
 
 - ModelExtensions inserta vistas personalizadas de extensión mediante Fragment, sin FormGroup ni legend impuestos; la vista elige grupos, Stack, Notebook y demás composición. Sólo las extensiones sin vista personalizada mantienen el FormGroup automático por módulo. Compartir RHF/guardado/locks del padre; no montar otro formulario.
 
@@ -460,7 +771,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Acciones con parámetros (2026-11-17): `@action({label,params:{nota:Fields.Text(...)}})` deriva esquema estricto y metadatos; tipo ActionParams<typeof params>. Nuevas firmas `(record,params,context)` y antiguas `(record,context)` intactas. FormButton/ModelForm abren ActionParametersDialog con RHF separado, antes de guardar; cancelar no escribe. Confirmar: guardar si nuevo/dirty y ejecutar con ID/revisión persistidos bajo un lock. Servidor revalida actor/write/reglas/grupos/revisión y parámetros/referencias antes del método; patch por el pipeline habitual. ActionParameterError/parameterErrors separados de fieldErrors; reintento conserva argumentos en memoria de la instancia, sin persistencia ni reintentos automáticos de acciones. Escalares/Many2one a destinos declarativos registrados (depends); sin User nativo, uploads, arrays, virtuales, sequence ni defaults de función. Máximo 8 parámetros/16.000 caracteres JSON; sin transiciones Kanban con params. No requiere SQL por sí mismo. [Contrato](docs/acciones-parametros.md), demo /sample#action-parameters e integración temporal test:action-parameters:integration.
 
-- Folios (2026-11-17): Text admite `sequence:{prefix,padding,reset:"none"|"year"}`; servidor asigna al crear, obligatorio/unique, default vacío y placeholder Nuevo. Desde 2026-11-18 sequence no impone readOnly ni bloquea consultas: el folio permite búsqueda/filtro/orden; los campos con secuencia usan FieldText widget="header" en formularios, sin input editable; ModelForm y nuevos eject:view lo eligen por convención. FieldText conserva readOnly explícito para otras presentaciones. Servidor conserva el rechazo de cambios manuales. `formSchema`/fieldInputSchema admiten borrador vacío; schema persistido estricto. Contador central ModelSequence con BIGINT/clave modelo.campo+período y hash de formato, en la transacción Serializable del registro. Crear acepta sólo vacío/omitido; editar/hooks/actions conservan el folio. Hasta cinco intentos sólo de altas con secuencia abortadas con P2034; nunca red/commit desconocido ni efectos externos en hooks. Año UTC y reset anual exige {year}; no reservar desde onchange. No sequence nuevo en extensiones/bindings legacy ni asignación al confirmar, UI de reset o series por empresa todavía. Migración core 20261117233000_add_model_sequences; la indicación antigua de pendientes de folios/Flota quedó obsoleta: en la revisión Mac del 2026-12-06 no estaban pendientes. Consultar aplicación por máquina en continuidad, sin asumir otras bases. Demo ficticia /sample#model-sequences y [contrato](docs/folios-secuencias.md).
+- Folios (2026-11-17): Text admite `sequence:{prefix,padding,reset:"none"|"year"}`; servidor asigna al crear, obligatorio/unique, default vacío y placeholder Nuevo. Desde 2026-11-18 sequence no impone readOnly ni bloquea consultas: el folio permite búsqueda/filtro/orden; los campos con secuencia usan FieldText widget="header" en formularios, sin input editable; ModelForm y nuevos eject:view lo eligen por convención. FieldText conserva readOnly explícito para otras presentaciones. Servidor conserva el rechazo de cambios manuales. `formSchema`/fieldInputSchema admiten borrador vacío; schema persistido estricto. Contador central ModelSequence con BIGINT/clave modelo.campo+período y hash de formato, en la transacción Serializable del registro. Crear acepta sólo vacío/omitido; editar/hooks/actions conservan el folio. Hasta cinco intentos sólo de altas con secuencia abortadas con P2034; nunca red/commit desconocido ni efectos externos en hooks. Año UTC y reset anual exige {year}; no reservar desde onchange. No sequence nuevo en extensiones/bindings legacy ni asignación al confirmar o UI de reset. Desde 2026-12-13 sequenceScope permite ámbitos de servidor opt-in; Inventario lo usa por sucursal/almacén, sin aislamiento implícito ni cambios en las series globales de otros modelos. Migración core 20261117233000_add_model_sequences; la indicación antigua de pendientes de folios/Flota quedó obsoleta: en la revisión Mac del 2026-12-06 no estaban pendientes. Consultar aplicación por máquina en continuidad, sin asumir otras bases. Demo ficticia /sample#model-sequences y [contrato](docs/folios-secuencias.md).
 
 - Many2many declarativo (2026-11-17): `Fields.Many2many("ModuloModelo", {label,minSelected,maxSelected,invisible})`, hasta 4 campos y 100 IDs únicos por campo; destino declarativo registrado (depends si externo), sin User manual. Tabla intermedia gestionada con PK compuesta, source Cascade/target Restrict. ModelForm/eject:view usan FieldRelationTag y lookup autorizado; defaults/formSchema/FormValues incluyen arrays separados de metadata escalar. Guardado, hooks/constraints/actions, vínculos, revisión e historial en una transacción; seleccionar exige lectura relacional autorizada del destino y create/write del dueño (desde 2026-11-21 no exige entrada directa al catálogo). Si un vínculo existente no es legible, apertura/edición se rechaza sin publicar IDs ni descartar vínculos. Colecciones (2026-11-20): columnas widget tags y filtros alguna/todas/sin/con (1–10 IDs legibles; some/every/none sobre vínculos, vía compañera en extensiones), IDs legibles y nombres por fila; sin orden ni grupos. `create: true` (2026-11-20, sólo Many2many, no con domain) ofrece «Crear "texto"» en FieldRelationTag vía modelQuickCreate: reutiliza nombre existente o crea sólo `name` por el servicio del destino; publicado sólo si el actor puede crear el destino. Desde 2026-11-20 sí en extensiones (tabla del extensor colgada de su fila compañera, escritura dentro de ella; core.user admitido desde 2026-11-28; ver docs/relaciones-many2many.md#many2many-en-extensiones). No en hijos One2many, ni inversa editable, filtros/columnas/domains ni onchange/compute sobre arrays; bindings legacy rechazados. Demo /sample#many2many-model, integración temporal test:many2many:integration y [contrato](docs/relaciones-many2many.md). No crear Tickets por anticipación.
 

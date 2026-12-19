@@ -3,7 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test:inventory:replenishment-requests:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts --replenishment-requests-only",
+    "test:inventory:requests:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts --requests-only",
+    "test:inventory:replenishment:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts --replenishment-only",
+    "test:inventory:storage:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts --storage-only",
     "test:inventory": "node --conditions=react-server --import tsx --test src/modules/inventory/lib/*.test.ts",
+    "test:inventory:hierarchy:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts --hierarchy-only",
+    "test:inventory:receiving:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts --receiving-only",
     "test:inventory:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts",
     "test:product-search:integration": "node --conditions=react-server --import tsx scripts/product-search.integration.ts",
     "test:inventory-company:integration": "node --conditions=react-server --import tsx scripts/inventory-company.integration.ts",

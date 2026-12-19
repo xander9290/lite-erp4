@@ -18,11 +18,15 @@ type Values = FormValues<typeof Warehouse>;
 export default function WarehouseForm({ config, id }: { config: ModelClientConfig; id?: string }) {
   return (
     <ModelForm config={config} id={id}>
+      <div className="col-span-full min-w-0"><FieldText<Values> name="name" widget="header" /></div>
       <FormGroup legend="Datos generales">
         <FieldText<Values> name="name" direction="inline" />
         <FieldText<Values> name="code" direction="inline" />
         <FieldMany2One<Values> name="companyId" direction="inline" />
         <FieldBoolean<Values> name="active" direction="inline" />
+      </FormGroup>
+      <FormGroup legend="Recepción del almacén">
+        <p className="text-sm text-base-content/70">Crea una ubicación de tipo Recepción para este almacén. Las entradas quedan allí, pendientes de revisión y sin disponibilidad para venta o consumo; después se trasladan a una ubicación interna o a Cuarentena.</p>
       </FormGroup>
       {/* Campos que otros módulos añaden a este modelo (extensiones). */}
       <ModelExtensions />

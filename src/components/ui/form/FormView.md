@@ -290,9 +290,20 @@ al primero/último de la página se desactiva; cambiar de página se hace en la 
 
 ## FieldSelect statebar
 
+Desde 2026-12-13 se presenta como stepper horizontal inspirado en
+[Bootswatch Versa](https://bootswatch.com/versa/): círculos numerados, conectores
+neutros y etiqueta debajo, con el estado actual resaltado. Los números representan
+el orden visible, no el valor del campo. No se muestran checks de completado ni se
+rellenan conectores de estados anteriores: Cancelado y otras ramas no implican
+haber recorrido todos los pasos. Usa colores del tema activo, claro u oscuro,
+sin incorporar Bootstrap o añadir una plantilla Versa al catálogo.
+CSS Module propio en FieldSelect.module.css, sin cambiar estilos de selects normales.
+Etiquetas multilínea completas, ancho adaptable y scroll horizontal cuando no cabe;
+sin forzar overflow de la página ni cambiar la composición de FormHeader.
+
 `widget="statebar"` tiene prioridad sobre `type` y conserva el valor original `string | number`, el `onChange(value)` y la integración RHF. Por defecto es de solo lectura: `aria-current="step"` identifica el estado actual. No asume que todos los estados anteriores están completados ni ejecuta transiciones de negocio.
 
-Para selección manual, agrega `readOnly={false}`. Usa radios nativos accesibles por teclado, respeta opciones `disabled` y participa en `isDirty`, validación y `reset`. El contenido se desplaza horizontalmente en espacios estrechos. Sin `widget`, dropdown y optional conservan su funcionamiento.
+Para selección manual, agrega `readOnly={false}`. Usa radios nativos accesibles por teclado y radiogroup con orientación horizontal, respeta opciones `disabled` y participa en `isDirty`, validación y `reset`. El foco se dibuja alrededor del círculo. El contenido se desplaza horizontalmente en espacios estrechos. Sin `widget`, dropdown y optional conservan su funcionamiento.
 
 Las transiciones reales deben autorizarse en servidor contra el estado persistido y devolver el registro actualizado; entonces la acción puede llamar a `methods.reset(record)`. El widget no expone modelos ni aplica permisos.
 
@@ -337,6 +348,11 @@ registran en RHF del documento. El diálogo es hermano de FormLayout, nunca un f
 anidado. Contrato, cancelación y límites: [acciones con parámetros](../../../../docs/acciones-parametros.md).
 
 
+FormButton admite además `requestParameters(action, draft, errors)` para un diálogo
+propio que devuelva argumentos o null, manteniendo el bloqueo y el ciclo de
+confirmación/guardado/acción. Sin callback usa el diálogo estándar. Ver contrato
+y ejemplo `/sample#action-parameters` en la guía de acciones con parámetros.
+
 ## Confirmación opcional de FormButton
 
 `<FormButton action={acciones.archivar} confirm="¿Archivar este registro?" />`
@@ -355,3 +371,10 @@ navegación en modo sólo lectura y no cambia el fieldset de FormHeader. Lo usa
 ModelRelatedLinks para un único dropdown «Accesos relacionados»; las declaraciones
 de relaciones permanecen en TSX y los contadores/destinos se autorizan en servidor.
 [Contrato y ejemplo](../../../../docs/lineas-one2many.md#accesos-relacionados-2026-12-06).
+
+### Etiqueta de barras de estado (2026-12-12)
+
+FieldSelect widget="statebar" conserva el label sólo para lectores de pantalla
+mediante aria-labelledby, sin texto visible ni espacio de label reservado.
+Aplica también al label heredado del modelo (Estado u otros). Los selects
+normales conservan sus etiquetas visibles.
