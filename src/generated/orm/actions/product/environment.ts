@@ -9,20 +9,47 @@ declare module "@/lib/orm/environment" {
       name: string;
       parentId: string | null;
     };
+    ProductPackaging: {
+      active: boolean;
+      barcode: string | null;
+      name: string;
+      productId: string;
+      quantity: string;
+    };
     ProductProduct: {
       active: boolean;
+      barcode: string | null;
+      brand: string | null;
+      canPurchase: boolean;
+      canSell: boolean;
       categoryId: string | null;
+      description: string | null;
       image: string | null;
+      manufacturerReference: string | null;
       name: string;
+      purchaseNotes: string | null;
+      saleNotes: string | null;
+      satCode: string | null;
       sku: string;
       type: "goods" | "service";
       uomId: string;
+    };
+    ProductTax: {
+      active: boolean;
+      amount: string;
+      factor: "rate" | "fixed" | "exempt";
+      kind: "iva" | "ieps" | "isr" | "other";
+      name: string;
+      nature: "transfer" | "withholding";
+      recoverable: boolean;
+      scope: "both" | "purchase" | "sale";
     };
     ProductUom: {
       active: boolean;
       code: string;
       name: string;
       quantityStep: string;
+      satCode: string | null;
       symbol: string | null;
     };
   }

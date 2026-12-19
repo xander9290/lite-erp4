@@ -45,7 +45,7 @@ try {
   accessCatalog().rules.set("product.product", [{ id: "product.fixture", module: "product", label: "Active fixtures only", models: ["product.product"], operations: ["read", "write", "create", "unlink"], domain: [{ field: "active", operator: "eq", value: true }] }]);
   try {
     const state = { query: "", page: 1, pageSize: 10, sort: "id", direction: "asc", filters: [] };
-    assert.deepEqual(modelClientConfig("product.product").identitySearchFields, ["sku", "name"]);
+    assert.deepEqual(modelClientConfig("product.product").identitySearchFields, ["sku", "name", "barcode"]);
     for (const term of ["TAL-001", "-001", "001", "eléctrico"]) {
       const result = await withActor(actor, () => service.list(prisma, actor, { ...state, filters: [{ field: "name", operator: "contains", value: term, identity: true }] }));
       assert.ok(result.ok, JSON.stringify(result));
@@ -129,7 +129,7 @@ try {
     assert.ok(preserved.ok, JSON.stringify(preserved));
 
     // A forged selection is rejected on create and on a change of an existing relation.
-    const newProduct = { name: "Categoría inválida", sku: "BAD-CATEGORY", type: "goods", uomId: alternate.id, categoryId: root.id, image: null, active: true };
+    const newProduct = { name: "Categoría inválida", sku: "BAD-CATEGORY", type: "goods", uomId: alternate.id, categoryId: root.id, image: null, active: true, barcode: null, brand: null, manufacturerReference: null, description: null, purchaseNotes: null, saleNotes: null, canPurchase: true, canSell: true, packagingIds: [], satCode: null, purchaseTaxIds: [], saleTaxIds: [] };
     const badProduct = await service.save(prisma, actor, newProduct);
     assert.ok(!badProduct.ok && badProduct.fieldErrors?.categoryId, JSON.stringify(badProduct));
     const changedProduct = await service.save(prisma, actor, { ...preserved.values, categoryId: inactive.id });
@@ -141,6 +141,93 @@ try {
       assert.ok(!badChild.ok && badChild.fieldErrors?.parentId, JSON.stringify(badChild));
     }
     assert.equal(await prisma.productProduct.count({ where: { sku: "BAD-CATEGORY" } }), 0);
+
+    // Profile: printed spaces are dropped, blanks stay NULL, and the barcode is global and searchable.
+    const profiled = await service.save(prisma, actor, { ...newProduct, name: "Broca", sku: "BRO-001", categoryId: null, barcode: " 7501 2345 67890 ", brand: "  ", canPurchase: false });
+    assert.ok(profiled.ok, JSON.stringify(profiled));
+    assert.equal(profiled.values.barcode, "7501234567890");
+    const storedProfile = await prisma.productProduct.findUniqueOrThrow({ where: { sku: "BRO-001" } });
+    assert.deepEqual([storedProfile.brand, storedProfile.canPurchase, storedProfile.canSell], [null, false, true]);
+    const scanned = await service.lookup(prisma, actor, { query: "7501234567890" });
+    assert.ok(scanned.ok && scanned.items.length === 1 && scanned.items[0].value === storedProfile.id, JSON.stringify(scanned));
+    const repeatedBarcode = await service.save(prisma, actor, { ...newProduct, name: "Broca repetida", sku: "BRO-002", categoryId: null, barcode: "7501234567890" });
+    assert.ok(!repeatedBarcode.ok && repeatedBarcode.fieldErrors?.barcode, JSON.stringify(repeatedBarcode));
+    for (const sku of ["BRO-003", "BRO-004"]) {
+      const blank = await service.save(prisma, actor, { ...newProduct, name: sku, sku, categoryId: null, barcode: "" });
+      assert.ok(blank.ok, "several products may have no barcode");
+    }
+
+    // Packagings: saved with the product, exact in its unit, and sharing one barcode namespace.
+    const box = { name: "Caja", quantity: "12", barcode: " 7509 0001 ", active: true };
+    const packed = await service.save(prisma, actor, { ...newProduct, name: "Tornillo", sku: "TOR-001", categoryId: null, barcode: "TOR-PZA", packagingIds: [box] });
+    assert.ok(packed.ok, JSON.stringify(packed));
+    const [savedBox] = packed.values.packagingIds as { id: string; quantity: string; barcode: string }[];
+    assert.deepEqual([savedBox.quantity, savedBox.barcode], ["12.000000", "75090001"]);
+    const rejectsPackaging = async (patch: Record<string, unknown>, field: string) => {
+      const result = await service.save(prisma, actor, { ...packed.values, ...patch });
+      assert.ok(!result.ok && result.fieldErrors?.[field], JSON.stringify({ field, result }));
+    };
+    const extra = { name: "Tarima", quantity: "480", barcode: null, active: true };
+    await rejectsPackaging({ packagingIds: [savedBox, { ...extra, name: " CAJA " }] }, "packagingIds.1.name");
+    await rejectsPackaging({ packagingIds: [savedBox, { ...extra, quantity: "1.5" }] }, "packagingIds.1.quantity");
+    await rejectsPackaging({ packagingIds: [savedBox, { ...extra, barcode: "TOR-PZA" }] }, "packagingIds.1.barcode");
+    await rejectsPackaging({ type: "service" }, "type");
+    const otherUnit = await prisma.productUom.create({ data: { name: "Docena", code: "DOC" } });
+    await rejectsPackaging({ uomId: otherUnit.id }, "uomId");
+    const taken = await service.save(prisma, actor, { ...newProduct, name: "Código tomado", sku: "TOR-002", categoryId: null, barcode: "75090001" });
+    assert.ok(!taken.ok && taken.fieldErrors?.barcode, "a product cannot reuse a packaging barcode");
+    assert.equal(await prisma.productPackaging.count({ where: { productId: packed.values.id as string } }), 1, "rejected documents leave no packaging");
+    const units = modelService("product.uom"), unitRecord = await units.read(prisma, actor, alternate.id);
+    assert.ok(unitRecord.ok && unitRecord.values);
+    const coarser = await units.save(prisma, actor, { ...unitRecord.values, quantityStep: "5" });
+    assert.ok(!coarser.ok && coarser.fieldErrors?.quantityStep, JSON.stringify(coarser));
+    assert.equal((await service.remove(prisma, actor, [{ id: packed.values.id as string, revision: packed.values.revision as string }])).ok, false);
+    // Removing the old packaging in the same save allows a new unit.
+    const converted = await service.save(prisma, actor, { ...packed.values, uomId: otherUnit.id, packagingIds: [{ ...extra, quantity: "40" }] });
+    assert.ok(converted.ok, JSON.stringify(converted));
+
+    // Taxes: defined once, tagged per side, and stable while products use them.
+    const taxes = modelService("product.tax");
+    const taxValues = { name: "IVA 16 %", kind: "iva", nature: "transfer", scope: "both", factor: "rate", amount: "16", recoverable: true, active: true };
+    const createTax = async (patch: Record<string, unknown>) => {
+      const result = await taxes.save(prisma, actor, { ...taxValues, ...patch });
+      assert.ok(result.ok, JSON.stringify(result));
+      return result.values as Record<string, unknown> & { id: string; revision: string };
+    };
+    const vat = await createTax({}), exempt = await createTax({ name: "IVA exento", factor: "exempt", amount: "5" });
+    assert.equal(exempt.amount, "0.000000", "exempt never keeps a value");
+    const onlySale = await createTax({ name: "IEPS 8 %", kind: "ieps", scope: "sale", amount: "8" });
+    const retired = await createTax({ name: "IVA anterior", active: false });
+    const repeatedTax = await taxes.save(prisma, actor, { ...taxValues, name: "iva 16 %" });
+    assert.ok(!repeatedTax.ok && repeatedTax.fieldErrors?.name, JSON.stringify(repeatedTax));
+    const badIsr = await taxes.save(prisma, actor, { ...taxValues, name: "ISR", kind: "isr" });
+    assert.ok(!badIsr.ok && badIsr.fieldErrors?.nature, JSON.stringify(badIsr));
+
+    const taxed = await service.save(prisma, actor, { ...newProduct, name: "Tuerca", sku: "TUE-001", categoryId: null, satCode: "31161700", purchaseTaxIds: [vat.id], saleTaxIds: [vat.id, onlySale.id] });
+    assert.ok(taxed.ok, JSON.stringify(taxed));
+    assert.deepEqual([[...taxed.values.purchaseTaxIds as string[]], [...taxed.values.saleTaxIds as string[]].sort()], [[vat.id], [vat.id, onlySale.id].sort()]);
+    for (const [patch, field] of [
+      [{ purchaseTaxIds: [onlySale.id] }, "purchaseTaxIds"], [{ saleTaxIds: [vat.id, exempt.id] }, "saleTaxIds"],
+      [{ saleTaxIds: [retired.id] }, "saleTaxIds"], [{ satCode: "123" }, "satCode"],
+    ] as const) {
+      const result = await service.save(prisma, actor, { ...taxed.values, ...patch });
+      assert.ok(!result.ok && result.fieldErrors?.[field], JSON.stringify({ patch, result }));
+    }
+    const taxCandidates = await relationLookup("product.product", "purchaseTaxIds", actor, { request: { pageSize: 25 }, draft: {} });
+    assert.ok(taxCandidates.ok, JSON.stringify(taxCandidates));
+    assert.deepEqual(taxCandidates.items.map(item => item.value).sort(), [vat.id, exempt.id].sort(), "only active taxes of that side are offered");
+
+    const reclassified = await taxes.save(prisma, actor, { ...vat, scope: "sale" });
+    assert.ok(!reclassified.ok && reclassified.fieldErrors?.scope, JSON.stringify(reclassified));
+    assert.equal((await taxes.remove(prisma, actor, [{ id: vat.id, revision: vat.revision }])).ok, false);
+    // Retiring a tax hides it from new picks but keeps the products that already use it editable.
+    const deactivated = await taxes.save(prisma, actor, { ...vat, active: false });
+    assert.ok(deactivated.ok, JSON.stringify(deactivated));
+    const stillEditable = await service.save(prisma, actor, { ...taxed.values, name: "Tuerca hexagonal" });
+    assert.ok(stillEditable.ok, JSON.stringify(stillEditable));
+    const unitCode = await units.save(prisma, actor, { ...unitRecord.values, satCode: "h-87" });
+    assert.ok(!unitCode.ok && unitCode.fieldErrors?.satCode, JSON.stringify(unitCode));
+
     const persistedProduct = await prisma.productProduct.findUniqueOrThrow({ where: { id: a.id } });
     assert.equal(persistedProduct.categoryId, root.id);
     assert.equal(persistedProduct.updatedAt.toISOString(), preserved.values.revision);

@@ -21,7 +21,7 @@ import type { InsertionViewKind, ModuleDefinition, ModuleModel } from "./define"
 import { createEnvironment, environmentModels } from "./environment";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ModelEnvironment } from "../orm/environment";
-import { relationDomains, relationDomainWhere } from "./relation-domains";
+import { candidateDomains, relationDomains, relationDomainWhere } from "./relation-domains";
 import { actorCompany } from "../company/context";
 import { domainDependencies, domainUsesRecordId } from "../orm/domain-builder";
 import { ModelValidationError } from "../orm/context";
@@ -141,8 +141,7 @@ export async function relationLookup(model: string, field: string, actor: ModelA
   const target = getModuleModel(lookupTargets(found.entry)[field])!.entry;
   return prisma.$transaction(async tx => {
     const where = relation && !envelope.filter ? relationDomainWhere(found.entry, target, relation.domain, envelope.draft, { ...envelope.record, company: await actorCompany(tx, actor) }) : undefined;
-    const fieldMetadata = found.entry.metadata[field];
-    const candidateDomain = !envelope.filter && !envelope.request.id && !envelope.request.ids && fieldMetadata?.kind === "many2one" ? fieldMetadata.candidateDomain : undefined;
+    const candidateDomain = !envelope.filter && !envelope.request.id && !envelope.request.ids ? candidateDomains(found.entry).find(candidate => candidate.field === field)?.domain : undefined;
     const candidateWhere = candidateDomain ? relationDomainWhere(found.entry, target, candidateDomain, {}, { company: await actorCompany(tx, actor) }) : undefined;
     // Resolve the source before entering the target's relational read scope.
     if (envelope.record?.id) {

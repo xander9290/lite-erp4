@@ -2,6 +2,7 @@ import "server-only";
 import { ModelValidationError, type ModelContext } from "@/lib/orm";
 import type { RemoveContext } from "@/lib/orm/context";
 import { quantity } from "./arithmetic";
+import type { Prisma } from "@/generated/prisma/client";
 
 // A confirmed zero-difference count has no movement but still owns an immutable history.
 const protectedOperation = { OR: [{ state: "scheduled" as const }, { type: "count" as const, state: { in: ["counting" as const, "confirmed" as const] } }] };
@@ -38,6 +39,29 @@ export async function protectProduct(values: Record<string, unknown>, context: M
   if (await context.tx.inventoryTransferrequestline.count({ where: { productId: context.id, request: { state: { not: "draft" } } } })) throw new ModelValidationError("El producto tiene solicitudes publicadas; conserva su tipo y UdM.");
   if (await context.tx.inventoryBranchtransferline.count({ where: { productId: context.id, transfer: { state: { in: ["scheduled", "transit", "completed"] } } } })) throw new ModelValidationError("El producto participa en traslados publicados; conserva su tipo y UdM.");
   if (await context.tx.inventoryMovement.count({ where: { productId: context.id } }) || await context.tx.inventoryOperationline.count({ where: { productId: context.id, operation: protectedOperation } })) throw new ModelValidationError("El producto tiene movimientos, planificación o conteos; conserva su tipo y unidad de medida.");
+}
+/** Every posting requires an active product and unit, so switching them off with goods or
+ * work in progress would strand both. The catalogue is shared: the check covers all branches
+ * and the message never says which one. Drafts do not block; they are rejected on schedule.
+ */
+async function productsInOperation(product: Prisma.ProductProductWhereInput, context: ModelContext): Promise<"stock" | "documents" | null> {
+  if (await context.tx.inventoryStock.findFirst({ where: { product, OR: [{ quantity: { gt: 0 } }, { incoming: { gt: 0 } }, { outgoing: { gt: 0 } }] }, select: { id: true } })) return "stock";
+  if (await context.tx.inventoryOperationline.findFirst({ where: { product, operation: { state: { in: ["scheduled", "counting"] } } }, select: { id: true } })
+    || await context.tx.inventoryBranchtransferline.findFirst({ where: { product, transfer: { state: { in: ["scheduled", "transit"] } } }, select: { id: true } })
+    || await context.tx.inventoryTransitresolution.findFirst({ where: { product, state: "scheduled" }, select: { id: true } })
+    || await context.tx.inventoryTransferrequestline.findFirst({ where: { product, request: { state: { in: ["requested", "approved", "attending"] } } }, select: { id: true } })) return "documents";
+  return null;
+}
+const deactivating = (values: Record<string, unknown>, context: ModelContext) => Boolean(context.id && context.previous?.active && values.active === false);
+export async function protectProductDeactivation(values: Record<string, unknown>, context: ModelContext) {
+  if (!deactivating(values, context)) return;
+  const usage = await productsInOperation({ id: context.id }, context);
+  if (usage) throw new ModelValidationError("No se puede inactivar el producto.", { active: usage === "stock" ? "Tiene existencias o movimientos previstos en alguna sucursal. Para dejar de comprarlo, desactiva «Se puede comprar» y agota lo que queda." : "Participa en operaciones, traslados o solicitudes en curso. Termínalos o cancélalos antes de inactivarlo." });
+}
+export async function protectUnitDeactivation(values: Record<string, unknown>, context: ModelContext) {
+  if (!deactivating(values, context)) return;
+  const usage = await productsInOperation({ uomId: context.id }, context);
+  if (usage) throw new ModelValidationError("No se puede inactivar la unidad de medida.", { active: usage === "stock" ? "Hay productos con esta unidad que tienen existencias o movimientos previstos en alguna sucursal." : "Hay productos con esta unidad en operaciones, traslados o solicitudes en curso." });
 }
 export async function protectUnit(values: Record<string, unknown>, context: ModelContext) {
   if (!context.id || !context.previous || values.quantityStep === context.previous.quantityStep) return;

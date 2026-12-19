@@ -102,6 +102,17 @@ entre sucursales no estaban afectados. Cubierto por la regresión y
 confirmado por el usuario en navegador el 2026-12-18 («listo, funciona»). El commit `44ecd8c` contiene el defecto: no llevarlo a otra máquina o
 producción sin esta corrección.
 
+**Productos antes de Compras (2026-12-18):** el usuario pide completar Productos antes
+de O.C. Bloque 1 (ficha, políticas, bloqueo de inactivación y formularios) confirmado
+por el usuario en Mac: «listo, funciona», general, sin detalle de cada prueba.
+Bloques 2 (empaques) y 3 (catálogo de impuestos, etiquetas de compra/venta, claves SAT
+y candidateDomain en Many2many) confirmados por el usuario en Mac el 2026-12-18:
+«listo, funciona», general, sin detalle de cada prueba. Migraciones
+`20261218190000_product_packaging` y `20261218200000_product_taxes` aplicadas en Mac
+según el usuario; no asumir otras máquinas. Sigue Compras/O.C.; listas de precios se
+recomendaron para Ventas y recetas/fabricación para un módulo posterior, sin decisión
+registrada. [Contrato](../src/modules/product/README.md#impuestos-y-claves-sat-2026-12-18).
+
 **Otros pendientes diferidos, sin prioridad nueva por este guardado:**
 
 - Capacidad/desbordamiento y reparto de almacenamiento entre varias ubicaciones.
@@ -119,8 +130,8 @@ producción sin esta corrección.
   automatización pendiente. Para volumen de documentos, medir primero consultas y
   autorización por línea antes de añadir caché.
 
-**Forma de trabajo al retomar:** el agente implementa y ejecuta los comandos
-necesarios; el usuario prueba en navegador. SQL, commit/push y producción conservan
+**Forma de trabajo al retomar:** el agente implementa; el usuario ejecuta todas las
+pruebas, automáticas y en navegador (2026-12-18). SQL, commit/push y producción conservan
 su autorización separada.
 El trabajo acumulado se comparte mediante `dev/inventory`; en otra máquina revisar y
 aplicar sus migraciones con autorización separada.

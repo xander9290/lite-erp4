@@ -2,9 +2,11 @@
   "generator": "lite-erp-orm-v1",
   "module": "actions-product",
   "files": {
-    "environment.ts": "afe023b8360a329ad57d48af358ec545e3a7b2c29776d8c1960954c8230a0314",
+    "environment.ts": "92955228f8c9077825f7b691a0cfef90bf0e3203ef667bed4897da51b0612072",
     "ProductUom.actions.ts": "494941e85dc80bdbb70681fb616f2b76ecd7302150d1e5f8e40fefb4bc893014",
     "ProductCategory.actions.ts": "8eeaf181a4fb0575c30528a61ec3a27203239d0a5cfd64b1196eeefe4af1ca5e",
-    "ProductProduct.actions.ts": "8fd771ae6dd4dcf2940791e0364087c5ddf3fee6e726d0014a8a23b7e0ddecf2"
+    "ProductProduct.actions.ts": "8fd771ae6dd4dcf2940791e0364087c5ddf3fee6e726d0014a8a23b7e0ddecf2",
+    "ProductPackaging.actions.ts": "dc9c81489ff5afa3655dd662d60ef30ab8387fe0fc29359e02b985b1fd9b0791",
+    "ProductTax.actions.ts": "53d4d64e2d36aeebef5a514cd94c392eb3ce90daadc8c9211997c8c04b2e8e35"
   }
 }

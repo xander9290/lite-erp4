@@ -21,7 +21,7 @@ type LineUI = FormLineModel & { schema: z.ZodType; model?: string };
 /** Everything a form or collection needs on the client, built once per config. */
 export function buildModelUI(config: ModelClientConfig) {
   const fields = mapValues(config.fields, fieldFromMetadata);
-  const many2many = mapValues(config.many2many ?? {}, metadata => Fields.Many2many(metadata.target, { ...Object.fromEntries(Object.entries(metadata).filter(([key]) => key !== "target" && key !== "domain")), ...(metadata.domain ? { domain: () => metadata.domain! } : {}) }));
+  const many2many = mapValues(config.many2many ?? {}, metadata => Fields.Many2many(metadata.target, { ...Object.fromEntries(Object.entries(metadata).filter(([key]) => key !== "target" && key !== "domain" && key !== "candidateDomain")), ...(metadata.domain ? { domain: () => metadata.domain! } : {}) }));
   const readFields = mapValues(config.preview, fieldFromMetadata);
   const buildLine = (line: ModelLineConfig): LineUI => {
     const fields = mapValues(line.fields, fieldFromMetadata);

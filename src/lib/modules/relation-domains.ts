@@ -13,6 +13,14 @@ export function relationDomains(entry: ModuleModel): readonly { field: string; t
   ];
 }
 
+/** Selection policies: they filter what can be picked and are never checked when saving. */
+export function candidateDomains(entry: ModuleModel): readonly { field: string; target: string; domain: DomainExpression }[] {
+  return [
+    ...Object.entries(entry.metadata).flatMap(([field, metadata]) => metadata.kind === "many2one" && metadata.candidateDomain ? [{ field, target: metadata.target, domain: metadata.candidateDomain }] : []),
+    ...Object.entries(entry.contract.many2manyFields).flatMap(([field, { many2many }]) => many2many.candidateDomain ? [{ field, target: many2many.target, domain: many2many.candidateDomain }] : []),
+  ];
+}
+
 /** Validate after composition, with the final owner fields and registered destinations. */
 export function validateModuleDomains(definitions: readonly ModuleDefinition[]) {
   const models = new Map(definitions.flatMap(definition => definition.models.map(model => [model.contract.name, model] as const)));
@@ -24,13 +32,12 @@ export function validateModuleDomains(definitions: readonly ModuleDefinition[]) 
     validateRelationDomain(relation.domain, queryDomainMetadata(target), entry.metadata);
     if (domainDependencies(relation.domain).some(name => !entry.clientFields.includes(name))) throw new Error(`${entry.id}.${relation.field}: dependencia no publicada.`);
   }
-  for (const definition of definitions) for (const entry of definition.models) for (const [name, field] of Object.entries(entry.metadata)) {
-    if (field.kind !== "many2one" || !field.candidateDomain) continue;
-    const target = models.get(field.target);
-    const owner = entry.extensions.find(extension => extension.fields.includes(name))?.module ?? entry.module;
+  for (const definition of definitions) for (const entry of definition.models) for (const { field: name, target: targetName, domain } of candidateDomains(entry)) {
+    const target = models.get(targetName);
+    const owner = entry.extensions.find(extension => extension.fields.includes(name) || extension.many2many?.some(link => link.field === name))?.module ?? entry.module;
     const depends = definitions.find(module => module.id === owner)?.application.depends ?? [];
     if (!target || target.module !== owner && target.module !== nativeModule && !depends.includes(target.module)) throw new Error(`${entry.id}.${name}: candidateDomain requiere destino registrado y depends.`);
-    validateRelationDomain(field.candidateDomain, queryDomainMetadata(target), entry.metadata);
+    validateRelationDomain(domain, queryDomainMetadata(target), entry.metadata);
   }
   return definitions;
 }

@@ -5,6 +5,76 @@ aislamiento por empresa. Reglas de negocio en los modelos; presentación por las
 vistas declarativas. Avance y activación por máquina en
 [estado del proyecto](../../../docs/estado-proyecto.md).
 
+## Ficha y políticas comerciales (2026-12-18)
+
+Confirmado por el usuario en desarrollo Mac el 2026-12-18 («listo, funciona», general).
+Migración `20261218180000_product_profile_policies`. Activación en continuidad.
+
+- **canPurchase / canSell** (Se puede comprar / vender, default sí): políticas para
+  Compras y Ventas, que deberán aplicarlas al elegir productos. Inventario no las
+  evalúa: registra hechos físicos y no rechaza mercancía. Descontinuar = quitar
+  «Se puede comprar» y vender lo restante, sin inactivar.
+- **barcode**: opcional, único global incluidos inactivos, hasta 64 caracteres. Se
+  retiran espacios; conserva ceros y mayúsculas/minúsculas. No valida dígito GTIN.
+  Forma parte de identitySearchFields, junto con SKU y nombre.
+- **brand / manufacturerReference**: texto libre, sin catálogo de marcas.
+- **description / purchaseNotes / saleNotes**: textos internos; ningún documento los copia aún.
+- **Inactivar** (guarda en Inventory, catálogo compartido): se rechaza con existencias
+  físicas, llegadas o salidas previstas, operaciones Programadas/En conteo, traslados
+  Programados/En tránsito, retornos programados o solicitudes sin cerrar en cualquier
+  sucursal. El mensaje no revela cuál. Los borradores no bloquean. Inactivar una UdM
+  aplica la misma regla a todos sus productos. Antes el stock quedaba inoperable.
+- Formularios propios de Producto, UdM y Categoría en densidad compacta. Pestañas de
+  Producto (Descripción, Compra, Venta) ocultables por grupo.
+
+Pendiente: accesos a existencias/movimientos desde el producto (las extensiones no
+admiten One2many) y proveedores.
+
+## Empaques (2026-12-18)
+
+Confirmado por el usuario en desarrollo Mac el 2026-12-18 («listo, funciona», general).
+Migración `20261218190000_product_packaging`.
+
+- Product.packagingIds: hasta 20 líneas inline de Packaging (pestaña Empaques), con
+  nombre, cantidad exacta de seis decimales en la UdM del producto, código de barras
+  y activo. No es conversión entre UdM: sólo equivale a una cantidad de la UdM base.
+- Existencias, movimientos y AVCO permanecen en la UdM base; Inventario no usa empaques.
+- Cantidad positiva y múltiplo exacto de quantityStep. Cambiar quantityStep se rechaza si
+  algún empaque dejaría de ser múltiplo.
+- Nombre único por producto, sin distinguir mayúsculas. Código único en común con los
+  códigos de producto, incluidos inactivos; un escaneo identifica una sola cosa.
+- Sólo productos físicos. Cambiar la UdM exige quitar los empaques anteriores; pueden
+  capturarse nuevos en el mismo guardado. Eliminar el producto exige quitarlos antes.
+- Administrador CRUD, Auxiliar sin eliminar (puede desactivar), Consulta sólo lectura.
+- **Contrato para Compras/Ventas:** copiar en la línea nombre y cantidad del empaque, y
+  calcular base = empaques × cantidad de forma exacta. Editar el catálogo no debe
+  reinterpretar documentos. La búsqueda de productos por código de empaque se
+  implementará con ese consumidor; hoy el buscador sólo usa el código del producto.
+
+## Impuestos y claves SAT (2026-12-18)
+
+Confirmado por el usuario en desarrollo Mac el 2026-12-18 («listo, funciona», general).
+Migración `20261218200000_product_taxes`. El usuario pidió un modelo aparte y etiquetas en Product.
+
+- Tax define nombre único (sin distinguir mayúsculas, incluidos inactivos), impuesto
+  (IVA/IEPS/ISR/otro), naturaleza (traslado/retención), uso (compra/venta/ambos), factor
+  (tasa/cuota/exento), valor de seis decimales, acreditable y activo. Sólo define: no
+  calcula importes ni asientos. La tasa es porcentaje: 16 significa 16 %.
+- Tasa 0 % y Exento son distintos. ISR sólo como retención; retenciones y cuotas > 0.
+- Product.purchaseTaxIds/saleTaxIds: Many2many de hasta seis, limitadas por uso y con
+  candidatos activos; máximo un IVA trasladado por lado. Son opcionales: vacío significa
+  sin definir, no exento. Un impuesto inactivado se conserva en quien ya lo usa.
+- Impuesto, naturaleza y uso quedan fijos mientras esté asignado; tampoco se elimina.
+  El valor sí puede cambiar, por lo que los documentos deben copiarlo.
+- Sólo Administrador define impuestos; Auxiliar los asigna y Consulta los ve. Catálogo
+  compartido entre empresas. No se crean impuestos automáticamente.
+- satCode en Product (8 dígitos) y Uom (hasta 3 alfanuméricos), opcionales. Se valida el
+  formato, no la existencia en los catálogos oficiales.
+- **Contrato para Compras/Ventas:** proponer los impuestos del producto y copiar en la
+  línea nombre, impuesto, naturaleza, factor, valor y acreditable. El no acreditable
+  integra el costo de compra. Orden y base de cálculo (IEPS dentro de la base del IVA),
+  redondeo y proveedor/régimen se acordarán con ese módulo.
+
 ## Tipo de producto e inventario
 
 Implementado en Inventory el 2026-12-06: sólo type goods genera movimientos y

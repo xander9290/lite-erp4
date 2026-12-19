@@ -84,13 +84,14 @@ obligatoria y categoría opcional, compartidos entre empresas. Instalación y
 comprobaciones funcionales confirmadas por el usuario en desarrollo Windows;
 alcance y pendientes en [continuidad](docs/estado-proyecto.md). No asumir activación
 en otras máquinas. Implementada la [búsqueda por componentes de la
-identidad mostrada](docs/ideas/busqueda-identidad-modelos.md): Product consulta SKU
-o nombre desde Nombre → Contiene, búsqueda general y selector. El selector de
+identidad mostrada](docs/ideas/busqueda-identidad-modelos.md): Product consulta SKU,
+nombre o código de barras desde Nombre → Contiene, búsqueda general y selector. El selector de
 unidad ofrece activas y conserva las unidades inactivas previamente vinculadas.
 Categoría de producto y categoría superior siguen esa política: nuevas
 asignaciones sólo a activas, vínculos previos conservados y estados sin cascada.
 Los nombres de categorías son únicos entre hermanos y entre raíces, incluyendo
 inactivas e ignorando mayúsculas/espacios exteriores al guardar por el servicio.
+Ficha y políticas de compra/venta añadidas en código el 2026-12-18, seguidas de empaques por producto, impuestos y claves SAT (activación en continuidad).
 [Reglas y límites de Productos](src/modules/product/README.md).
 Implementado el 2026-12-06 el primer flujo de inventario: operaciones con líneas
 inline, programación, recepción de compra, entrega a cliente y traslado interno

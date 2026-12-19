@@ -6,5 +6,6 @@ export const ProductUomForm = defineModelFormReference<{
   "code": string;
   "symbol": string;
   "quantityStep": string | null;
+  "satCode": string;
   "active": boolean;
 }>("product.uom");

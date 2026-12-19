@@ -4,19 +4,19 @@ import type { ModelContext } from "@/lib/orm";
 import { Product } from "@/modules/product/models/product";
 import { Uom } from "@/modules/product/models/uom";
 import { Company } from "@/modules/company/models/company";
-import { protectProduct, protectUnit, protectCompany, protectTransferReference } from "../lib/history";
+import { protectProduct, protectProductDeactivation, protectUnit, protectUnitDeactivation, protectCompany, protectTransferReference } from "../lib/history";
 import type { RemoveContext } from "@/lib/orm/context";
 
 export const InventoryProduct = extendModel(Product, Base => class extends Base {
   async beforeSave(values: Record<string, unknown>, context: ModelContext) {
     const result = await super.beforeSave?.(values, context) ?? values;
-    await protectProduct(result, context); return result;
+    await protectProduct(result, context); await protectProductDeactivation(result, context); return result;
   }
 });
 export const InventoryUom = extendModel(Uom, Base => class extends Base {
   async beforeSave(values: Record<string, unknown>, context: ModelContext) {
     const result = await super.beforeSave?.(values, context) ?? values;
-    await protectUnit(result, context); return result;
+    await protectUnit(result, context); await protectUnitDeactivation(result, context); return result;
   }
 });
 export const InventoryCompany = extendModel(Company, Base => class extends Base {

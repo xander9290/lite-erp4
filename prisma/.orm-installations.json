@@ -107,12 +107,12 @@
     },
     "product": {
       "file": "orm-product.prisma",
-      "hash": "7c41f0f33935fe08b1842b9df314b5b1f0fa60ec8786e665f8d7b7bf305bf533",
+      "hash": "9a7d1de462d4f489713bbf9a262ac3fe506b4b41b5c639bdff795d1d672ad2d4",
       "inverses": [
         {
           "file": "user.prisma",
           "target": "User",
-          "text": "\n  // BEGIN lite-erp:product:User\n  productUomCreatedRecords ProductUom[] @relation(\"ProductUom_createBy\")\n  productCategoryCreatedRecords ProductCategory[] @relation(\"ProductCategory_createBy\")\n  productProductCreatedRecords ProductProduct[] @relation(\"ProductProduct_createBy\")\n  // END lite-erp:product:User\n"
+          "text": "\n  // BEGIN lite-erp:product:User\n  productUomCreatedRecords ProductUom[] @relation(\"ProductUom_createBy\")\n  productCategoryCreatedRecords ProductCategory[] @relation(\"ProductCategory_createBy\")\n  productProductCreatedRecords ProductProduct[] @relation(\"ProductProduct_createBy\")\n  productPackagingCreatedRecords ProductPackaging[] @relation(\"ProductPackaging_createBy\")\n  productTaxCreatedRecords ProductTax[] @relation(\"ProductTax_createBy\")\n  // END lite-erp:product:User\n"
         }
       ]
     }

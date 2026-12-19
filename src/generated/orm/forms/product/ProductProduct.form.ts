@@ -5,8 +5,17 @@ export const ProductProductForm = defineModelFormReference<{
   "name": string;
   "image": string | null;
   "sku": string;
+  "barcode": string;
   "type": "goods" | "service" | null;
   "uomId": string | null;
   "categoryId": string | null;
+  "canPurchase": boolean;
+  "canSell": boolean;
+  "brand": string;
+  "manufacturerReference": string;
+  "description": string;
+  "purchaseNotes": string;
+  "saleNotes": string;
+  "satCode": string;
   "active": boolean;
 }>("product.product");

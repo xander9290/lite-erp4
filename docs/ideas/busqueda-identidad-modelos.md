@@ -3,6 +3,8 @@
 Estado: implementado el 2026-11-30 en Mac, con Product como piloto. Prioridad
 acordada ese mismo día; sustituye el plan inicial guardado en Windows.
 
+Desde 2026-12-18 Product incluye también barcode en identitySearchFields.
+
 ## Problema resuelto
 
 Product presenta `[SKU] Nombre`, pero Nombre → Contiene consultaba sólo name.

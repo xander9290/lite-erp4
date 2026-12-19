@@ -51,7 +51,7 @@ function clientSource({ model, clientFields }: GenerationModel) {
   const hasSequence = clientFields.some(name => model.metadata[name].sequence);
   const many = Object.entries(model.many2manyFields ?? {});
   const relations = many.map(([name, field]) => {
-    const options = quote(Object.fromEntries(Object.entries(field.many2many).filter(([key]) => key !== "target" && key !== "domain")));
+    const options = quote(Object.fromEntries(Object.entries(field.many2many).filter(([key]) => key !== "target" && key !== "domain" && key !== "candidateDomain")));
     return `  ${name}: Fields.Many2many(${quote(field.many2many.target)}, ${field.many2many.domain ? options.slice(0, -1) + `,"domain": () => (${quote(field.many2many.domain)})}` : options}),`;
   });
   return `${header}import { z } from "zod";\nimport { Fields } from "@/lib/orm/fields";\n${hasSequence ? 'import { fieldInputSchema } from "@/lib/orm/sequence";\n' : ""}import { recordIdentityShape, validateRecordIdentity } from "@/lib/orm/record";\n\n` +

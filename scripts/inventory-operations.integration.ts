@@ -333,6 +333,23 @@ try {
   const unitService = modelService("product.uom"), unitRead = await unitService.read(prisma, admin, fine.id); assert.ok(unitRead.ok);
   assert.equal((await unitService.save(prisma, admin, { ...unitRead.values, quantityStep: "0.01" })).ok, false);
   assert.ok((await unitService.save(prisma, admin, { ...unitRead.values, quantityStep: "0.0001" })).ok);
+
+  // Switching off a product or its unit is refused with goods on hand or planned work, and allowed afterwards.
+  const refusesDeactivation = async (service: typeof productService, id: string) => {
+    const read = await service.read(prisma, admin, id); assert.ok(read.ok);
+    const saved = await service.save(prisma, admin, { ...read.values, active: false });
+    assert.ok(!saved.ok && saved.fieldErrors?.active, JSON.stringify(saved));
+  };
+  await refusesDeactivation(productService, product.id);
+  const retiredUnit = await prisma.productUom.create({ data: { name: "Unidad por retirar", code: "RETIRE" } });
+  const retired = await prisma.productProduct.create({ data: { name: "Por retirar", sku: "RETIRE", type: "goods", uomId: retiredUnit.id } });
+  const plannedRetired = await act(await save(input(ra, "1", "1", retired)), "programar");
+  await refusesDeactivation(productService, retired.id); await refusesDeactivation(unitService, retiredUnit.id);
+  await act(plannedRetired, "cancelar");
+  for (const [service, id] of [[productService, retired.id], [unitService, retiredUnit.id]] as const) {
+    const read = await service.read(prisma, admin, id); assert.ok(read.ok);
+    const saved = await service.save(prisma, admin, { ...read.values, active: false }); assert.ok(saved.ok, JSON.stringify(saved));
+  }
   const locationService = modelService("inventory.location"), locationRead = await locationService.read(prisma, admin, la.internal.id); assert.ok(locationRead.ok);
   assert.equal((await locationService.save(prisma, admin, { ...locationRead.values, type: "customer" })).ok, false);
   const companyService = modelService("company.company"), companyRead = await companyService.read(prisma, admin, a.id); assert.ok(companyRead.ok);

@@ -12,6 +12,7 @@
     "test:inventory:receiving:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts --receiving-only",
     "test:inventory:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts && npm run test:inventory:core:integration",
     "test:inventory:core:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts --core-only",
+    "test:product": "node --conditions=react-server --import tsx --test src/modules/product/lib/*.test.ts",
     "test:product-search:integration": "node --conditions=react-server --import tsx scripts/product-search.integration.ts",
     "test:inventory-company:integration": "node --conditions=react-server --import tsx scripts/inventory-company.integration.ts",
     "test:company-session:integration": "node --conditions=react-server --import tsx scripts/company-session.integration.ts",

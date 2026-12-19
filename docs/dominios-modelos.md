@@ -158,9 +158,10 @@ incompatible una selección por incumplir candidateDomain, ni la borra.
 
 Product.uomId ofrece sólo Uom activas. Su constraint sigue rechazando altas y
 cambios hacia una unidad inactiva, mientras permite editar conservando la unidad
-previa. candidateDomain es una política de selección, no sustituye esa regla de
-negocio ni permisos. Sin SQL adicional; no se admite en bindings legacy,
-Many2many ni parámetros de acciones. Demo ficticia `/sample#identity-search`.
+previa. Desde 2026-12-18 también se admite en Many2many, con el mismo contrato y sin
+combinarse con `create`; caso: Product.purchaseTaxIds/saleTaxIds. candidateDomain es una política de selección, no sustituye esa regla de
+negocio ni permisos. Sin SQL adicional; no se admite en bindings legacy
+ni parámetros de acciones. Demo ficticia `/sample#identity-search`.
 
 Desde 2026-12-01, Product.categoryId y Category.parentId aplican la misma
 política de candidatos y constraints de servidor: altas y cambios requieren
