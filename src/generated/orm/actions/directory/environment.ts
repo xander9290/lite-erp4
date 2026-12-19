@@ -31,6 +31,7 @@ declare module "@/lib/orm/environment" {
       saleUserId: string | null;
       street: string | null;
       streetNumber: string | null;
+      supplierPaymentTermId: string | null;
       townId: string | null;
       type: "contact" | "delivery" | "invoice" | null;
       unitNumber: string | null;
@@ -55,6 +56,11 @@ declare module "@/lib/orm/environment" {
     };
     DirectoryPartnertags: {
       active: boolean;
+      name: string;
+    };
+    DirectoryPaymentterm: {
+      active: boolean;
+      days: number;
       name: string;
     };
   }

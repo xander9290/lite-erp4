@@ -326,6 +326,10 @@ model InventoryWarehouse {
   inventoryStockreturnWarehouseIdRecords InventoryStockreturn[] @relation("InventoryStockreturn_warehouseId")
   inventoryOperationtypeWarehouseIdRecords InventoryOperationtype[] @relation("InventoryOperationtype_warehouseId")
   inventoryOperationWarehouseIdRecords InventoryOperation[] @relation("InventoryOperation_warehouseId")
+
+  // BEGIN lite-erp:purchase:InventoryWarehouse
+  purchaseOrderWarehouseIdRecords PurchaseOrder[] @relation("PurchaseOrder_warehouseId")
+  // END lite-erp:purchase:InventoryWarehouse
 }
 
 model InventoryLocation {

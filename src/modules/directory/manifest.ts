@@ -2,6 +2,7 @@ import { PartnerPhones } from "./models/partnerphones";
 import { PartnerEmails } from "./models/partneremails";
 import { BusinessActivity } from "./models/businessactivity";
 import { PartnerTags } from "./models/partnertags";
+import { PaymentTerm } from "./models/paymentterm";
 import { Partner } from "./models/partner";
 import "server-only";
 import { defineModule } from "@/lib/modules/define";
@@ -80,6 +81,11 @@ export default defineModule({
       views: { form: () => import("./views/BusinessactivityForm") },
     },
 
+    paymentterm: {
+      model: PaymentTerm,
+      views: { form: () => import("./views/PaymenttermForm") },
+    },
+
     partneremails: PartnerEmails,
 
     partnerphones: PartnerPhones,
@@ -95,6 +101,7 @@ export default defineModule({
     Configuración: {
       Etiquetas: "partnertags",
       "Actividad empresarial": "businessactivity",
+      "Condiciones de pago": "paymentterm",
     },
   },
   groups: { admin: "Administrador", auxiliar: "Auxiliar", read: "Consulta" },
@@ -104,6 +111,7 @@ export default defineModule({
       models: [
         "partner",
         "businessactivity",
+        "paymentterm",
         "partnertags",
         "partneremails",
         "partnerphones",
@@ -117,6 +125,7 @@ export default defineModule({
       models: [
         "partner",
         "businessactivity",
+        "paymentterm",
         "partnertags",
         "partneremails",
         "partnerphones",
@@ -128,6 +137,7 @@ export default defineModule({
       models: [
         "partner",
         "businessactivity",
+        "paymentterm",
         "partnertags",
         "partneremails",
         "partnerphones",

@@ -43,6 +43,24 @@ CSV/XLSX. Rechaza fechas nativas de Excel, seriales numéricos y timestamps para
 Date: usar celdas de texto. DateTime mantiene su contrato anterior. No se habilitó
 transfer en modelos adicionales ni se convirtió ninguna columna existente.
 
+## Calendario del ERP (2026-12-18)
+
+`DateInput` sustituye el calendario del navegador en FieldDate (fecha, fecha con hora y
+rangos) y en los filtros de listas. Conserva el input nativo para escribir, por lo que
+formatos, zona horaria, límites y validación no cambian. `CalendarPanel` usa los colores y
+radios de la plantilla activa y la capa superior del navegador (popover), de modo que
+tablas, scroll y diálogos no lo recortan. La aritmética está en `calendar.ts`.
+
+- Abrir: clic en el campo o su icono, Alt+↓, F4 o espacio. Escape cierra sólo el calendario.
+- Días desde domingo; el título cambia a meses y años. Hoy/Ahora, y Limpiar si es opcional.
+- Fecha cierra al elegir. Fecha y hora permite ajustar hora y minutos (cada cinco, más el
+  ya capturado) y cierra con Listo; el minuto exacto puede escribirse en el campo.
+- Teclado: flechas, Inicio/Fin, Re Pág/Av Pág y Mayús para saltar un año.
+- Los días fuera de min/max se muestran tachados y no se pueden elegir.
+
+No añadir `type="date"` directamente en vistas: usar FieldDate, o DateInput fuera de RHF.
+Firefox puede conservar su propio icono y los teléfonos su selector al tocar el campo.
+
 ## Verificación y límites
 
 Pruebas locales del 2026-12-04: calendario/bisiestos/límites, null, entradas

@@ -288,7 +288,7 @@ function DateSample() {
     methods.reset(values); setSubmitted(null); setChange(undefined);
   }
   return (
-    <SampleCard id="field-date" title="FieldDate" description="Fecha, fecha con hora y rangos. Todos son requeridos; el final de cada rango debe ser igual o posterior al inicio.">
+    <SampleCard id="field-date" title="FieldDate" description="Fecha, fecha con hora y rangos, con el calendario del ERP: clic en el campo, en su icono o Alt+↓. También se puede escribir. Todos son requeridos; el final de cada rango debe ser igual o posterior al inicio.">
       <FormLayout methods={methods} onSubmit={(data) => setSubmitted(data)} onInvalid={() => setSubmitted(null)} aria-labelledby="field-date-title">
         <FormGroup legend="Fechas individuales">
           <FieldDate<DateSampleInput> name="date" label="Fecha" type="date" direction="inline" />

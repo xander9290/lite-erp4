@@ -1,0 +1,10 @@
+{
+  "generator": "lite-erp-orm-v1",
+  "module": "actions-purchase",
+  "files": {
+    "environment.ts": "289c53b8136dbafab93672ae283181d1a269779b32bb3525983ab33e591d69f7",
+    "PurchaseOrder.actions.ts": "45a13c0b11a25aa284ecb2836657704eb26a73674f384b9ebc6d61ce3c4378a4",
+    "PurchaseOrderline.actions.ts": "42d48c354e4e668d42bb8b01a3e4c0bf2961d4f250cee859c5ae7d9f8b27fa1c",
+    "PurchaseSupplierprice.actions.ts": "d8adaf704007a96927575707654440d066d7d057734f713f0bcc74c91cfe8f22"
+  }
+}

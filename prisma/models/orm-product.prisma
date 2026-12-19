@@ -57,6 +57,10 @@ model ProductUom {
   inventoryOperationlineUomIdRecords InventoryOperationline[] @relation("InventoryOperationline_uomId")
   inventoryMovementUomIdRecords InventoryMovement[] @relation("InventoryMovement_uomId")
   // END lite-erp:inventory:ProductUom
+
+  // BEGIN lite-erp:purchase:ProductUom
+  purchaseOrderlineUomIdRecords PurchaseOrderline[] @relation("PurchaseOrderline_uomId")
+  // END lite-erp:purchase:ProductUom
 }
 
 model ProductCategory {
@@ -125,6 +129,11 @@ model ProductProduct {
   inventoryValuationProductIdRecords InventoryValuation[] @relation("InventoryValuation_productId")
   inventoryMovementProductIdRecords InventoryMovement[] @relation("InventoryMovement_productId")
   // END lite-erp:inventory:ProductProduct
+
+  // BEGIN lite-erp:purchase:ProductProduct
+  purchaseOrderlineProductIdRecords PurchaseOrderline[] @relation("PurchaseOrderline_productId")
+  purchaseSupplierpriceProductIdRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_productId")
+  // END lite-erp:purchase:ProductProduct
 }
 
 model ProductPackaging {
@@ -142,6 +151,11 @@ model ProductPackaging {
   @@index([productId])
   @@index([createBy])
   @@map("product_packaging")
+
+  // BEGIN lite-erp:purchase:ProductPackaging
+  purchaseOrderlinePackagingIdRecords PurchaseOrderline[] @relation("PurchaseOrderline_packagingId")
+  purchaseSupplierpricePackagingIdRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_packagingId")
+  // END lite-erp:purchase:ProductPackaging
 }
 
 model ProductTax {

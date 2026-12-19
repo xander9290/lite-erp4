@@ -113,6 +113,22 @@ según el usuario; no asumir otras máquinas. Sigue Compras/O.C.; listas de prec
 recomendaron para Ventas y recetas/fabricación para un módulo posterior, sin decisión
 registrada. [Contrato](../src/modules/product/README.md#impuestos-y-claves-sat-2026-12-18).
 
+**Compras, fase 1 (2026-12-18):** módulo `purchase` con orden de compra y precios por
+proveedor, implementado en código **sin comprobar**. Migración
+`20261218210000_purchase_orders` aplicada en Mac el 2026-12-18 según el usuario y dev
+reiniciado; no asumir otras máquinas. Pruebas: `test:purchase`,
+`test:purchase:integration` y regresión `test:product-search:integration`. Siguen recepción,
+reabastecimiento y complementos. [Contrato](../src/modules/purchase/README.md).
+
+**Condiciones de pago (2026-12-18):** catálogo en Directorio, predeterminada por proveedor
+y copiada en la orden; código **sin comprobar**. Migración
+`20261218220000_payment_terms` aplicada en Mac (consulta de sólo lectura del 2026-12-18:
+base al día) y dev reiniciado; no asumir otras máquinas.
+[Contrato](../src/modules/purchase/README.md#condiciones-de-pago).
+
+**Calendario del ERP (2026-12-18):** sustituye el del navegador en FieldDate y filtros;
+implementado **sin comprobar**, sin SQL. [Contrato](campos-fecha.md#calendario-del-erp-2026-12-18).
+
 **Otros pendientes diferidos, sin prioridad nueva por este guardado:**
 
 - Capacidad/desbordamiento y reparto de almacenamiento entre varias ubicaciones.
@@ -120,8 +136,6 @@ registrada. [Contrato](../src/modules/product/README.md#impuestos-y-claves-sat-2
   Productos/Inventario; [alcance](ideas/operaciones-inventario.md#pendiente-cargas-masivas-tras-madurar-productos-e-inventario-2026-12-07).
 - Valoración avanzada, deterioro/VNR, recálculos/reversiones y contabilidad según
   [diseño de costeo](ideas/costeo-inventario.md).
-- Compras/O.C. como módulo separado y su integración con recepciones, ante encargo
-  explícito; el documento actual de compra de Inventario no es una orden de compra.
 - Retomar los ejercicios guiados del framework después de finalizar Inventario y
   Productos, conforme a AGENTS.md.
 - Estrategia por entornos pendiente de acuerdo/implementación, con Mac desarrollo

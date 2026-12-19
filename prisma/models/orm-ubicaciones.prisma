@@ -12,13 +12,13 @@ model UbicacionesPais {
   @@map("ubicaciones_pais")
   ubicacionesEstadoPaisIdRecords UbicacionesEstado[] @relation("UbicacionesEstado_paisId")
 
-  // BEGIN lite-erp:directory:UbicacionesPais
-  directoryPartnerCountryIdRecords DirectoryPartner[] @relation("DirectoryPartner_countryId")
-  // END lite-erp:directory:UbicacionesPais
-
   // BEGIN lite-erp:company:UbicacionesPais
   companyCompanyCountryIdRecords CompanyCompany[] @relation("CompanyCompany_countryId")
   // END lite-erp:company:UbicacionesPais
+
+  // BEGIN lite-erp:directory:UbicacionesPais
+  directoryPartnerCountryIdRecords DirectoryPartner[] @relation("DirectoryPartner_countryId")
+  // END lite-erp:directory:UbicacionesPais
 }
 
 model UbicacionesEstado {
@@ -38,13 +38,13 @@ model UbicacionesEstado {
   @@map("ubicaciones_estado")
   ubicacionesMunicipioEstadoIdRecords UbicacionesMunicipio[] @relation("UbicacionesMunicipio_estadoId")
 
-  // BEGIN lite-erp:directory:UbicacionesEstado
-  directoryPartnerProvinceIdRecords DirectoryPartner[] @relation("DirectoryPartner_provinceId")
-  // END lite-erp:directory:UbicacionesEstado
-
   // BEGIN lite-erp:company:UbicacionesEstado
   companyCompanyProvinceIdRecords CompanyCompany[] @relation("CompanyCompany_provinceId")
   // END lite-erp:company:UbicacionesEstado
+
+  // BEGIN lite-erp:directory:UbicacionesEstado
+  directoryPartnerProvinceIdRecords DirectoryPartner[] @relation("DirectoryPartner_provinceId")
+  // END lite-erp:directory:UbicacionesEstado
 }
 
 model UbicacionesMunicipio {
@@ -64,13 +64,13 @@ model UbicacionesMunicipio {
   @@map("ubicaciones_municipio")
   ubicacionesLocalidadMunicipioIdRecords UbicacionesLocalidad[] @relation("UbicacionesLocalidad_municipioId")
 
-  // BEGIN lite-erp:directory:UbicacionesMunicipio
-  directoryPartnerCountyIdRecords DirectoryPartner[] @relation("DirectoryPartner_countyId")
-  // END lite-erp:directory:UbicacionesMunicipio
-
   // BEGIN lite-erp:company:UbicacionesMunicipio
   companyCompanyCountyIdRecords CompanyCompany[] @relation("CompanyCompany_countyId")
   // END lite-erp:company:UbicacionesMunicipio
+
+  // BEGIN lite-erp:directory:UbicacionesMunicipio
+  directoryPartnerCountyIdRecords DirectoryPartner[] @relation("DirectoryPartner_countyId")
+  // END lite-erp:directory:UbicacionesMunicipio
 }
 
 model UbicacionesLocalidad {
@@ -89,11 +89,11 @@ model UbicacionesLocalidad {
   @@index([createBy])
   @@map("ubicaciones_localidad")
 
-  // BEGIN lite-erp:directory:UbicacionesLocalidad
-  directoryPartnerTownIdRecords DirectoryPartner[] @relation("DirectoryPartner_townId")
-  // END lite-erp:directory:UbicacionesLocalidad
-
   // BEGIN lite-erp:company:UbicacionesLocalidad
   companyCompanyTownIdRecords CompanyCompany[] @relation("CompanyCompany_townId")
   // END lite-erp:company:UbicacionesLocalidad
+
+  // BEGIN lite-erp:directory:UbicacionesLocalidad
+  directoryPartnerTownIdRecords DirectoryPartner[] @relation("DirectoryPartner_townId")
+  // END lite-erp:directory:UbicacionesLocalidad
 }

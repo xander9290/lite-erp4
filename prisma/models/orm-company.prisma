@@ -50,6 +50,10 @@ model CompanyCompany {
   inventoryValuationMatrixIdRecords InventoryValuation[] @relation("InventoryValuation_matrixId")
   inventoryMovementCompanyIdRecords InventoryMovement[] @relation("InventoryMovement_companyId")
   // END lite-erp:inventory:CompanyCompany
+
+  // BEGIN lite-erp:purchase:CompanyCompany
+  purchaseOrderCompanyIdRecords PurchaseOrder[] @relation("PurchaseOrder_companyId")
+  // END lite-erp:purchase:CompanyCompany
 }
 
 model CompanyCoreUser {

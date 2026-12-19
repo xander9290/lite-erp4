@@ -4,6 +4,7 @@ import { useCallback, useId, useMemo, useState, useSyncExternalStore, type Compo
 import { useController, useFormContext, type FieldError, type FieldValues } from "react-hook-form";
 import { useModelField } from "./modelFields";
 import FieldVisibility from "./FieldVisibility";
+import DateInput from "./DateInput";
 import type { BaseFieldProps } from "./field.types";
 import { fieldDirectionClassName, fieldInputClassName, fieldLabelClassName } from "./field.styles";
 import { createFieldDateFormat, readFieldDateRange, type FieldDateEndpoint, type FieldDateRange } from "./dateValues";
@@ -110,40 +111,31 @@ function DateControl<TFieldValues extends FieldValues = FieldValues>(props: Fiel
     const bounds = ready ? format.inputBounds(endpoint, rangeValue) : {};
     const summary = ready ? format.toDisplay(current) : "";
     return (
-      <div className="relative min-w-0">
-        <input
-          {...inputProps}
-          {...bounds}
-          id={nativeId}
-          name={endpoint ? `${name}.${endpoint}` : name}
-          ref={!endpoint || focusEndpoint === endpoint ? fieldRef : undefined}
-          type={type === "datetime" ? "datetime-local" : "date"}
-          autoComplete="off"
-          disabled={fieldDisabled || !ready}
-          readOnly={readOnly}
-          required={required}
-          autoFocus={autoFocus && (!endpoint || focusEndpoint === endpoint)}
-          step={step ?? (type === "datetime" ? "any" : 1)}
-          value={ready ? format.toInput(current) : ""}
-          className={`${fieldInputClassName} peer px-1 [color-scheme:inherit] transition-[border-color]! ${summary ? "not-focus:text-transparent not-focus:[-webkit-text-fill-color:transparent] not-focus:[&::-webkit-datetime-edit]:opacity-0" : ""} ${className}`}
-          style={style}
-          aria-label={endpoint ? (endpointLabel ? undefined : endpoint === "start" ? "Fecha inicial" : "Fecha final") : accessibleLabel}
-          aria-labelledby={endpoint ? undefined : labelledBy}
-          aria-invalid={fieldState.invalid || inputProps["aria-invalid"]}
-          aria-describedby={description}
-          onChange={(event) => changeDate(event.currentTarget.value, endpoint)}
-          onFocus={range ? undefined : onFocus}
-          onBlur={range ? undefined : (event) => { checkOnBlur(); onBlur?.(event); }}
-        />
-        {summary && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-8 left-1 flex min-w-0 items-center text-sm text-base-content peer-focus:invisible peer-disabled:opacity-40"
-          >
-            <span className="truncate">{summary}</span>
-          </span>
-        )}
-      </div>
+      <DateInput
+        {...inputProps}
+        {...bounds}
+        id={nativeId}
+        name={endpoint ? `${name}.${endpoint}` : name}
+        inputRef={!endpoint || focusEndpoint === endpoint ? fieldRef : undefined}
+        type={type === "datetime" ? "datetime-local" : "date"}
+        disabled={fieldDisabled || !ready}
+        readOnly={readOnly}
+        required={required}
+        autoFocus={autoFocus && (!endpoint || focusEndpoint === endpoint)}
+        step={step ?? (type === "datetime" ? "any" : 1)}
+        value={ready ? format.toInput(current) : ""}
+        summary={summary}
+        calendarLabel={[ariaLabel || fieldLabel || name, endpoint && (endpointLabel || (endpoint === "start" ? "Fecha inicial" : "Fecha final"))].filter(Boolean).join(", ")}
+        className={`${fieldInputClassName} ${className}`}
+        style={style}
+        aria-label={endpoint ? (endpointLabel ? undefined : endpoint === "start" ? "Fecha inicial" : "Fecha final") : accessibleLabel}
+        aria-labelledby={endpoint ? undefined : labelledBy}
+        aria-invalid={fieldState.invalid || inputProps["aria-invalid"]}
+        aria-describedby={description}
+        onValueChange={text => changeDate(text, endpoint)}
+        onEnter={range ? undefined : onFocus}
+        onLeave={range ? undefined : event => { checkOnBlur(); onBlur?.(event); }}
+      />
     );
   }
 

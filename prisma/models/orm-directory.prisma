@@ -69,6 +69,8 @@ model DirectoryPartner {
   saleUser User? @relation("DirectoryPartner_saleUserId", fields: [saleUserId], references: [id], onDelete: Restrict)
   purchaseUserId String? @map("purchase_user_id")
   purchaseUser User? @relation("DirectoryPartner_purchaseUserId", fields: [purchaseUserId], references: [id], onDelete: Restrict)
+  supplierPaymentTermId String? @map("supplier_payment_term_id")
+  supplierPaymentTerm DirectoryPaymentterm? @relation("DirectoryPartner_supplierPaymentTermId", fields: [supplierPaymentTermId], references: [id], onDelete: Restrict)
   isCustomer Boolean @default(false) @map("is_customer")
   isSupplier Boolean @default(false) @map("is_supplier")
   createBy String? @map("create_by")
@@ -82,6 +84,7 @@ model DirectoryPartner {
   @@index([parentId])
   @@index([saleUserId])
   @@index([purchaseUserId])
+  @@index([supplierPaymentTermId])
   @@index([createBy])
   @@map("directory_partner")
   directoryPartnerParentIdRecords DirectoryPartner[] @relation("DirectoryPartner_parentId")
@@ -90,6 +93,11 @@ model DirectoryPartner {
   directoryPartneremailsPartnerIdRecords DirectoryPartneremails[] @relation("DirectoryPartneremails_partnerId")
   directoryPartnerphonesPartnerIdRecords DirectoryPartnerphones[] @relation("DirectoryPartnerphones_partnerId")
   directoryCoreUserPartnerIdRecords DirectoryCoreUser? @relation("DirectoryCoreUser_partnerId")
+
+  // BEGIN lite-erp:purchase:DirectoryPartner
+  purchaseOrderSupplierIdRecords PurchaseOrder[] @relation("PurchaseOrder_supplierId")
+  purchaseSupplierpriceSupplierIdRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_supplierId")
+  // END lite-erp:purchase:DirectoryPartner
 }
 
 model DirectoryPartnertags {
@@ -122,6 +130,24 @@ model DirectoryBusinessactivity {
   @@map("directory_businessactivity")
   directoryPartnerActivityIdsLinkTargetRecords DirectoryPartnerActivityIdsLink[] @relation("DirectoryPartnerActivityIdsLink_target")
   directoryBusinessactivityParentIdRecords DirectoryBusinessactivity[] @relation("DirectoryBusinessactivity_parentId")
+}
+
+model DirectoryPaymentterm {
+  id String @id @default(cuid())
+  name String @unique @db.VarChar(60)
+  days Int @default(0)
+  active Boolean @default(true)
+  createBy String? @map("create_by")
+  createByUser User? @relation("DirectoryPaymentterm_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([createBy])
+  @@map("directory_paymentterm")
+  directoryPartnerSupplierPaymentTermIdRecords DirectoryPartner[] @relation("DirectoryPartner_supplierPaymentTermId")
+
+  // BEGIN lite-erp:purchase:DirectoryPaymentterm
+  purchaseOrderPaymentTermIdRecords PurchaseOrder[] @relation("PurchaseOrder_paymentTermId")
+  // END lite-erp:purchase:DirectoryPaymentterm
 }
 
 model DirectoryPartneremails {

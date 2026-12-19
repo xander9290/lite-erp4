@@ -143,6 +143,13 @@ export class Partner extends Model {
     domain: (d) => d.eq("active", true),
     tracking: true,
   });
+  // Sólo compras; las condiciones de venta del cliente serán un dato distinto.
+  supplierPaymentTermId = Fields.Many2one("DirectoryPaymentterm", {
+    label: "Condiciones de pago",
+    onDelete: "Restrict",
+    candidateDomain: (d) => d.eq("active", true),
+    tracking: true,
+  });
   emailIds = Fields.One2many("DirectoryPartneremails", {
     label: "Correos adicionales",
     inverse: "partnerId",
@@ -269,6 +276,24 @@ export class Partner extends Model {
     if (typeof zipNumber !== "string" || !/^[0-9]{5}$/.test(zipNumber)) {
       throw new Err("Revisa el código postal.", {
         zipNumber: "Introduce exactamente cinco dígitos.",
+      });
+    }
+  }
+
+  @constraint("supplierPaymentTermId")
+  async validatePaymentTerm(
+    values: ModelTypes["values"],
+    context: ModelTypes["context"],
+  ) {
+    const termId = values.supplierPaymentTermId;
+    if (typeof termId !== "string" || !termId) return;
+    // Conserva una condición que se desactivó después de asignarla.
+    if (context.previous?.supplierPaymentTermId === termId) return;
+
+    const term = await context.env.DirectoryPaymentterm.read(termId, ["active"]);
+    if (!term?.active) {
+      throw new Err("Revisa las condiciones de pago.", {
+        supplierPaymentTermId: "Selecciona una condición de pago activa.",
       });
     }
   }

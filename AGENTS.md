@@ -84,6 +84,22 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Cajón de aplicaciones
 
+- Condiciones de pago (2026-12-18): por petición del usuario se definen en el contacto
+  proveedor, pasan a la orden de compra y pasarán a la factura de proveedor al
+  desarrollar Facturación. Catálogo en Directorio con días de crédito; los documentos
+  copian nombre y días, nunca dependen del catálogo vigente. Las de clientes serán otro
+  dato, sin adelantarlo. Contrato en [Compras](src/modules/purchase/README.md).
+
+- Compras (2026-12-18): el usuario reafirma que el ERP debe tener lo básico pero
+  esencial y que Odoo es referencia, no modelo a imitar; aplicarlo al proponer
+  alcance de cualquier módulo. Orden por sucursal activa: Auxiliar prepara,
+  Administrador confirma; precios por proveedor compartidos por matriz; sólo MXN;
+  sin recibir de más; faltantes pendientes en la orden, nunca también como
+  backorder de Inventario; servicios sin Inventario; Consulta sin precios.
+  Empaques e impuestos se copian en la línea y las acciones conservan lo guardado.
+  Recepción, reabastecimiento e impresión son fases posteriores. Contrato en
+  [Compras](src/modules/purchase/README.md); activación en continuidad.
+
 - Reabastecimiento → Crear solicitud (2026-12-18): cobertura por sucursal
   receptora/almacén/producto, entre todas las abastecedoras. Solicitada cubre lo
   solicitado; Autorizada/En atención cubren autorizado menos cerrado menos enviado.
@@ -544,6 +560,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Los nombres de AppContainer deben verse completos: permitir varias líneas con palabras largas adaptables, sin `truncate` ni recorte por cantidad de líneas. Mantener espacio uniforme bajo los iconos, separación lateral y dos columnas en pantallas de 320 px. AppGrid centra las columnas ocupadas y conserva scroll vertical.
 
 ## Preferencias de diseño de formularios
+
+- Calendario propio (2026-12-18): por petición del usuario, fechas y fecha/hora usan
+  `DateInput`/`CalendarPanel` con la paleta activa, no el calendario del navegador;
+  también en filtros. Conserva el input nativo para escribir y los contratos de valor.
+  Usar FieldDate, o DateInput fuera de RHF. Contrato en [fechas](docs/campos-fecha.md).
 
 - Estados como stepper (2026-12-13): aplicar a FieldSelect widget=statebar el
   estilo inspirado en Versa, horizontal, círculos numerados conectados y etiqueta

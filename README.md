@@ -93,6 +93,8 @@ Los nombres de categorías son únicos entre hermanos y entre raíces, incluyend
 inactivas e ignorando mayúsculas/espacios exteriores al guardar por el servicio.
 Ficha y políticas de compra/venta añadidas en código el 2026-12-18, seguidas de empaques por producto, impuestos y claves SAT (activación en continuidad).
 [Reglas y límites de Productos](src/modules/product/README.md).
+Compras, fase 1 en código desde el 2026-12-18: orden de compra y precios por proveedor, sin
+recepción todavía. [Reglas y límites de Compras](src/modules/purchase/README.md).
 Implementado el 2026-12-06 el primer flujo de inventario: operaciones con líneas
 inline, programación, recepción de compra, entrega a cliente y traslado interno
 entre ubicaciones/almacenes de la misma sucursal. La confirmación actualiza

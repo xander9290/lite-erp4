@@ -1,5 +1,6 @@
 "use client";
 
+import { useWatch } from "react-hook-form";
 import ModelForm, {
   ModelExtensions,
   ModelChildCollections,
@@ -126,6 +127,7 @@ export default function PartnerForm({
           </FormGroup>
           <FormGroup id="purchaseInfo" legend="Compras">
             <FieldMany2One<Values> name="purchaseUserId" direction="inline" />
+            <SupplierFields />
           </FormGroup>
         </NotebookPage>
         <NotebookPage name="otherInfo" label="Otra información" className="p-1">
@@ -145,5 +147,17 @@ export default function PartnerForm({
       {/* Campos que otros módulos añaden a este modelo (extensiones). */}
       <ModelExtensions />
     </ModelForm>
+  );
+}
+
+/** Datos que sólo aplican cuando el contacto está marcado como proveedor. */
+function SupplierFields() {
+  const isSupplier = useWatch({ name: "isSupplier" }) === true;
+  return (
+    <FieldMany2One<Values>
+      name="supplierPaymentTermId"
+      direction="inline"
+      invisible={!isSupplier}
+    />
   );
 }

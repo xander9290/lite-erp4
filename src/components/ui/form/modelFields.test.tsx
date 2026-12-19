@@ -31,6 +31,7 @@ test("calendar Date inherits metadata and respects hidden and no-write policies"
   assert.match(html, /type="date"/);
   assert.match(html, /required=""/);
   assert.match(html, /readOnly=""/);
+  assert.doesNotMatch(html, /Abrir calendario/);
   assert.match(html, /autoComplete="off"/i);
   assert.doesNotMatch(renderToStaticMarkup(<Calendar hidden />), /name="day"|Fecha documental/);
 });
