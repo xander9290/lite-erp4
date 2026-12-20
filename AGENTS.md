@@ -114,7 +114,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   y cancela confirmadas; Consulta sin importes; proveedor+folio y UUID únicos entre vigentes;
   sólo MXN. Fase 2 (2026-12-20): pagos PP- aplicados a facturas confirmadas del proveedor, sin
   anticipos; aplicado = importe; Administrador confirma/cancela y el saldo (total según factura)
-  sólo cambia por ellos; factura con pagos no se cancela. XML fase 3; sin notas de crédito ni asientos. Extensiones sólo de
+  sólo cambia por ellos; factura con pagos no se cancela. Fase 3 (2026-12-20): XML opcional sólo
+  propone datos (sin guardar ni conservar archivo), rechaza tipo ≠ I, moneda ≠ MXN y emisor ajeno; no
+  valida firma/SAT. Sin notas de crédito ni asientos. Extensiones sólo de
   presentación admitidas. [Contrato](src/modules/invoicing/README.md); activación en continuidad.
 
 - Reabastecimiento → Crear solicitud (2026-12-18): cobertura por sucursal

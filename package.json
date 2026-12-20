@@ -14,6 +14,7 @@
     "test:inventory:core:integration": "node --conditions=react-server --import tsx scripts/inventory-operations.integration.ts --core-only",
     "test:purchase": "node --conditions=react-server --import tsx --test src/modules/purchase/lib/*.test.ts",
     "test:purchase:integration": "node --conditions=react-server --import tsx scripts/purchase.integration.ts",
+    "test:invoicing": "node --conditions=react-server --import tsx --test src/modules/invoicing/lib/*.test.ts",
     "test:invoicing:integration": "node --conditions=react-server --import tsx scripts/invoicing.integration.ts",
     "test:product": "node --conditions=react-server --import tsx --test src/modules/product/lib/*.test.ts",
     "test:product-search:integration": "node --conditions=react-server --import tsx scripts/product-search.integration.ts",

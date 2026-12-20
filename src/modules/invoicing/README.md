@@ -88,7 +88,31 @@ Fuera de esta fase: anticipos y saldos a favor, descuento por pronto pago (las
 opciones de la orden no se aplican todavía), conciliación bancaria, cheques
 impresos, otras monedas y asientos.
 
+## XML del proveedor, fase 3 (2026-12-20)
+
+**Estado:** sin SQL. Confirmado por el usuario en desarrollo Mac («listo, funciona», en
+general).
+
+Opcional, en una factura en Borrador: **Leer XML del proveedor** toma del CFDI la
+serie y folio, el folio fiscal (UUID), la fecha y el total, y los pone en el
+formulario. No guarda nada: el usuario revisa y guarda como siempre, con todas las
+reglas de la fase 1. El archivo no se conserva.
+
+- Lee CFDI 3.3 y 4.0, hasta 900 KB (por debajo del límite de 1 MB de las acciones
+  de servidor). Sólo lee atributos de Comprobante, Emisor, Receptor y
+  TimbreFiscalDigital; rechaza DOCTYPE y entidades, y no resuelve nada externo.
+- **Rechaza:** tipos distintos de Ingreso (I): notas de crédito (E), pagos (P),
+  traslados (T) y nómina (N); monedas distintas de MXN; y un emisor cuyo RFC no es el
+  del proveedor de la orden.
+- **Avisa sin bloquear:** proveedor sin RFC en Directorio (no se pudo comparar), XML
+  sin timbre o sin serie y folio.
+- El total del XML se redondea a centavos (mitades hacia arriba).
+- Requiere permiso de crear facturas; Consulta no puede usarlo.
+- **No valida la firma ni consulta el estado en el SAT.** El RFC de la sucursal
+  (receptor) no se compara: Sucursales aún no guarda RFC.
+
 ### Pruebas
 
 `npm run test:invoicing:integration` usa un esquema temporal propio y lo borra al
-terminar. Cubre facturas y pagos.
+terminar. Cubre facturas, lectura del XML y pagos. `npm run test:invoicing` prueba
+el lector del CFDI sin base de datos.

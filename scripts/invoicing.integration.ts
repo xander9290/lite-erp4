@@ -50,7 +50,7 @@ try {
   await prisma.productProductPurchaseTaxIdsLink.create({ data: { sourceId: screw.id, targetId: vat.id } });
   const box = await prisma.productPackaging.create({ data: { productId: screw.id, name: "Caja", quantity: "12" } });
   const freight = await prisma.productProduct.create({ data: { name: "Flete", sku: "FLE", uomId: unit.id, type: "service" } });
-  const supplier = await prisma.directoryPartner.create({ data: { name: "Proveedor", partnerType: "company", isSupplier: true } });
+  const supplier = await prisma.directoryPartner.create({ data: { name: "Proveedor", partnerType: "company", isSupplier: true, vat: "PRO010101AB1" } });
   const stranger = await prisma.directoryPartner.create({ data: { name: "Otro proveedor", partnerType: "company", isSupplier: true } });
   const warehouse = await prisma.inventoryWarehouse.create({ data: { name: "Central", code: "CEN", companyId: a.id } });
   const receiving = await prisma.inventoryLocation.create({ data: { name: "Recepción", type: "receiving", companyId: a.id, warehouseId: warehouse.id } });
@@ -130,6 +130,18 @@ try {
   assert.ok(!JSON.stringify(readable.values).includes("656.80") && !JSON.stringify(readable.values).includes("unitPrice"), "amounts never reach Consulta");
   assert.equal((await invoices.save(reader, draftInvoice({ supplierFolio: "A-200" }))).ok, false);
 
+  // The supplier's XML only proposes data: issuer, type and currency are checked; nothing is saved.
+  const { invoiceFromXml } = await import("../src/modules/invoicing/lib/invoice-xml");
+  const xml = (rfc: string, attributes = 'TipoDeComprobante="I" Moneda="MXN"') => `<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" Serie="B" Folio="7" Fecha="2026-12-22T09:00:00" SubTotal="100" Total="116" ${attributes}><cfdi:Emisor Rfc="${rfc}"/><cfdi:Complemento><tfd:TimbreFiscalDigital UUID="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"/></cfdi:Complemento></cfdi:Comprobante>`;
+  const fromXml = (who: typeof admin, text: string) => withActor(who, () => prisma.$transaction(tx => invoiceFromXml(tx, who, order.id, text), { isolationLevel: "RepeatableRead" }));
+  const proposed = await fromXml(auxiliary, xml("PRO010101AB1"));
+  assert.deepEqual([proposed.supplierFolio, proposed.uuid, proposed.invoiceDate, proposed.supplierTotal, proposed.warnings], ["B-7", "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE", "2026-12-22", "116.00", []]);
+  await assert.rejects(fromXml(auxiliary, xml("OTR010101AB1")), /no es el proveedor/);
+  await assert.rejects(fromXml(auxiliary, xml("PRO010101AB1", 'TipoDeComprobante="E" Moneda="MXN"')), /nota de crédito/);
+  await assert.rejects(fromXml(auxiliary, xml("PRO010101AB1", 'TipoDeComprobante="I" Moneda="USD"')), /sólo se registran facturas en MXN/);
+  await assert.rejects(fromXml(reader, xml("PRO010101AB1")), "Consulta does not register invoices");
+  assert.equal(await prisma.invoicingSupplierinvoice.count({ where: { uuid: { not: null } } }), 0, "reading the XML saves nothing");
+
   // Payments: Auxiliar prepares, Administrador confirms; each one lowers the balance of its invoices.
   const payment = (patch: object = {}) => ({ ...defaults("invoicing.supplierpayment"), companyId: a.id, supplierId: supplier.id, paymentDate: "2026-12-21", amount: "500", ...patch });
   const paymentLine = (patch: object) => { const row = defaults("invoicing.supplierpaymentline"); delete row.paymentId; return { ...row, ...patch }; };
@@ -183,7 +195,7 @@ try {
   assert.deepEqual(freed.lineIds.map(row => [row.productId, row.quantity]).sort(), [[freight.id, "1.000000"], [screw.id, "60.000000"]].sort());
   assert.ok((await invoices.save(auxiliary, draftInvoice({ supplierFolio: "A-100" }))).ok, "a cancelled invoice's folio can be used again");
   assert.equal(await prisma.inventoryMovement.count(), 2, "invoices never move stock");
-  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación pagos, saldos y cancelaciones comprobados en un esquema temporal.");
+  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación XML, pagos, saldos y cancelaciones comprobados en un esquema temporal.");
 } finally {
   await prisma.$disconnect();
   await shared?.$disconnect();

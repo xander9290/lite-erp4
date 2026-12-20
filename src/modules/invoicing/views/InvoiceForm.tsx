@@ -18,6 +18,7 @@ import { InvoicingSupplierinvoiceActions as actions } from "@/generated/orm/acti
 import type { ModelClientConfig } from "@/lib/modules/config";
 import { formatDecimal } from "@/lib/orm/decimal";
 import { quantityCell } from "@/modules/product/components/FieldQuantity";
+import InvoiceXml from "./InvoiceXml";
 
 export default function InvoiceForm({ config, id }: { config: ModelClientConfig; id?: string }) {
   return (
@@ -87,6 +88,7 @@ function InvoiceFields({ config }: { config: ModelClientConfig }) {
       <div className="col-span-full min-w-0">
         <FieldText name="name" widget="header" />
       </div>
+      {draft && <InvoiceXml />}
       <FormGroup id="general" legend="Datos de la factura">
         <FieldMany2One name="orderId" readOnly={!draft} direction="inline" />
         <FieldText name="supplierFolio" readOnly={!draft} placeholder="Serie y folio impresos" direction="inline" />

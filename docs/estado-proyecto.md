@@ -208,7 +208,13 @@ de presentación (vista o inserciones, sin tabla). [Contrato](../src/modules/inv
   sin detallar cada prueba; el agente no ejecutó pruebas. En commit del 2026-12-20, sin push. No
   asumir las migraciones de Facturación en Windows u otras bases.
   [Contrato](../src/modules/invoicing/README.md#pagos-y-cuentas-por-pagar-fase-2-2026-12-20).
-- **Siguiente paso:** acordar lo siguiente: fase 3 de Facturación (XML opcional) o Ventas.
+- **Fase 3, XML del proveedor (2026-12-20):** botón «Leer XML del proveedor» en la factura en Borrador;
+  llena serie y folio, UUID, fecha y total sin guardar ni conservar el archivo. Rechaza tipos ≠ I,
+  monedas ≠ MXN y emisor distinto del proveedor; no valida firma ni estado en el SAT. Sin SQL ni
+  dependencias nuevas (lector propio de atributos). El usuario confirmó «listo, funciona», en
+  general, sin detallar cada prueba; el agente no ejecutó pruebas. En commit del 2026-12-20, sin push. [Contrato](../src/modules/invoicing/README.md#xml-del-proveedor-fase-3-2026-12-20).
+- **Siguiente paso:** las tres fases de Facturación de proveedor están confirmadas; acordar lo
+  siguiente (p. ej. Ventas y facturas de cliente, o RFC de sucursales).
 
 **Ajustes pedidos por el usuario (2026-12-19):** términos de pago (nombre y días después de la
 factura) en Directorio → Configuración, relacionados con proveedor y cliente en lugar de los
