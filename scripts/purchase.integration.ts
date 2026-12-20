@@ -94,17 +94,25 @@ try {
   const rejectPartner = async (id: string, patch: object, field: string) => { const result = await savePartner(admin, id, patch); assert.ok(!result.ok && result.fieldErrors?.[field as never], JSON.stringify({ field, result })); };
   await rejectPartner(supplier.id, { paymentIds: [option("", 0, "0")] }, "paymentIds.0.name");
   await rejectPartner(supplier.id, { paymentIds: [option("Regalo", 0, "101")] }, "paymentIds.0.discount");
-  await rejectPartner(customer.id, { customerCreditDays: 10 }, "customerCreditLimit");
+  // Payment terms: name and days after the invoice date, chosen in the contact.
+  const paymentTerms = modelService("directory.paymentterm");
+  const saveTerm = (who: typeof admin, name: string, days: number, active = true) => withActor(who, () => paymentTerms.save(prisma, who, { name, days, active }));
+  const term = async (name: string, days: number, active = true) => { const result = await saveTerm(admin, name, days, active); assert.ok(result.ok, JSON.stringify(result)); return result.values as Saved; };
+  const fortnight = await term("Crédito a 15 días", 15), month = await term("Crédito a 30 días", 30), retired = await term("90 días", 90, false);
+  assert.equal((await saveTerm(admin, "  Crédito a  15 días ", 20)).ok, false, "names are unique");
+  assert.equal((await saveTerm(directoryAux, "Otro", 5)).ok, false, "Auxiliar only consults terms");
+  await rejectPartner(supplier.id, { supplierPaymentTermId: retired.id }, "supplierPaymentTermId");
+  await rejectPartner(customer.id, { customerPaymentTermId: month.id }, "customerCreditLimit");
   await rejectPartner(customer.id, { creditSuspended: true }, "suspendReason");
   const agreedPayments = [option("Pago puntual", 0, "8"), option("A 15 días", 15, "0")];
-  await conditions({ supplierCreditDays: 15, supplierDiscount: "8", minimumOrder: "500", leadDays: 3, paymentIds: agreedPayments });
+  await conditions({ supplierPaymentTermId: fortnight.id, supplierDiscount: "8", minimumOrder: "500", leadDays: 3, paymentIds: agreedPayments });
   await rejectPartner(supplier.id, { isSupplier: false }, "isSupplier");
   const sold = await savePartner(admin, customer.id, { paymentIds: [option("A 30 días", 30, "0")] });
   assert.ok(sold.ok && (sold.values as { paymentIds: { profile: string }[] }).paymentIds[0].profile === "customer", "a new line takes the only profile of the contact");
   for (const patch of [{ supplierDiscount: "50" }, { paymentIds: [] }]) assert.equal((await savePartner(directoryAux, supplier.id, patch).catch(() => ({ ok: false }))).ok, false, "Auxiliar only consults conditions");
   assert.ok((await savePartner(directoryAux, supplier.id, { street: "Centro" })).ok, "Auxiliar still edits the rest of the contact");
   const hidden = JSON.stringify(await readPartner(reader, supplier.id));
-  assert.ok(!["supplierDiscount", "minimumOrder", "Pago puntual"].some(text => hidden.includes(text)), "conditions never reach Consulta");
+  assert.ok(!["supplierPaymentTermId", "supplierDiscount", "minimumOrder", "Pago puntual"].some(text => hidden.includes(text)), "conditions never reach Consulta");
   assert.equal((await quote(auxiliary, null)).discount, "8.00", "a buyer uses the conditions without opening Directory's records");
 
   // The server recalculates everything the browser may have altered.
@@ -140,7 +148,7 @@ try {
   assert.equal((await save(auxiliary, { ...submitted, lineIds: [{ ...submitted.lineIds[0], quantity: "11" }] })).ok, false);
   const returned = await acted(auxiliary, submitted, "volverABorrador");
 
-  await conditions({ supplierCreditDays: 30, paymentIds: [option("A 30 días", 30, "0")] });
+  await conditions({ supplierPaymentTermId: month.id, paymentIds: [option("A 30 días", 30, "0")] });
   const other1 = await saved(auxiliary, draft());
   assert.equal(other1.paymentTerms, "Crédito a 30 días");
   assert.deepEqual(planOf(other1), [["A 30 días", null, "0.00", "1392.00"]]);
@@ -157,7 +165,7 @@ try {
   // Tolerates midnight between both calls.
   assert.ok([before, today()].some(day => JSON.stringify(planOf(confirmed).map(row => row[1])) === JSON.stringify([day, addDays(day, 15)])), JSON.stringify(confirmed.paymentIds));
   assert.equal((await act(auxiliary, confirmed, "actualizarCondiciones")).ok, false);
-  await conditions({ supplierCreditDays: 0, paymentIds: [] });
+  await conditions({ supplierPaymentTermId: null, paymentIds: [] });
   const halved = await saved(auxiliary, { ...other1, paymentIds: [], lineIds: [{ ...other1.lineIds[0], quantity: "5" }] });
   assert.deepEqual([planOf(halved).length, planOf(halved)[0][3]], [1, halved.total], "the server keeps the options and follows the new total");
   const refreshed = await acted(auxiliary, halved, "actualizarCondiciones");

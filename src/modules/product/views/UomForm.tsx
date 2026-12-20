@@ -25,7 +25,7 @@ export default function UomForm({ config, id }: { config: ModelClientConfig; id?
         <FieldBoolean<Values> name="active" direction="inline" />
       </FormGroup>
       <FormGroup id="precision" legend="Cantidades permitidas">
-        <FieldDecimal<Values> name="quantityStep" direction="inline" />
+        <FieldDecimal<Values> name="quantityStep" decimals={0} direction="inline" />
         <p className="text-sm text-base-content/70">
           Incremento mínimo que admiten los documentos: 1 para piezas enteras, 0.001 para milésimas o 0.25 para
           cuartos. Con movimientos registrados sólo puede hacerse más fino.

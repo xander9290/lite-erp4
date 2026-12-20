@@ -15,9 +15,9 @@ import FieldSelect from "@/components/ui/form/FieldSelect";
 import FieldOne2many from "@/components/ui/form/FieldOne2many";
 import { FormActionsContext } from "@/components/ui/form/formActions";
 import type { ModelClientConfig } from "@/lib/modules/config";
-import { formatDecimal } from "@/lib/orm/decimal";
 import { InventoryBranchtransferActions as actions } from "@/generated/orm/actions/inventory/InventoryBranchtransfer.actions";
 import { transferRoutingOptions } from "../transfer-actions";
+import { quantityCell, QuantityText } from "@/modules/product/components/FieldQuantity";
 import { ProductCell } from "./OperationForm";
 import TransferReceiptButton from "./TransferReceiptButton";
 type Routing = Extract<Awaited<ReturnType<typeof transferRoutingOptions>>, { ok: true }>["data"];
@@ -39,7 +39,7 @@ function TransferTracking({ rows }: { rows: readonly unknown[] }) {
         <h3 className="mb-1 font-medium">Línea {index + 1}</h3>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">{fields.map(([field, label]) => <div key={field}>
           <dt className="text-xs text-base-content/60">{label}</dt>
-          <dd className="tabular-nums">{row[field] == null ? "—" : formatDecimal(String(row[field]), 6)}</dd>
+          <dd className="tabular-nums"><QuantityText value={row[field]} uomId={row.uomId} /></dd>
         </div>)}</dl>
       </section>;
     })}</div>
@@ -103,11 +103,11 @@ function Fields() {
           footer={tracking || state === "cancelled" ? rows => rows.length ? <TransferTracking rows={rows} /> : null : undefined}>
           <FieldOne2many.Column name="productId" readOnly={!draft || linkedRequest} render={({ fieldName, row, readOnly }) => <ProductCell model="inventory.branchtransferline" name={fieldName("productId")} unitName={fieldName("uomId")} row={row} readOnly={!source || !draft || linkedRequest || readOnly} />} />
           <FieldOne2many.Column name="uomId" readOnly />
-          <FieldOne2many.Column name="plannedQuantity" label="Cantidad prevista" invisible={tracking} readOnly={!draft || linkedRequest} />
-          <FieldOne2many.Column name="sendQuantity" invisible={!scheduled} readOnly={!source || !scheduled} />
-          <FieldOne2many.Column name="sentQuantity" invisible={!tracking} readOnly />
-          <FieldOne2many.Column name="receivedQuantity" invisible={!tracking} readOnly />
-          <FieldOne2many.Column name="incomingQuantity" label="Pendiente de recibir" invisible={!tracking} readOnly />
+          <FieldOne2many.Column name="plannedQuantity" label="Cantidad prevista" invisible={tracking} readOnly={!draft || linkedRequest} render={quantityCell} />
+          <FieldOne2many.Column name="sendQuantity" invisible={!scheduled} readOnly={!source || !scheduled} render={quantityCell} />
+          <FieldOne2many.Column name="sentQuantity" invisible={!tracking} readOnly render={quantityCell} />
+          <FieldOne2many.Column name="receivedQuantity" invisible={!tracking} readOnly render={quantityCell} />
+          <FieldOne2many.Column name="incomingQuantity" label="Pendiente de recibir" invisible={!tracking} readOnly render={quantityCell} />
         </FieldOne2many>
         <p className="mt-2 text-sm text-base-content/70">{tracking ? "Recibir confirma todo lo pendiente en Recepción; Registrar diferencias permite capturar sólo lo que llegó. Lo recibido queda pendiente de revisión. Consulta rechazos, retornos, pérdidas y recuperaciones en Seguimiento e incidencias y sus documentos en Accesos relacionados → Resoluciones de tránsito." : scheduled ? "Captura en A enviar sólo la cantidad que saldrá en esta confirmación. Los pendientes de envío tienen su propio folio y no duplican la mercancía en tránsito." : state === "cancelled" ? "La demanda se retiró sin enviar mercancía. El detalle se conserva en Seguimiento e incidencias." : "Agrega los productos y su cantidad prevista. Al programar podrás capturar cuánto enviar realmente."}</p>
         {!routing && !error && <p role="status">Cargando rutas autorizadas…</p>}

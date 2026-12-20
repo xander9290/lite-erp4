@@ -94,6 +94,8 @@ model DirectoryPartner {
   supplierDiscount Decimal @default("0.00") @map("supplier_discount") @db.Decimal(5, 2)
   minimumOrder Decimal @default("0.00") @map("minimum_order") @db.Decimal(18, 2)
   leadDays Int? @map("lead_days")
+  customerPaymentTermId String? @map("customer_payment_term_id")
+  customerPaymentTerm DirectoryPaymentterm? @relation("DirectoryPartner_customerPaymentTermId", fields: [customerPaymentTermId], references: [id], onDelete: Restrict)
   customerCreditDays Int @default(0) @map("customer_credit_days")
   customerCreditLimit Decimal? @map("customer_credit_limit") @db.Decimal(18, 2)
   customerDiscount Decimal @default("0.00") @map("customer_discount") @db.Decimal(5, 2)
@@ -113,6 +115,7 @@ model DirectoryPartner {
   @@index([saleUserId])
   @@index([purchaseUserId])
   @@index([supplierPaymentTermId])
+  @@index([customerPaymentTermId])
   @@index([createBy])
   @@map("directory_partner")
   directoryPartnerParentIdRecords DirectoryPartner[] @relation("DirectoryPartner_parentId")
@@ -180,6 +183,25 @@ model DirectoryPartnerpayment {
   @@map("directory_partnerpayment")
 }
 
+model DirectoryPaymentterm {
+  id String @id @default(cuid())
+  name String @unique @db.VarChar(60)
+  days Int @default(0)
+  active Boolean @default(true)
+  createBy String? @map("create_by")
+  createByUser User? @relation("DirectoryPaymentterm_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([createBy])
+  @@map("directory_paymentterm")
+  directoryPartnerSupplierPaymentTermIdRecords DirectoryPartner[] @relation("DirectoryPartner_supplierPaymentTermId")
+  directoryPartnerCustomerPaymentTermIdRecords DirectoryPartner[] @relation("DirectoryPartner_customerPaymentTermId")
+
+  // BEGIN lite-erp:purchase:DirectoryPaymentterm
+  purchaseOrderPaymentTermIdRecords PurchaseOrder[] @relation("PurchaseOrder_paymentTermId")
+  // END lite-erp:purchase:DirectoryPaymentterm
+}
+
 model DirectoryCommercialterm {
   id String @id @default(cuid())
   matrixId String @default("pending") @map("matrix_id")
@@ -223,24 +245,6 @@ model DirectoryCommercialtermline {
   @@index([termId])
   @@index([createBy])
   @@map("directory_commercialtermline")
-}
-
-model DirectoryPaymentterm {
-  id String @id @default(cuid())
-  name String @unique @db.VarChar(60)
-  days Int @default(0)
-  active Boolean @default(true)
-  createBy String? @map("create_by")
-  createByUser User? @relation("DirectoryPaymentterm_createBy", fields: [createBy], references: [id], onDelete: Restrict)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  @@index([createBy])
-  @@map("directory_paymentterm")
-  directoryPartnerSupplierPaymentTermIdRecords DirectoryPartner[] @relation("DirectoryPartner_supplierPaymentTermId")
-
-  // BEGIN lite-erp:purchase:DirectoryPaymentterm
-  purchaseOrderPaymentTermIdRecords PurchaseOrder[] @relation("PurchaseOrder_paymentTermId")
-  // END lite-erp:purchase:DirectoryPaymentterm
 }
 
 model DirectoryPartneremails {

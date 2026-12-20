@@ -11,7 +11,7 @@ import { locationSubtree } from "./location-hierarchy";
 
 export const stockHierarchySchema = z.strictObject({ warehouseId: z.string().min(1).max(128), locationId: z.string().min(1).max(128).nullable().default(null), query: z.string().trim().max(120).default(""), mode: z.enum(["summary", "detail"]).default("summary"), page: z.number().int().min(1).max(100000).default(1), pageSize: z.union([z.literal(10), z.literal(25), z.literal(50)]).default(25) });
 export type StockHierarchyQuery = z.infer<typeof stockHierarchySchema>;
-export type StockHierarchyRow = { id: string; product: string; unit: string; location: string | null; quantity: string; availableQuantity: string; receivingQuantity: string; quarantineQuantity: string };
+export type StockHierarchyRow = { id: string; product: string; uomId: string; unit: string; location: string | null; quantity: string; availableQuantity: string; receivingQuantity: string; quarantineQuantity: string };
 export type StockHierarchyPage = { rows: StockHierarchyRow[]; warehouse: string; location: string | null; page: number; pageSize: number; total: number; mode: "summary" | "detail" };
 const amount = (value: { toFixed: (places: number) => string } | null | undefined) => value?.toFixed(6) ?? "0.000000";
 
@@ -63,7 +63,7 @@ export async function stockHierarchyPage(tx: Prisma.TransactionClient, actor: Mo
     const product = products.find(row => row.id === productId), label = productLabels.items.find(row => row.value === productId)?.label;
     const unit = units.items.find(row => row.value === product?.uomId)?.label;
     if (!product || !label || !unit) throw new ModelValidationError("No se pudieron consultar los productos o unidades del resumen.");
-    return { product: label, unit };
+    return { product: label, uomId: product.uomId, unit };
   };
   let rows: StockHierarchyRow[];
   if (request.mode === "detail") {

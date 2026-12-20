@@ -157,10 +157,10 @@ function CommercialFields({ config }: { config: ModelClientConfig }) {
         <FieldMany2One<Values> name="purchaseUserId" direction="inline" />
         {supplier && (
           <>
-            <FieldNumber<Values>
-              name="supplierCreditDays"
-              label="Días de crédito"
-              type="integer"
+            <FieldMany2One<Values>
+              name="supplierPaymentTermId"
+              label="Términos de pago"
+              placeholder="Contado"
               direction="inline"
             />
             <FieldDecimal<Values>
@@ -186,10 +186,10 @@ function CommercialFields({ config }: { config: ModelClientConfig }) {
         <FieldMany2One<Values> name="saleUserId" direction="inline" />
         {customer && (
           <>
-            <FieldNumber<Values>
-              name="customerCreditDays"
-              label="Días de crédito"
-              type="integer"
+            <FieldMany2One<Values>
+              name="customerPaymentTermId"
+              label="Términos de pago"
+              placeholder="Contado"
               direction="inline"
             />
             <FieldDecimal<Values>

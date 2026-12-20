@@ -6,6 +6,7 @@ import FormGroup from "@/components/ui/form/FormGroup";
 import FieldText from "@/components/ui/form/FieldText";
 import FieldMany2One from "@/components/ui/form/FieldMany2One";
 import FieldDecimal from "@/components/ui/form/FieldDecimal";
+import FieldQuantity from "@/modules/product/components/FieldQuantity";
 import FieldSelect from "@/components/ui/form/FieldSelect";
 import FieldDate from "@/components/ui/form/FieldDate";
 /** Presentation is readonly even for superusers; model guards independently enforce immutability. */
@@ -20,9 +21,9 @@ export default function LedgerForm({ config, id }: { config: ModelClientConfig; 
     <FieldSelect name="type" readOnly direction="inline" />
     <FieldText name="sourceName" readOnly direction="inline" />
     <FieldText name="destinationName" readOnly direction="inline" />
-    <FieldDecimal name="quantity" readOnly direction="inline" />
-    <FieldDecimal name="unitCost" readOnly direction="inline" />
-    <FieldDecimal name="value" readOnly direction="inline" />
+    <FieldQuantity name="quantity" unit="uomId" readOnly direction="inline" />
+    <FieldDecimal name="unitCost" readOnly round direction="inline" />
+    <FieldDecimal name="value" readOnly round direction="inline" />
     <FieldDate name="confirmedAt" type="datetime" readOnly direction="inline" />
   </FormGroup></ModelForm>;
   return <ModelForm config={readonly} id={id} />;

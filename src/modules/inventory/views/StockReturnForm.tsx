@@ -8,7 +8,7 @@ import FormButton from "@/components/ui/form/FormButton";
 import FieldText from "@/components/ui/form/FieldText";
 import FieldDate from "@/components/ui/form/FieldDate";
 import FieldSelect from "@/components/ui/form/FieldSelect";
-import FieldDecimal from "@/components/ui/form/FieldDecimal";
+import FieldQuantity from "@/modules/product/components/FieldQuantity";
 import FieldMany2One from "@/components/ui/form/FieldMany2One";
 import type { ModelClientConfig } from "@/lib/modules/config";
 import { InventoryStockreturnActions as actions } from "@/generated/orm/actions/inventory/InventoryStockreturn.actions";
@@ -25,7 +25,7 @@ function Fields() {
     <div className="col-span-full min-w-0"><FieldText name="name" widget="header" /></div>
     <FormGroup legend="Devolución vinculada">
       <FieldMany2One name="originalMovementId" readOnly={!draft} direction="inline" />
-      <FieldDecimal name="quantity" readOnly={!draft} direction="inline" />
+      <FieldQuantity name="quantity" unit="uomId" readOnly={!draft} direction="inline" />
       <FieldMany2One name="locationId" invisible={customer} readOnly={!draft} direction="inline" />
       <FieldText name="reason" widget="long" readOnly={!draft} direction="inline" />
       <p className="text-sm text-base-content/70">Una devolución por movimiento original; puedes devolver una parte y crear otra después. Cliente: ingreso siempre a cuarentena al costo de su entrega original, con liberación posterior. Proveedor: salida al AVCO vigente desde Recepción, una ubicación interna o Cuarentena del almacén original. Administrador confirma; Auxiliar prepara. No genera abonos ni reembolsos comerciales.</p>

@@ -14,6 +14,7 @@ import type { ModelClientConfig } from "@/lib/modules/config";
 import { InventoryTransferrequestActions as actions } from "@/generated/orm/actions/inventory/InventoryTransferrequest.actions";
 import { transferRequestRoutingOptions } from "../request-actions";
 import { RoutingKey } from "./BranchTransferForm";
+import { quantityCell } from "@/modules/product/components/FieldQuantity";
 import { ProductCell } from "./OperationForm";
 type Routing = Extract<Awaited<ReturnType<typeof transferRequestRoutingOptions>>, { ok: true }>["data"];
 function Fields() {
@@ -63,13 +64,13 @@ function Fields() {
       <FieldOne2many name="lineIds" label="" aria-label="Productos solicitados" readOnly={!((receiver && draft) || approving || preparing)} canCreate={receiver && draft} canDelete={() => receiver && draft}>
         <FieldOne2many.Column name="productId" readOnly={!receiver || !draft} render={({ fieldName, row, readOnly }) => <ProductCell model="inventory.transferrequestline" name={fieldName("productId")} unitName={fieldName("uomId")} row={row} readOnly={readOnly || !receiver || !draft} />} />
         <FieldOne2many.Column name="uomId" readOnly />
-        <FieldOne2many.Column name="requestedQuantity" readOnly={!receiver || !draft} />
-        <FieldOne2many.Column name="authorizedQuantity" readOnly={!approving} invisible={draft} />
-        <FieldOne2many.Column name="transferQuantity" readOnly={!preparing} invisible={!attending} />
-        <FieldOne2many.Column name="assignedQuantity" readOnly invisible={draft || requested} />
-        <FieldOne2many.Column name="sentQuantity" readOnly invisible={draft || requested} />
-        <FieldOne2many.Column name="receivedQuantity" readOnly invisible={draft || requested} />
-        <FieldOne2many.Column name="closedQuantity" readOnly invisible={draft || requested} />
+        <FieldOne2many.Column name="requestedQuantity" readOnly={!receiver || !draft} render={quantityCell} />
+        <FieldOne2many.Column name="authorizedQuantity" readOnly={!approving} invisible={draft} render={quantityCell} />
+        <FieldOne2many.Column name="transferQuantity" readOnly={!preparing} invisible={!attending} render={quantityCell} />
+        <FieldOne2many.Column name="assignedQuantity" readOnly invisible={draft || requested} render={quantityCell} />
+        <FieldOne2many.Column name="sentQuantity" readOnly invisible={draft || requested} render={quantityCell} />
+        <FieldOne2many.Column name="receivedQuantity" readOnly invisible={draft || requested} render={quantityCell} />
+        <FieldOne2many.Column name="closedQuantity" readOnly invisible={draft || requested} render={quantityCell} />
       </FieldOne2many>
     </FormGroup>
   </>;

@@ -9,7 +9,7 @@ import FormButton from "@/components/ui/form/FormButton";
 import FieldText from "@/components/ui/form/FieldText";
 import FieldDate from "@/components/ui/form/FieldDate";
 import FieldSelect from "@/components/ui/form/FieldSelect";
-import FieldDecimal from "@/components/ui/form/FieldDecimal";
+import FieldQuantity from "@/modules/product/components/FieldQuantity";
 import FieldMany2One from "@/components/ui/form/FieldMany2One";
 import type { ModelClientConfig } from "@/lib/modules/config";
 import { InventoryTransitresolutionActions as actions } from "@/generated/orm/actions/inventory/InventoryTransitresolution.actions";
@@ -58,7 +58,7 @@ function Fields() {
       <FieldMany2One name="lossId" invisible={!recovery} readOnly={!draft} direction="inline" />
       <FieldMany2One name="transferId" readOnly={!draft || recovery} direction="inline" />
       <FieldMany2One name="productId" readOnly={!draft || recovery} direction="inline" />
-      <FieldDecimal name="quantity" readOnly={!draft} direction="inline" />
+      <FieldQuantity name="quantity" unit="uomId" readOnly={!draft} direction="inline" />
       <FieldSelect name="bucket" invisible={rejection} readOnly={!draft || recovery} direction="inline" onChange={() => setValue("returnId", null, { shouldDirty: true })} />
       <FieldMany2One name="returnId" invisible={rejection || bucket !== "return"} readOnly={!draft || recovery} direction="inline" />
       <FieldText name="reason" widget="long" readOnly={!draft} direction="inline" />
@@ -67,9 +67,9 @@ function Fields() {
     <FormGroup legend="Seguimiento">
       <FieldMany2One name="uomId" readOnly direction="inline" />
       <FieldDate name="confirmedAt" type="datetime" readOnly direction="inline" />
-      <FieldDecimal name="returnedQuantity" invisible={!rejection} readOnly direction="inline" />
-      <FieldDecimal name="recoveredQuantity" invisible={rejection || recovery} readOnly direction="inline" />
-      <FieldDecimal name="pendingQuantity" label={rejection ? "Por llegar a origen" : "Pendiente de recuperar"} invisible={recovery} readOnly direction="inline" />
+      <FieldQuantity name="returnedQuantity" unit="uomId" invisible={!rejection} readOnly direction="inline" />
+      <FieldQuantity name="recoveredQuantity" unit="uomId" invisible={rejection || recovery} readOnly direction="inline" />
+      <FieldQuantity name="pendingQuantity" unit="uomId" label={rejection ? "Por llegar a origen" : "Pendiente de recuperar"} invisible={recovery} readOnly direction="inline" />
       <p className="text-sm text-base-content/70">Origen prepara pérdidas y recuperaciones; su Administrador confirma. Destino rechaza lo aún no recibido y origen registra cada regreso físico. Una recuperación vuelve a tránsito y conserva el destino de su baja.</p>
     </FormGroup>
   </>;

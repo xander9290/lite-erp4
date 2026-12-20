@@ -66,11 +66,11 @@ el orden y las comparaciones numéricos. La agrupación requiere el opt-in habit
 reciben cadenas. Los adaptadores declarativos y los generados con `orm:bind`
 serializan los valores de la misma manera.
 
-La presentación de una columna Decimal conserva todos los dígitos y se alinea
+La presentación de una columna Decimal conserva los dígitos significativos y se alinea
 a la derecha por defecto. Desde el 2026-12-06, `format: "number"|"currency"` y
 `decimals` aplican formato y redondeo visual exactos con BigInt, sin convertir el
 valor a Number; mitades alejándose de cero y hasta doce decimales de presentación.
-Sin formato explícito se conserva la cadena original. Exportación y valor
+Sin formato explícito se quitan sólo los ceros sobrantes (ver Presentación). Exportación y valor
 persistido no cambian al formatear. Caso: importes MXN de Inventory a dos decimales
 y AVCO mostrado a seis con cálculo interno a doce.
 
@@ -78,34 +78,24 @@ Decimal no admite todavía compute, related ni uniqueTogether; sí unique
 individual. Declarar el campo no implementa AVCO ni conversiones UdM: el cálculo
 de Inventory vive en su modelo/servicio con sus reglas y límites.
 
-## Pendiente: formato de FieldDecimal (2026-12-06)
+## Presentación en formularios (2026-12-19)
 
-Solicitado por el usuario como pendiente; sin implementar. El control de formulario
-todavía no ofrece formato o decimales de presentación independientes. Las opciones
-format/decimals de las columnas de lista descritas arriba no son props disponibles
-en FieldDecimal. Su precision/scale actual regula normalización y precisión, no
-una presentación separada. No reducir scale en el modelo/BD para ocultar ceros.
+Implementa el pendiente del 2026-12-06. El valor guardado conserva seis o doce decimales; sólo
+cambia el texto. Precios, costos e importes muestran 2 decimales; las cantidades, los de la
+fracción mínima de su UdM (pieza 0, kilo con 0.001 tres). Un dígito distinto de cero nunca se
+oculta al capturar: `16.1234` se ve completo aunque el mínimo sea 2. Sólo los costos y valores
+calculados de consulta (`round`) se redondean a 2, incluidas las listas de valoración y
+movimientos; su cálculo interno no cambia. Una cantidad por empaque cuenta empaques, sin
+decimales de relleno.
 
-Ampliación prevista: configurar presentación desde TSX, manteniendo el valor exacto
-como cadena. Caso Inventory: importes MXN a dos decimales; cantidades según UdM,
-como cero para piezas o tres para milésimas, sin imponer tres cuando la unidad
-permita fracciones más finas. Costo unitario y AVCO admiten presentación con más
-decimales. Nombre y opciones de la API aún por definir; no documentar props como
-implementadas hasta incorporarlas al control.
+`FieldQuantity` consulta la unidad con los permisos del usuario, una vez por unidad o producto cada
+cinco minutos. Si no puede leerla, muestra la cantidad sin ceros sobrantes. No valida la fracción:
+lo hace el servidor. API en [FieldDecimal](../src/components/ui/form/FieldDecimal.md).
 
-Criterios de aceptación:
-
-- Mostrar el formato elegido en reposo/readonly y la precisión completa al editar.
-- Redondeo visual exacto, sin Number(value), conservando la cadena de RHF y el
-  valor guardado; foco/blur sin edición no cambia el valor ni ensucia el formulario.
-- Conservar borradores inválidos, validación de servidor, nulabilidad, errores,
-  permisos y bloqueo del formulario. Cambiar presentación no altera quantityStep,
-  min/max, precisión de captura, cálculos ni exportaciones.
-- Mantener el comportamiento actual cuando no se configure formato. Incorporar
-  ejemplo RHF/Zod en /sample y pruebas de valores con más decimales que los visibles,
-  números grandes, readonly y transición entre edición/presentación sin pérdida.
-
-No requiere una migración por sí misma ni cambia las reglas de AVCO.
+**Listas (2026-12-19):** una columna Decimal sin formato muestra hasta 2 decimales de relleno y
+todos los significativos, sin separador de miles. Las cantidades de Inventario usan los de su
+UdM con `renderCell={quantityColumns("quantity")}`, para registros que publican `productId`;
+fuera de listas, `QuantityText`. Las unidades de una página se consultan juntas.
 
 ## Importación y esquema
 

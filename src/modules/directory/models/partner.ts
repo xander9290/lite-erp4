@@ -143,16 +143,18 @@ export class Partner extends Model {
     domain: (d) => d.eq("active", true),
     tracking: true,
   });
-  // Sin uso; se conserva hasta retirar su columna.
-  supplierPaymentTermId = Fields.Many2one("DirectoryPaymentterm", {
-    label: "Condiciones de pago (sin uso)",
-    onDelete: "Restrict",
-    invisible: true,
-    list: false,
-  });
   // CONDICIONES COMO PROVEEDOR
+  supplierPaymentTermId = Fields.Many2one("DirectoryPaymentterm", {
+    label: "Términos de pago del proveedor",
+    onDelete: "Restrict",
+    list: false,
+    tracking: true,
+    candidateDomain: (d) => d.eq("active", true),
+  });
+  // Sin uso: los días salen del término de pago. Se conserva hasta retirar su columna.
   supplierCreditDays = Fields.Integer({
-    label: "Días de crédito del proveedor",
+    label: "Días de crédito del proveedor (sin uso)",
+    invisible: true,
     required: true,
     default: 0,
     min: 0,
@@ -197,8 +199,17 @@ export class Partner extends Model {
     tracking: true,
   });
   // CONDICIONES COMO CLIENTE
+  customerPaymentTermId = Fields.Many2one("DirectoryPaymentterm", {
+    label: "Términos de pago del cliente",
+    onDelete: "Restrict",
+    list: false,
+    tracking: true,
+    candidateDomain: (d) => d.eq("active", true),
+  });
+  // Sin uso, igual que supplierCreditDays.
   customerCreditDays = Fields.Integer({
-    label: "Días de crédito del cliente",
+    label: "Días de crédito del cliente (sin uso)",
+    invisible: true,
     required: true,
     default: 0,
     min: 0,
@@ -388,21 +399,50 @@ export class Partner extends Model {
     }
   }
 
+  // SE VALIDAN LOS TÉRMINOS DE PAGO
+  @constraint("supplierPaymentTermId", "customerPaymentTermId")
+  async validatePaymentTerms(
+    values: ModelTypes["values"],
+    context: ModelTypes["context"],
+  ) {
+    for (const field of ["supplierPaymentTermId", "customerPaymentTermId"]) {
+      const termId = values[field];
+      if (typeof termId !== "string" || !termId) continue;
+      // Conserva un término que se desactivó después de asignarlo.
+      if (context.previous?.[field] === termId) continue;
+
+      const term = await context.env.DirectoryPaymentterm.read(termId, [
+        "active",
+      ]);
+      if (!term?.active) {
+        throw new Err("Revisa los términos de pago.", {
+          [field]: "Selecciona un término de pago activo.",
+        });
+      }
+    }
+  }
+
   // SE VALIDA EL CRÉDITO OTORGADO AL CLIENTE
   @constraint(
     "isCustomer",
-    "customerCreditDays",
+    "customerPaymentTermId",
     "customerCreditLimit",
     "creditSuspended",
     "suspendReason",
   )
-  validateCustomerCredit(values: ModelTypes["values"]) {
+  async validateCustomerCredit(
+    values: ModelTypes["values"],
+    context: ModelTypes["context"],
+  ) {
     if (!values.isCustomer) return;
 
-    if (
-      Number(values.customerCreditDays) > 0 &&
-      !(Number(values.customerCreditLimit) > 0)
-    ) {
+    const termId = values.customerPaymentTermId;
+    const term =
+      typeof termId === "string" && termId
+        ? await context.env.DirectoryPaymentterm.read(termId, ["days"])
+        : null;
+
+    if (Number(term?.days ?? 0) > 0 && !(Number(values.customerCreditLimit) > 0)) {
       throw new Err("Revisa el crédito del cliente.", {
         customerCreditLimit: "Indica el límite que le otorgas.",
       });

@@ -23,7 +23,7 @@ export class Order extends Model {
   // Sin uso desde las condiciones comerciales; se conserva hasta retirar su columna.
   paymentTermId = Fields.Many2one("DirectoryPaymentterm", { label: "Condición de pago (sin uso)", onDelete: "Restrict", invisible: true, list: false });
   // Copies of the conditions captured in the supplier: a future invoice uses these, not the current ones.
-  paymentTerms = Fields.Text({ label: "Trato", maxLength: 120, tracking: true });
+  paymentTerms = Fields.Text({ label: "Términos de pago", maxLength: 120, tracking: true });
   paymentDays = Fields.Integer({ label: "Días de crédito", min: 0, max: 365, tracking: true });
   // Sin uso: lo sustituyen las líneas de paymentIds. Se conservan hasta retirar sus columnas.
   earlyDiscount = Fields.Decimal({ label: "Pronto pago % (sin uso)", invisible: true, precision: 5, scale: 2, required: true, default: "0", min: "0", max: "100", list: false });

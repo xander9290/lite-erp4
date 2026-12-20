@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, type InputHTMLAttributes } from "react";
+import { useId, useState, type InputHTMLAttributes } from "react";
 import { useController, useFormContext, type FieldValues } from "react-hook-form";
-import { normalizeDecimal } from "@/lib/orm/decimal";
+import { normalizeDecimal, presentDecimal } from "@/lib/orm/decimal";
 import { useModelField } from "./modelFields";
 import FieldVisibility from "./FieldVisibility";
 import type { BaseFieldProps } from "./field.types";
@@ -11,6 +11,10 @@ import { fieldDirectionClassName, fieldInputClassName, fieldLabelClassName } fro
 export type FieldDecimalProps<T extends FieldValues = FieldValues> = BaseFieldProps<T, string> &
   Omit<InputHTMLAttributes<HTMLInputElement>, keyof BaseFieldProps<T> | "type" | "value" | "defaultValue" | "children" | "min" | "max" | "step"> & {
     precision?: number; scale?: number;
+    /** Minimum visible decimals (default: 2, or the scale if smaller). Further significant digits are always shown. */
+    decimals?: number;
+    /** Calculated readonly values only: round the text to `decimals`. The form value stays exact. */
+    round?: boolean;
   };
 
 /** Exact text control: RHF stores strings, including invalid drafts for Zod to report. */
@@ -19,29 +23,34 @@ export default function FieldDecimal<T extends FieldValues = FieldValues>(props:
 }
 
 function DecimalControl<T extends FieldValues>(props: FieldDecimalProps<T>) {
-  const { name, label, direction = "block", precision = 38, scale = 6, invisible, onChange, onBlur, id, disabled, className = "", "aria-describedby": describedBy, ...inputProps } = useModelField(props, "decimal");
+  const { name, label, direction = "block", precision = 38, scale = 6, decimals = Math.min(scale, 2), round = false, invisible, onChange, onBlur, id, disabled, className = "", "aria-describedby": describedBy, ...inputProps } = useModelField(props, "decimal");
   void invisible;
   const generatedId = useId();
   const inputId = id ?? generatedId, errorId = `${inputId}-error`;
   const { control } = useFormContext<T>();
   const { field, fieldState } = useController({ name, control, disabled });
   const { name: fieldName, value: fieldValue, ref: fieldRef, disabled: fieldDisabled, onChange: updateField, onBlur: blurField } = field;
+  // The typed text is kept until leaving the control; afterwards filler zeros are not shown.
+  const [draft, setDraft] = useState<string | null>(null);
+  const stored: string = fieldValue ?? "";
+  const shown = draft !== null && draft === stored ? draft : presentDecimal(stored, decimals, round && inputProps.readOnly === true);
   const text = label?.trim();
   return <div data-form-field={name} className={fieldDirectionClassName(direction, text)}>
     {text && <label htmlFor={inputId} className={fieldLabelClassName(direction)}>{text}</label>}
     <div className="min-w-0">
       <input {...inputProps} id={inputId} name={fieldName} ref={fieldRef} disabled={fieldDisabled}
-        type="text" inputMode="decimal" autoComplete="off" maxLength={inputProps.maxLength ?? 160} value={fieldValue ?? ""}
+        type="text" inputMode="decimal" autoComplete="off" maxLength={inputProps.maxLength ?? 160} value={shown}
         className={`${fieldInputClassName} px-1 text-right ${className}`}
         aria-label={inputProps["aria-label"] || (!text && !inputProps["aria-labelledby"] ? name : undefined)}
         aria-invalid={fieldState.invalid || inputProps["aria-invalid"]}
         aria-describedby={[describedBy, fieldState.invalid ? errorId : undefined].filter(Boolean).join(" ") || undefined}
-        onChange={event => { updateField(event.currentTarget.value); onChange?.(event.currentTarget.value); }}
+        onChange={event => { setDraft(event.currentTarget.value); updateField(event.currentTarget.value); onChange?.(event.currentTarget.value); }}
         onBlur={event => {
-          if (!inputProps.readOnly && event.currentTarget.value.trim()) {
+          setDraft(null);
+          if (!inputProps.readOnly && stored.trim()) {
             try {
-              const value = normalizeDecimal(event.currentTarget.value, { precision, scale });
-              if (value !== event.currentTarget.value) { updateField(value); onChange?.(value); }
+              const value = normalizeDecimal(stored, { precision, scale });
+              if (value !== stored) { updateField(value); onChange?.(value); }
             } catch { /* Keep the draft; the schema reports the error. */ }
           }
           blurField(); onBlur?.(event);

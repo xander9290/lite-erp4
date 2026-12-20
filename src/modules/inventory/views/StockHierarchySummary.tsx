@@ -8,7 +8,7 @@ import FieldMany2One from "@/components/ui/form/FieldMany2One";
 import FieldText from "@/components/ui/form/FieldText";
 import { Fields } from "@/lib/orm/fields";
 import { modelLookup } from "@/lib/modules/actions";
-import { formatDecimal } from "@/lib/orm/decimal";
+import { QuantityText } from "@/modules/product/components/FieldQuantity";
 import { loadStockHierarchy, stockHierarchyLocationLookup } from "../stock-summary-actions";
 import type { StockHierarchyQuery, StockHierarchyRow } from "../lib/stock-hierarchy";
 import type { ModelLookupRequest } from "@/lib/many2one/model-lookup";
@@ -62,7 +62,7 @@ export default function StockHierarchySummary() {
       <div className="overflow-x-auto rounded-box border border-base-300">
         <table className="table table-sm"><caption className="sr-only">{data.mode === "summary" ? "Resumen por producto de la ubicación y sus descendientes" : "Saldos de cada ubicación exacta"}</caption>
           <thead><tr><th scope="col">Producto</th><th scope="col">UdM</th>{data.mode === "detail" && <th scope="col">Ubicación</th>}{columns.map(([field, label]) => <th scope="col" className="text-right" key={field}>{label}</th>)}</tr></thead>
-          <tbody>{data.rows.map((row: StockHierarchyRow) => <tr key={row.id}><td>{row.product}</td><td>{row.unit}</td>{data.mode === "detail" && <td>{row.location}</td>}{columns.map(([field]) => <td key={field} className="text-right tabular-nums">{formatDecimal(row[field], 6)}</td>)}</tr>)}
+          <tbody>{data.rows.map((row: StockHierarchyRow) => <tr key={row.id}><td>{row.product}</td><td>{row.unit}</td>{data.mode === "detail" && <td>{row.location}</td>}{columns.map(([field]) => <td key={field} className="text-right tabular-nums"><QuantityText value={row[field]} uomId={row.uomId} /></td>)}</tr>)}
             {!data.rows.length && <tr><td colSpan={data.mode === "detail" ? 7 : 6} className="py-6 text-center text-base-content/60">No hay existencias para estos filtros.</td></tr>}
           </tbody>
         </table>

@@ -20,12 +20,15 @@ normaliza sólo las entradas válidas; no redondea ni reemplaza el borrador inv�
 `onChange` devuelve texto. `readOnly` conserva el valor; los campos sin permiso de
 lectura no se renderizan y los de escritura restringida permanecen bloqueados.
 
-No admite tipo numérico, moneda, cálculo, `mode="display"` o formateo regional en
-esta versión. Un input estrecho permite desplazar su texto al editar; no cambia
-la precisión almacenada. Ejemplo funcional RHF/Zod: `/sample#field-decimal`.
-Contrato completo: [Campos decimales](../../../../docs/campos-decimales.md).
+## Decimales visibles (2026-12-19)
 
-Pendiente solicitado el 2026-12-06: formato visual configurable desde TSX,
-independiente de precision/scale, conservando el valor exacto y mostrando toda su
-precisión al editar. Todavía no hay props para esa presentación. Alcance y
-criterios en [el pendiente](../../../../docs/campos-decimales.md#pendiente-formato-de-fielddecimal-2026-12-06).
+- `decimals`: mínimo visible; por defecto 2, o la escala si es menor. `decimals={0}` muestra
+  `18.000000` como `18`. Los dígitos significativos adicionales siempre se ven: `16.1234`.
+- `round`: sólo para valores calculados y readonly, como un costo promedio; redondea el texto.
+- Mientras se escribe se respeta el texto; al salir vuelve la presentación. El valor del
+  formulario y el guardado siguen exactos, y enfocar sin editar no lo cambia.
+- Cantidades con UdM: `FieldQuantity` de Productos toma los decimales de la fracción mínima de
+  la unidad (`unit="uomId"` o `product="productId"`); en líneas, `render={quantityCell}`.
+
+No admite moneda, cálculo, separador de miles ni `mode="display"`. Ejemplo funcional RHF/Zod:
+`/sample#field-decimal`. Contrato completo: [Campos decimales](../../../../docs/campos-decimales.md).

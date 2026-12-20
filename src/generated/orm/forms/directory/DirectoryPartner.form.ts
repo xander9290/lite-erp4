@@ -30,6 +30,7 @@ export const DirectoryPartnerForm = defineModelFormReference<{
   "supplierDiscount": string | null;
   "minimumOrder": string | null;
   "leadDays": number | null;
+  "customerPaymentTermId": string | null;
   "customerCreditDays": number | null;
   "customerCreditLimit": string | null;
   "customerDiscount": string | null;

@@ -204,6 +204,8 @@ function One2manyContent<TValues extends FieldValues, TName extends FieldArrayPa
 
 export type One2manyCellContext = {
   index: number; row: Record<string, unknown>; fieldName: (field: string) => string; readOnly: boolean; disabled: boolean;
+  /** Ready for the column's own Field: path, accessible label and lock. */
+  cellProps: { name: string; label: string; "aria-label": string; readOnly?: boolean };
 };
 type ColumnDeclaration = {
   name: string; label?: string; width?: string; align?: "left" | "center" | "right";
@@ -217,9 +219,9 @@ type ColumnDeclaration = {
 // Stable across Fast Refresh: JSX may briefly retain the previous function identity.
 const columnTag = Symbol.for("lite-erp.form.one2many-column");
 const LineColumn = Object.assign(function LineColumn(props: ColumnDeclaration): null { void props; return null; }, { [columnTag]: true });
-function renderField(field: FieldMetadata, column: ColumnDeclaration, context: One2manyCellContext) {
+function renderField(field: FieldMetadata, column: ColumnDeclaration, context: Omit<One2manyCellContext, "cellProps">) {
   const props = { ...(context.readOnly ? { readOnly: true } : {}), name: context.fieldName(column.name), label: "", "aria-label": `${column.label ?? field.label ?? column.name}, línea ${context.index + 1}` };
-  if (column.render) return column.render(context);
+  if (column.render) return column.render({ ...context, cellProps: props });
   switch (field.kind) {
     case "text": return <FieldText {...props} widget={column.widget as "text" | "long" | "password" | "email" | "phone" | undefined} />;
     case "decimal": return <FieldDecimal {...props} />;

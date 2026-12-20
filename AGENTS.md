@@ -91,8 +91,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   detiene la venta a crédito y de proveedor que sólo avisa, descuento habitual separado
   de las condiciones de pago. Éstas (2026-12-19) se capturan a mano por líneas (concepto,
   días, descuento), son opciones para el total, se calculan al confirmar la orden y se
-  recalcularán con la fecha de la factura; pestaña «Condiciones de pago» en ambas. Sustituyen el
-  catálogo de condiciones de pago, oculto hasta su retirada revisada. Primer bloque en
+  recalcularán con la fecha de la factura; pestaña «Condiciones de pago» en ambas. Además,
+  catálogo Términos de pago (nombre y días tras la factura) elegido por proveedor y cliente. Primer bloque en
   código el 2026-12-18; activación en continuidad. [Políticas](docs/ideas/condiciones-comerciales.md).
 - Compras (2026-12-18): el usuario reafirma que el ERP debe tener lo básico pero
   esencial y que Odoo es referencia, no modelo a imitar; aplicarlo al proponer
@@ -564,6 +564,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Los nombres de AppContainer deben verse completos: permitir varias líneas con palabras largas adaptables, sin `truncate` ni recorte por cantidad de líneas. Mantener espacio uniforme bajo los iconos, separación lateral y dos columnas en pantallas de 320 px. AppGrid centra las columnas ocupadas y conserva scroll vertical.
 
 ## Preferencias de diseño de formularios
+
+- Decimales visibles (2026-12-19): por petición del usuario, precios, costos e importes
+  muestran 2 decimales y las cantidades los de la fracción mínima de su UdM (pieza 0,
+  kilo 3), en formularios y listas. Usar FieldDecimal para dinero, y FieldQuantity,
+  quantityCell, quantityColumns o QuantityText de Productos para cantidades. No ocultar
+  cifras significativas al capturar; sólo valores calculados de consulta usan `round`.
+  Es presentación: no cambia escala, cálculos ni guardado. Contrato en
+  [decimales](docs/campos-decimales.md#presentación-en-formularios-2026-12-19).
 
 - Calendario propio (2026-12-18): por petición del usuario, fechas y fecha/hora usan
   `DateInput`/`CalendarPanel` con la paleta activa, no el calendario del navegador;

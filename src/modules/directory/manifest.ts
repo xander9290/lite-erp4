@@ -12,11 +12,13 @@ import { defineModule } from "@/lib/modules/define";
 import { UserDirectory } from "./models/user";
 
 const termFields = [
+  "supplierPaymentTermId",
   "supplierCreditDays",
   "supplierCreditLimit",
   "supplierDiscount",
   "minimumOrder",
   "leadDays",
+  "customerPaymentTermId",
   "customerCreditDays",
   "customerCreditLimit",
   "customerDiscount",
@@ -99,10 +101,14 @@ export default defineModule({
 
     partnerpayment: PartnerPayment,
 
+    paymentterm: {
+      model: PaymentTerm,
+      views: { form: () => import("./views/PaymenttermForm") },
+    },
+
     // Sin menú, permisos ni uso: se conservan hasta retirar sus tablas.
     commercialterm: CommercialTerm,
     commercialtermline: CommercialTermLine,
-    paymentterm: PaymentTerm,
 
     partneremails: PartnerEmails,
 
@@ -119,6 +125,7 @@ export default defineModule({
     Configuración: {
       Etiquetas: "partnertags",
       "Actividad empresarial": "businessactivity",
+      "Términos de pago": "paymentterm",
     },
   },
   groups: { admin: "Administrador", auxiliar: "Auxiliar", read: "Consulta" },
@@ -158,9 +165,9 @@ export default defineModule({
       ],
       perms: "r",
     },
-    { group: "admin", models: ["partnerpayment"], perms: "crud" },
-    { group: "auxiliar", models: ["partnerpayment"], perms: "r" },
-    { group: "read", models: ["partnerpayment"], perms: "r" },
+    { group: "admin", models: ["partnerpayment", "paymentterm"], perms: "crud" },
+    { group: "auxiliar", models: ["partnerpayment", "paymentterm"], perms: "r" },
+    { group: "read", models: ["partnerpayment", "paymentterm"], perms: "r" },
   ],
   // Crédito y descuentos: sólo Administrador los cambia y Consulta no los ve.
   fieldPolicies: [

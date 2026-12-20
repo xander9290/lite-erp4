@@ -2,11 +2,12 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFormNavigation } from "@/components/ui/form/FormNavigationProvider";
+import { QuantityText } from "@/modules/product/components/FieldQuantity";
 import { createRequestFromReplenishment, type loadReplenishmentSuggestion } from "../replenishment-actions";
 import { transferRequestRoutingOptions } from "../request-actions";
 
 type Snapshot = Extract<Awaited<ReturnType<typeof loadReplenishmentSuggestion>>, { ok: true }>["data"];
-export default function ReplenishmentRequest({ id, data, update }: { id: string; data: Snapshot; update: (data: Snapshot) => void }) {
+export default function ReplenishmentRequest({ id, productId, data, update }: { id: string; productId: unknown; data: Snapshot; update: (data: Snapshot) => void }) {
   const router = useRouter(), navigation = useFormNavigation();
   const [busy, start] = useTransition();
   const [suppliers, setSuppliers] = useState<{ id: string; name: string }[] | null>(null);
@@ -16,8 +17,8 @@ export default function ReplenishmentRequest({ id, data, update }: { id: string;
   const go = (href: string) => { void navigation.run(() => router.push(href)); };
   return <div className="space-y-3">
     <dl className="space-y-2">
-      <div><dt className="text-sm text-base-content/70">Cubierto por solicitudes</dt><dd>{data.coveredQuantity}</dd></div>
-      <div><dt className="text-sm text-base-content/70">Falta solicitar</dt><dd className="font-semibold">{data.remainingQuantity}</dd></div>
+      <div><dt className="text-sm text-base-content/70">Cubierto por solicitudes</dt><dd><QuantityText value={data.coveredQuantity} productId={productId} /></dd></div>
+      <div><dt className="text-sm text-base-content/70">Falta solicitar</dt><dd className="font-semibold"><QuantityText value={data.remainingQuantity} productId={productId} /></dd></div>
     </dl>
     <p className="text-xs text-base-content/60">Lo enviado ya cuenta en camino. Los borradores no cubren la necesidad. Crear solicitud prepara un borrador; deberás revisarlo y solicitarlo.</p>
     {data.drafts.length > 0 ? <div className="flex flex-wrap gap-2">{data.drafts.map(draft => <button key={draft.id} type="button" className="btn btn-soft btn-sm" onClick={() => go(draft.href)}>Continuar borrador {draft.name}</button>)}</div>

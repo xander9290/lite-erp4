@@ -7,7 +7,7 @@ import FieldBoolean from "@/components/ui/form/FieldBoolean";
 import FieldDate from "@/components/ui/form/FieldDate";
 import FieldDecimal from "@/components/ui/form/FieldDecimal";
 import FieldMany2One from "@/components/ui/form/FieldMany2One";
-import FieldOne2many from "@/components/ui/form/FieldOne2many";
+import FieldOne2many, { type One2manyCellContext } from "@/components/ui/form/FieldOne2many";
 import FieldSelect from "@/components/ui/form/FieldSelect";
 import FieldText from "@/components/ui/form/FieldText";
 import FormButton from "@/components/ui/form/FormButton";
@@ -17,7 +17,8 @@ import Notebook from "@/components/ui/form/Notebook";
 import NotebookPage from "@/components/ui/form/NotebookPage";
 import { PurchaseOrderActions as actions } from "@/generated/orm/actions/purchase/PurchaseOrder.actions";
 import type { ModelClientConfig } from "@/lib/modules/config";
-import { compareDecimals, formatDecimal } from "@/lib/orm/decimal";
+import { compareDecimals, formatDecimal, formatSignificant } from "@/lib/orm/decimal";
+import { useUnitDecimals } from "@/modules/product/components/FieldQuantity";
 import { computeLine, parseTaxes, sumLines, type LineAmounts } from "../lib/amounts";
 import { purchaseLineQuote } from "../order-actions";
 
@@ -111,12 +112,19 @@ function PackagingCell({ fieldName, readOnly }: CellProps) {
   );
 }
 
+/** With a packaging the quantity counts packagings; otherwise it uses the unit's decimals. */
+function QuantityCell({ cellProps, fieldName }: Pick<One2manyCellContext, "cellProps" | "fieldName">) {
+  const unit = useUnitDecimals(useWatch({ name: fieldName("uomId") })), packagingId = useWatch({ name: fieldName("packagingId") });
+  return <FieldDecimal {...cellProps} decimals={packagingId ? 0 : unit} />;
+}
+
 /** Calculated cell: live in draft, the stored value afterwards. */
-function AmountCell({ name, field, draft, decimals = 2 }: { name: string; field: "baseQuantity" | "subtotal"; draft: boolean; decimals?: number }) {
+function AmountCell({ name, field, draft }: { name: string; field: "baseQuantity" | "subtotal"; draft: boolean }) {
   const row = useWatch({ name }) as Row | undefined;
+  const unit = useUnitDecimals(row?.uomId);
   // Quantity does not need a price to be shown.
   const value = draft ? previewLine(field === "baseQuantity" && row ? { ...row, unitPrice: row.unitPrice || "0" } : row, false)?.[field] : row?.[field];
-  return <span className="block text-right tabular-nums">{typeof value === "string" ? formatDecimal(value, decimals) : "—"}</span>;
+  return <span className="block text-right tabular-nums">{typeof value !== "string" ? "—" : field === "baseQuantity" ? formatSignificant(value, unit) : formatDecimal(value, 2)}</span>;
 }
 
 function TaxCell({ name }: { name: string }) {
@@ -239,9 +247,9 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
             {/* Producto sin ancho: toma el espacio restante de la tabla fija. */}
             <FieldOne2many.Column name="productId" render={({ fieldName, readOnly }) => <ProductCell fieldName={fieldName as CellProps["fieldName"]} readOnly={readOnly || !draft} />} />
             <FieldOne2many.Column name="packagingId" width="10%" render={({ fieldName, readOnly }) => <PackagingCell fieldName={fieldName as CellProps["fieldName"]} readOnly={readOnly || !draft} />} />
-            <FieldOne2many.Column name="quantity" width="8%" align="right" />
+            <FieldOne2many.Column name="quantity" width="8%" align="right" render={({ cellProps, fieldName }) => <QuantityCell cellProps={cellProps} fieldName={fieldName} />} />
             <FieldOne2many.Column name="baseQuantity" width="8%" align="right" render={({ index }) => <AmountCell name={`lineIds.${index}`} field="baseQuantity" draft={draft} />} />
-            <FieldOne2many.Column name="uomId" width="7%" readOnly />
+            <FieldOne2many.Column name="uomId" width="9%" readOnly />
             <FieldOne2many.Column name="unitPrice" width="9%" align="right" invisible={!showPrices} />
             <FieldOne2many.Column name="discount" width="6%" align="right" invisible={!showPrices} />
             <FieldOne2many.Column name="taxDetail" width="10%" invisible={!showPrices} render={({ fieldName }) => <TaxCell name={fieldName("taxDetail")} />} />

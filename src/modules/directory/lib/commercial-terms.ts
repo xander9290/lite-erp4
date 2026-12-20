@@ -7,16 +7,15 @@ import type { Prisma } from "@/generated/prisma/client";
  */
 export async function supplierConditions(tx: Prisma.TransactionClient, partnerId: string) {
   const supplier = await tx.directoryPartner.findUnique({ where: { id: partnerId }, select: {
-    supplierCreditDays: true, supplierDiscount: true, minimumOrder: true, leadDays: true,
+    supplierPaymentTerm: { select: { name: true, days: true } }, supplierDiscount: true, minimumOrder: true, leadDays: true,
   } });
   // In the order they were captured.
   const payments = await tx.directoryPartnerpayment.findMany({
     where: { partnerId, profile: "supplier" }, orderBy: { id: "asc" }, select: { name: true, days: true, discount: true, notes: true },
   });
-  const days = supplier?.supplierCreditDays ?? 0;
   return {
-    paymentTerms: days ? `Crédito a ${days} ${days === 1 ? "día" : "días"}` : "Contado",
-    paymentDays: days,
+    paymentTerms: supplier?.supplierPaymentTerm?.name ?? "Contado",
+    paymentDays: supplier?.supplierPaymentTerm?.days ?? 0,
     discount: supplier?.supplierDiscount.toFixed(2) ?? "0.00",
     minimumOrder: supplier?.minimumOrder.toFixed(2) ?? "0.00",
     leadDays: supplier?.leadDays ?? null,

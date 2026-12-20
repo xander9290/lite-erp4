@@ -14,6 +14,7 @@ import FormMediaLayout from "@/components/ui/form/FormMediaLayout";
 import Notebook from "@/components/ui/form/Notebook";
 import NotebookPage from "@/components/ui/form/NotebookPage";
 import Stack from "@/components/ui/form/Stack";
+import FieldQuantity from "../components/FieldQuantity";
 import type { ModelClientConfig } from "@/lib/modules/config";
 import type { FormValues } from "@/lib/orm/model";
 import type { Product } from "../models/product";
@@ -109,7 +110,7 @@ function ProductFields() {
             }
           >
             <FieldOne2many.Column name="name" />
-            <FieldOne2many.Column name="quantity" align="right" />
+            <FieldOne2many.Column name="quantity" align="right" render={({ cellProps }) => <FieldQuantity {...cellProps} unit="uomId" />} />
             <FieldOne2many.Column name="barcode" />
             <FieldOne2many.Column name="active" />
           </FieldOne2many>

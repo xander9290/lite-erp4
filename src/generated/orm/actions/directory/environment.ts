@@ -45,6 +45,7 @@ declare module "@/lib/orm/environment" {
       customerCreditDays: number;
       customerCreditLimit: string | null;
       customerDiscount: string;
+      customerPaymentTermId: string | null;
       emails: string | null;
       image: string | null;
       isCustomer: boolean;

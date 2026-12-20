@@ -50,9 +50,13 @@ Desde el 2026-12-19, por decisión del usuario, se capturan **directamente en el
 
 ## Decisiones de implementación
 
-- Datos en `DirectoryPartner`; líneas en `DirectoryPartnerpayment`, hasta 20. Con días de
-  crédito el trato es a crédito; con cero, de contado.
-- Cliente con días de crédito exige límite, y suspendido exige motivo.
+- **Términos de pago** (pedido del usuario, 2026-12-19): catálogo `DirectoryPaymentterm` en
+  Directorio → Configuración, con nombre único, días después de la fecha de factura y activo.
+  Proveedor y cliente eligen cada uno el suyo; sin término, de contado. Sustituyen los días de
+  crédito escritos en el contacto, para no tener dos datos distintos. Sólo Administrador los
+  edita. La orden copia nombre y días. No reemplazan las líneas de condiciones de pago.
+- Datos en `DirectoryPartner`; líneas en `DirectoryPartnerpayment`, hasta 20.
+- Cliente con un término de más de 0 días exige límite, y suspendido exige motivo.
 - Una línea nueva toma el perfil del contacto si sólo tiene uno; con ambos se elige. No se
   desmarca un perfil que conserva líneas.
 - Las condiciones de pago son alternativas: cada una cubre el documento completo. Anticipos y
@@ -62,8 +66,8 @@ Desde el 2026-12-19, por decisión del usuario, se capturan **directamente en el
 
 ## Pendiente: retirar datos sin uso
 
-`DirectoryPaymentterm`, `DirectoryCommercialterm`, `DirectoryCommercialtermline`,
-`Partner.supplierPaymentTermId`, `Order.paymentTermId` y `earlyDiscount`/`earlyDays` de órdenes
+`DirectoryCommercialterm`, `DirectoryCommercialtermline`,
+`Partner.supplierCreditDays`, `Partner.customerCreditDays`, `Order.paymentTermId` y `earlyDiscount`/`earlyDays` de órdenes
 quedan ocultos y sin uso. En Mac sólo `DirectoryCommercialterm` tenía un
 registro el 2026-12-19, que la migración `20261219120000_partner_conditions` copia al contacto. El instalador sólo
 retira escalares sin índices ni relaciones, así que retirarlos requiere ampliar esa

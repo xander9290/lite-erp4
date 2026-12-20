@@ -166,11 +166,22 @@ prueba ni resultado informado de `test:purchase`, `test:purchase:integration`,
   `20261219100000_payment_conditions` y `20261219120000_partner_conditions`. La última copió
   al proveedor lo ya capturado, comprobado por consulta de sólo lectura. No asumir otras
   máquinas.
-- La fase 1 está en el commit `3872c66`; las condiciones comerciales siguen sin commit.
+- La fase 1 está en el commit `3872c66` y las condiciones comerciales, en `cf1ae17`.
 - Supuestos explicados al usuario, sin confirmación expresa: cada condición de pago es una
   opción para el total, no una parcialidad, y su descuento va sobre el total con impuestos.
 - Pendiente con aprobación aparte: [retirar tablas y columnas sin uso](ideas/condiciones-comerciales.md#pendiente-retirar-datos-sin-uso).
 - **Siguiente paso:** fase 2, recepción de compras. Sin iniciar.
+
+**Ajustes pedidos por el usuario (2026-12-19):** términos de pago (nombre y días después de la
+factura) en Directorio → Configuración, relacionados con proveedor y cliente en lugar de los
+días de crédito. Migración `20261219150000_customer_payment_term` aplicada en Mac según el
+usuario, que confirmó: «listo, funciona», general, sin detalle de cada prueba. Sin commit. El
+usuario anunció más detalles por corregir antes de la recepción.
+
+**Decimales y UdM en formularios y listas (2026-12-19):** precios y costos con 2 decimales,
+cantidades según la fracción mínima de su UdM y unidad visible en columnas angostas. Sin SQL ni
+cambios en valores guardados. El usuario confirmó: «listo, funciona», general, sin detalle de
+cada prueba. Sin commit. [Contrato](campos-decimales.md#presentación-en-formularios-2026-12-19).
 
 [Contrato de Compras](../src/modules/purchase/README.md) ·
 [Políticas comerciales](ideas/condiciones-comerciales.md).

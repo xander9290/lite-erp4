@@ -31,10 +31,10 @@ function Fields() {
       <FieldMany2One name="companyId" readOnly direction="inline" />
       <FieldMany2One name="productId" readOnly direction="inline" />
       {confirmed && <>
-        <FieldDecimal name="inventoryDelta" readOnly direction="inline" />
-        <FieldDecimal name="outsideInventoryDelta" readOnly direction="inline" />
-        <FieldDecimal name="previousAverageCost" readOnly direction="inline" />
-        <FieldDecimal name="resultingAverageCost" readOnly direction="inline" />
+        <FieldDecimal name="inventoryDelta" readOnly round direction="inline" />
+        <FieldDecimal name="outsideInventoryDelta" readOnly round direction="inline" />
+        <FieldDecimal name="previousAverageCost" readOnly round direction="inline" />
+        <FieldDecimal name="resultingAverageCost" readOnly round direction="inline" />
         <FieldDate name="confirmedAt" type="datetime" readOnly direction="inline" />
       </>}
     </FormGroup>

@@ -10,6 +10,7 @@ import FormLayout from "@/components/ui/form/FormLayout";
 import FieldOne2many from "@/components/ui/form/FieldOne2many";
 import { FormActionsContext, type FormActionParametersRequest } from "@/components/ui/form/formActions";
 import { FormModelContext, type FormLineModel } from "@/components/ui/form/modelFields";
+import { quantityCell } from "@/modules/product/components/FieldQuantity";
 import { Fields } from "@/lib/orm/fields";
 import { compareDecimals, normalizeDecimal } from "@/lib/orm/decimal";
 import { InventoryBranchtransferActions as actions } from "@/generated/orm/actions/inventory/InventoryBranchtransfer.actions";
@@ -48,8 +49,8 @@ function ReceiptDialog({ request, rows, line, finish }: { request: Request; rows
         <FieldOne2many name="items" label="Productos pendientes" canCreate={false} canDelete={() => false}>
           <FieldOne2many.Column name="productId" readOnly />
           <FieldOne2many.Column name="uomId" readOnly />
-          <FieldOne2many.Column name="incomingQuantity" label="Pendiente de recibir" readOnly />
-          <FieldOne2many.Column name="receiveQuantity" />
+          <FieldOne2many.Column name="incomingQuantity" label="Pendiente de recibir" readOnly render={quantityCell} />
+          <FieldOne2many.Column name="receiveQuantity" render={quantityCell} />
         </FieldOne2many>
         {methods.formState.errors.root?.server && <p role="alert" className="text-error">{methods.formState.errors.root.server.message}</p>}
         <div className="flex justify-end gap-2">

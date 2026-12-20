@@ -45,6 +45,26 @@ export function formatDecimal(value: string, decimals = 2, currency?: string): s
   return `${negative && scaled !== 0n ? "-" : ""}${integer}${decimals ? `.${(scaled % base).toString().padStart(decimals, "0")}` : ""}`;
 }
 
+/** Fraction digits left after dropping the zeros that only fill the scale. */
+export function significantDecimals(value: string): number {
+  return (value.split(".")[1] ?? "").replace(/0+$/, "").length;
+}
+
+/** Readonly text with separators, without filler zeros and without hiding significant digits. */
+export function formatSignificant(value: string, decimals = 0): string {
+  return formatDecimal(value, Math.max(decimals, significantDecimals(value)));
+}
+
+/**
+ * Editable text without filler zeros: at least `decimals` digits, plus any further
+ * significant one. Only `round` hides digits, for calculated readonly values.
+ * Drafts that are not plain decimals are returned untouched.
+ */
+export function presentDecimal(value: string, decimals: number, round = false): string {
+  try { return (round ? formatDecimal(value, decimals) : formatSignificant(value, decimals)).replaceAll(",", ""); }
+  catch { return value; }
+}
+
 /** Prisma Decimal lives only inside the repository; DTOs contain canonical strings. */
 export function decimalFromStorage(value: unknown, shape: DecimalShape): string | null {
   if (value == null) return null;

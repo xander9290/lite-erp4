@@ -157,7 +157,7 @@ function EditableRelation<TFieldValues extends FieldValues = FieldValues>(props:
           <input {...inputProps} id={inputId} name={field.name} ref={element => { input.current = element; field.ref(element); }}
             type="text" role="combobox" autoComplete="off" disabled={field.disabled} readOnly={readOnly}
             value={expanded ? query : selected?.label ?? (value ? resolution.loading ? "Cargando selección…" : "" : "")}
-            placeholder={placeholder} maxLength={120} className={`${fieldInputClassName} pr-18 ${className}`}
+            placeholder={placeholder} maxLength={120} className={`${fieldInputClassName} ${readOnly ? "" : "pr-18"} ${className}`}
             aria-label={inputProps["aria-labelledby"] ? ariaLabel : accessibleLabel}
             aria-expanded={expanded} aria-controls={expanded ? listId : undefined} aria-autocomplete="list" aria-haspopup="listbox"
             aria-activedescendant={expanded ? `${listId}-${activeIndex}` : undefined}
@@ -185,10 +185,11 @@ function EditableRelation<TFieldValues extends FieldValues = FieldValues>(props:
                 event.preventDefault(); event.stopPropagation(); setOpen(false);
               } else if (event.key === "Tab") setOpen(false);
             }} />
-          <div className="absolute right-0 flex items-center gap-0.5">
+          {/* Readonly has nothing to search or clear: the text uses the whole control. */}
+          {!readOnly && <div className="absolute right-0 flex items-center gap-0.5">
             {value && clearable && !locked && <button type="button" className="btn btn-circle btn-ghost btn-xs" aria-label={`Limpiar ${accessibleLabel}`} onClick={() => { choose(null); restoreFocus(); }}><X size={14} aria-hidden="true" /></button>}
             <button type="button" className="btn btn-circle btn-ghost btn-xs" disabled={Boolean(locked)} aria-label={`Buscar más: ${accessibleLabel}`} aria-haspopup="dialog" onClick={openModal}><ChevronDown size={16} aria-hidden="true" /></button>
-          </div>
+          </div>}
         </div>
 
         {expanded && <RelationDropdown anchorRef={anchor} activeId={`${listId}-${activeIndex}`}>

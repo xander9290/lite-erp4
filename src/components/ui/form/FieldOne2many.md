@@ -165,3 +165,8 @@ Una fila sin ID se considera nueva y requiere capabilities.create para editarse,
 aunque capabilities.write sea true. En tablas de captura transitoria con productos
 fijos, habilitar create en el FormLineModel local y usar canCreate=false para
 ocultar la inserción. Esto no concede permisos de persistencia al modelo de servidor.
+
+## Celdas propias (2026-12-19)
+
+`render` de `FieldOne2many.Column` recibe `cellProps` (`name`, `label` vacío, `aria-label` y
+`readOnly`) para pasarlo al Field de la celda: `render={({ cellProps }) => <FieldDecimal {...cellProps} decimals={0} />}`.

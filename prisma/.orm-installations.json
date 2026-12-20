@@ -14,7 +14,7 @@
     },
     "directory": {
       "file": "orm-directory.prisma",
-      "hash": "ab5e96260159b39433eb68239d1e2fd9e0582f75858ddb4c8205f370621b4b14",
+      "hash": "5689ff87a5390c54a41a691cd039d8f1e17f3d339a752c8abfeb82f54fff7e76",
       "inverses": [
         {
           "file": "orm-ubicaciones.prisma",
@@ -39,7 +39,7 @@
         {
           "file": "user.prisma",
           "target": "User",
-          "text": "\n  // BEGIN lite-erp:directory:User\n  directoryPartnerSaleUserIdRecords DirectoryPartner[] @relation(\"DirectoryPartner_saleUserId\")\n  directoryPartnerPurchaseUserIdRecords DirectoryPartner[] @relation(\"DirectoryPartner_purchaseUserId\")\n  directoryPartnerCreatedRecords DirectoryPartner[] @relation(\"DirectoryPartner_createBy\")\n  directoryPartnertagsCreatedRecords DirectoryPartnertags[] @relation(\"DirectoryPartnertags_createBy\")\n  directoryBusinessactivityCreatedRecords DirectoryBusinessactivity[] @relation(\"DirectoryBusinessactivity_createBy\")\n  directoryPartnerpaymentCreatedRecords DirectoryPartnerpayment[] @relation(\"DirectoryPartnerpayment_createBy\")\n  directoryCommercialtermCreatedRecords DirectoryCommercialterm[] @relation(\"DirectoryCommercialterm_createBy\")\n  directoryCommercialtermlineCreatedRecords DirectoryCommercialtermline[] @relation(\"DirectoryCommercialtermline_createBy\")\n  directoryPaymenttermCreatedRecords DirectoryPaymentterm[] @relation(\"DirectoryPaymentterm_createBy\")\n  directoryPartneremailsCreatedRecords DirectoryPartneremails[] @relation(\"DirectoryPartneremails_createBy\")\n  directoryPartnerphonesCreatedRecords DirectoryPartnerphones[] @relation(\"DirectoryPartnerphones_createBy\")\n  directoryCoreUserRecordIdRecords DirectoryCoreUser? @relation(\"DirectoryCoreUser_recordId\")\n  directoryCoreUserCreatedRecords DirectoryCoreUser[] @relation(\"DirectoryCoreUser_createBy\")\n  // END lite-erp:directory:User\n"
+          "text": "\n  // BEGIN lite-erp:directory:User\n  directoryPartnerSaleUserIdRecords DirectoryPartner[] @relation(\"DirectoryPartner_saleUserId\")\n  directoryPartnerPurchaseUserIdRecords DirectoryPartner[] @relation(\"DirectoryPartner_purchaseUserId\")\n  directoryPartnerCreatedRecords DirectoryPartner[] @relation(\"DirectoryPartner_createBy\")\n  directoryPartnertagsCreatedRecords DirectoryPartnertags[] @relation(\"DirectoryPartnertags_createBy\")\n  directoryBusinessactivityCreatedRecords DirectoryBusinessactivity[] @relation(\"DirectoryBusinessactivity_createBy\")\n  directoryPartnerpaymentCreatedRecords DirectoryPartnerpayment[] @relation(\"DirectoryPartnerpayment_createBy\")\n  directoryPaymenttermCreatedRecords DirectoryPaymentterm[] @relation(\"DirectoryPaymentterm_createBy\")\n  directoryCommercialtermCreatedRecords DirectoryCommercialterm[] @relation(\"DirectoryCommercialterm_createBy\")\n  directoryCommercialtermlineCreatedRecords DirectoryCommercialtermline[] @relation(\"DirectoryCommercialtermline_createBy\")\n  directoryPartneremailsCreatedRecords DirectoryPartneremails[] @relation(\"DirectoryPartneremails_createBy\")\n  directoryPartnerphonesCreatedRecords DirectoryPartnerphones[] @relation(\"DirectoryPartnerphones_createBy\")\n  directoryCoreUserRecordIdRecords DirectoryCoreUser? @relation(\"DirectoryCoreUser_recordId\")\n  directoryCoreUserCreatedRecords DirectoryCoreUser[] @relation(\"DirectoryCoreUser_createBy\")\n  // END lite-erp:directory:User\n"
         }
       ]
     },

@@ -12,11 +12,11 @@ import FieldBoolean from "@/components/ui/form/FieldBoolean";
 import FieldText from "@/components/ui/form/FieldText";
 import FieldDate from "@/components/ui/form/FieldDate";
 import FieldSelect from "@/components/ui/form/FieldSelect";
-import FieldDecimal from "@/components/ui/form/FieldDecimal";
 import FieldMany2One from "@/components/ui/form/FieldMany2One";
 import FieldOne2many from "@/components/ui/form/FieldOne2many";
+import FieldQuantity, { quantityCell, useUnitDecimals } from "@/modules/product/components/FieldQuantity";
 import type { ModelClientConfig } from "@/lib/modules/config";
-import { compareDecimals, formatDecimal } from "@/lib/orm/decimal";
+import { compareDecimals, formatSignificant } from "@/lib/orm/decimal";
 import { countDifference } from "../lib/count-values";
 import { InventoryOperationActions as actions } from "@/generated/orm/actions/inventory/InventoryOperation.actions";
 import { modelReact } from "@/lib/modules/actions";
@@ -43,12 +43,13 @@ export function ProductCell({ name, unitName, row, readOnly, model = "inventory.
   </div>;
 }
 
-function CountDifference({ baseName, countedName }: { baseName: string; countedName: string }) {
+function CountDifference({ baseName, countedName, unitName }: { baseName: string; countedName: string; unitName: string }) {
   const base = useWatch({ name: baseName }), counted = useWatch({ name: countedName });
+  const decimals = useUnitDecimals(useWatch({ name: unitName }));
   let text = "—";
   try {
     const difference = countDifference(base, counted);
-    if (difference !== null) text = formatDecimal(difference, 6);
+    if (difference !== null) text = formatSignificant(difference, decimals);
   } catch { /* An invalid draft is reported by validation, never shown as a zero. */ }
   return <span className="block text-right text-sm" aria-label="Diferencia del conteo">{text}</span>;
 }
@@ -131,10 +132,10 @@ function Fields({ config }: { config: ModelClientConfig }) {
           <FieldOne2many.Column name="putawayDestinationId" invisible={!putawayOf} readOnly />
           <FieldOne2many.Column name="storageRuleSnapshot" invisible={!putawayOf} readOnly />
           <FieldOne2many.Column name="recoveryOfMovementId" invisible={type !== "scrap_recovery"} readOnly={!draft} />
-          <FieldOne2many.Column name="plannedQuantity" label={opening ? "Cantidad inicial" : "Cantidad prevista"} invisible={count} readOnly={!draft} />
-          <FieldOne2many.Column name="baseQuantity" invisible={!count} readOnly />
-          <FieldOne2many.Column name="countedQuantity" invisible={!count} readOnly={!counting} />
-          <FieldOne2many.Column name="doneQuantity" label={count ? "Diferencia" : "Cantidad a ejecutar"} invisible={(opening || quarantine) && !closed} readOnly={!scheduled} render={({ fieldName, index }) => count ? <CountDifference baseName={fieldName("baseQuantity")} countedName={fieldName("countedQuantity")} /> : <FieldDecimal name={fieldName("doneQuantity")} label="" aria-label={`Cantidad a ejecutar, línea ${index + 1}`} readOnly={!scheduled} />} />
+          <FieldOne2many.Column name="plannedQuantity" label={opening ? "Cantidad inicial" : "Cantidad prevista"} invisible={count} readOnly={!draft} render={quantityCell} />
+          <FieldOne2many.Column name="baseQuantity" invisible={!count} readOnly render={quantityCell} />
+          <FieldOne2many.Column name="countedQuantity" invisible={!count} readOnly={!counting} render={quantityCell} />
+          <FieldOne2many.Column name="doneQuantity" label={count ? "Diferencia" : "Cantidad a ejecutar"} invisible={(opening || quarantine) && !closed} readOnly={!scheduled} render={({ fieldName, cellProps }) => count ? <CountDifference baseName={fieldName("baseQuantity")} countedName={fieldName("countedQuantity")} unitName={fieldName("uomId")} /> : <FieldQuantity {...cellProps} unit={fieldName("uomId")} />} />
           <FieldOne2many.Column name="inputUnitCost" label={count ? "Costo si no hay promedio · MXN" : "Costo de entrada · MXN"} invisible={type !== "receipt" && !opening && !count} readOnly={closed} />
           <FieldOne2many.Column name="costReason" invisible={type !== "receipt" && !opening && !count} readOnly={closed} />
         </FieldOne2many>

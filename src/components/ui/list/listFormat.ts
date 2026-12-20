@@ -1,6 +1,6 @@
 import type { ListColumn, ListValue } from "../../../lib/list/types";
 import { formatCalendarDate } from "../../../lib/orm/date";
-import { formatDecimal } from "../../../lib/orm/decimal";
+import { formatDecimal, presentDecimal } from "../../../lib/orm/decimal";
 
 export function formatListValue(value: ListValue, column: ListColumn): string {
   if (value === null || value === "" || typeof value === "object") return "—";
@@ -8,7 +8,9 @@ export function formatListValue(value: ListValue, column: ListColumn): string {
   if (option) return option.label;
   try {
     if (column.type === "calendar") return typeof value === "string" ? formatCalendarDate(value) : "—";
-    if (column.type === "decimal" || column.format === "decimal") return typeof value === "string" ? (["number", "currency"].includes(column.format ?? "") ? formatDecimal(value, column.decimals ?? 2, column.format === "currency" ? column.currency ?? "MXN" : undefined) : value) : "—";
+    if (column.type === "decimal" || column.format === "decimal") return typeof value === "string" ? (["number", "currency"].includes(column.format ?? "") ? formatDecimal(value, column.decimals ?? 2, column.format === "currency" ? column.currency ?? "MXN" : undefined)
+      // Two decimals at most as filler; further significant digits are never hidden.
+      : presentDecimal(value, Math.min(value.split(".")[1]?.length ?? 0, 2))) : "—";
     if (column.format === "boolean") return value === true ? "Sí" : value === false ? "No" : "—";
     if (column.format === "number" || column.format === "currency") {
       const number = typeof value === "number" ? value : Number(value);

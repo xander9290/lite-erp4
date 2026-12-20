@@ -22,8 +22,8 @@ referencia funcional; no se imita su flujo ni su configuración.
 ## Condiciones del proveedor
 
 Salen de sus [condiciones comerciales](../../../docs/ideas/condiciones-comerciales.md),
-capturadas en el propio contacto. Al elegir proveedor, la orden copia el trato y el pedido mínimo; propone la
-fecha esperada, si está vacía y hay días de entrega, y el descuento habitual en cada línea
+capturadas en el propio contacto. Al elegir proveedor, la orden copia sus términos
+de pago (nombre y días) y el pedido mínimo; propone la fecha esperada, si está vacía y hay días de entrega, y el descuento habitual en cada línea
 nueva. Sin condiciones es de contado. Por debajo del mínimo avisa, sin bloquear.
 
 **Pestaña «Condiciones de pago»** (`OrderTerm`): al guardar copia las líneas capturadas en el

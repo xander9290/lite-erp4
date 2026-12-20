@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Prisma } from "@/generated/prisma/client";
 import { Fields, Model } from "./index";
-import { compareDecimals, decimalFromStorage, decimalProjection, normalizeDecimal } from "./decimal";
+import { compareDecimals, decimalFromStorage, decimalProjection, formatSignificant, normalizeDecimal, presentDecimal, significantDecimals } from "./decimal";
 import { compileListDomain } from "./domain";
 import { compileColumnFilter, filterValueError } from "../list/filters";
 import { defineModule } from "../modules/define";
@@ -83,6 +83,7 @@ test("decimal display projections and list presentation retain every digit", () 
   assert.equal(decimalProjection(row,{"product.amount":shape}).product.amount,exact);
   assert.deepEqual(decimalProjection({product:null},{"product.amount":shape}),{product:null});
   assert.equal(formatListValue(exact,{field:"amount",label:"Amount",type:"decimal"}),exact);
+  assert.deepEqual(["16.100000","16.123400","18"].map(value => formatListValue(value,{field:"amount",label:"Amount",type:"decimal"})),["16.10","16.1234","18"]);
   assert.equal(formatListValue(exact,{field:"amount",label:"Amount",type:"decimal",format:"currency",decimals:2}),"$9,007,199,254,740,993.12");
 });
 
@@ -106,4 +107,15 @@ test("decimal domains, filters and transfer cells never coerce to floating point
   assert.equal(parseTransferCell("-0.000001","decimal"),"-0.000001");
   assert.throws(()=>parseTransferCell(0.1,"decimal"));
   assert.throws(()=>parseTransferCell("=1+1","decimal"));
+});
+
+test("editable text drops filler zeros and only rounds when asked", () => {
+  for (const [value, decimals, expected] of [
+    ["18.000000", 0, "18"], ["1.500000", 3, "1.500"], ["16.100000", 2, "16.10"], ["16.123400", 2, "16.1234"],
+    ["1234567.000000", 2, "1234567.00"], ["-0.500000", 0, "-0.5"], ["9007199254740993.123456", 2, "9007199254740993.123456"],
+    ["", 2, ""], ["12.", 2, "12."], ["abc", 2, "abc"],
+  ] as const) assert.equal(presentDecimal(value, decimals), expected, value);
+  assert.equal(presentDecimal("3.333333333333", 2, true), "3.33");
+  assert.equal(formatSignificant("1234.500000"), "1,234.5");
+  assert.deepEqual(["1", "1.000000", "0.001000", "0.25"].map(significantDecimals), [0, 0, 3, 2]);
 });
