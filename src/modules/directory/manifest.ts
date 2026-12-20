@@ -26,6 +26,13 @@ const termFields = [
   "suspendReason",
 ];
 
+const contactViews = {
+  form: () => import("./views/PartnerForm"),
+  card: () => import("./views/PartnerCard"),
+  list: true,
+  modal: () => import("./views/PartnerModal"),
+} as const;
+
 export default defineModule({
   id: "directory",
   name: "Directorio",
@@ -61,12 +68,22 @@ export default defineModule({
           view: "card",
           domain: (d) => d.eq("type", "contact"),
           defaults: { type: "contact" },
-          views: {
-            form: () => import("./views/PartnerForm"),
-            card: () => import("./views/PartnerCard"),
-            list: true,
-            modal: () => import("./views/PartnerModal"),
-          },
+          views: contactViews,
+        },
+        // Un contacto con ambos perfiles aparece en las dos.
+        customers: {
+          label: "Clientes",
+          view: "card",
+          domain: (d) => d.all(d.eq("type", "contact"), d.eq("isCustomer", true)),
+          defaults: { type: "contact", isCustomer: true },
+          views: contactViews,
+        },
+        suppliers: {
+          label: "Proveedores",
+          view: "card",
+          domain: (d) => d.all(d.eq("type", "contact"), d.eq("isSupplier", true)),
+          defaults: { type: "contact", isSupplier: true },
+          views: contactViews,
         },
         addresses: {
           label: "Direcciones",
@@ -116,6 +133,8 @@ export default defineModule({
   },
   menu: {
     Catálogos: {
+      Clientes: { model: "partner", screen: "customers" },
+      Proveedores: { model: "partner", screen: "suppliers" },
       Contactos: {
         model: "partner",
         screen: "contacts",

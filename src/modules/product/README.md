@@ -27,6 +27,11 @@ Migración `20261218180000_product_profile_policies`. Activación en continuidad
 - Formularios propios de Producto, UdM y Categoría en densidad compacta. Pestañas de
   Producto (Descripción, Compra, Venta) ocultables por grupo.
 
+- **Vista de tarjetas** (2026-12-19, pedida por el usuario): vista inicial de Productos; la
+  lista sigue en el selector. Muestra imagen o icono por tipo, SKU, nombre, categoría, código
+  de barras, UdM y si se compra o vende; distingue servicios e inactivos. `ProductCard.tsx`
+  sólo presenta campos ya publicados. Sin precio ni existencias: pertenecen a otros módulos.
+
 Pendiente: accesos a existencias/movimientos desde el producto (las extensiones no
 admiten One2many) y proveedores.
 

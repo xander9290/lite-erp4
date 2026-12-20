@@ -95,7 +95,7 @@ test("page administration lists the module catalog per screen and layout and acc
   const f = fixture();
   const detail = await groupDetail(f.prisma, actor, "directory.auxiliar");
   const pages = detail?.pages ?? [];
-  assert.equal(pages.length, 2 * 2 * 5, "dos pantallas × formulario/modal × cinco páginas de Partner");
+  assert.equal(pages.length, 4 * 2 * 5, "cuatro pantallas × formulario/modal × cinco páginas de Partner");
   assert.deepEqual([...new Set(pages.map(page => page.page))].sort(), ["emails", "otherAddresses", "otherInfo", "phones", "salesPurchase"]);
   assert.deepEqual(pages.filter(page => page.hidden).map(page => [page.screen, page.layout, page.notebook, page.page]), [["contacts", "form", "additionalInfo", "salesPurchase"]]);
   assert.ok(pages.every(page => page.model === "directory.partner"));

@@ -34,7 +34,8 @@ export default defineModule({
           "active",
         ],
       },
-      views: { form: () => import("./views/ProductForm") },
+      view: "card",
+      views: { form: () => import("./views/ProductForm"), card: () => import("./views/ProductCard"), list: true },
       // Pestañas de ProductForm que Ajustes → Grupos → Páginas puede ocultar (sólo presentación).
       pages: {
         productInfo: {

@@ -175,13 +175,20 @@ prueba ni resultado informado de `test:purchase`, `test:purchase:integration`,
 **Ajustes pedidos por el usuario (2026-12-19):** términos de pago (nombre y días después de la
 factura) en Directorio → Configuración, relacionados con proveedor y cliente en lugar de los
 días de crédito. Migración `20261219150000_customer_payment_term` aplicada en Mac según el
-usuario, que confirmó: «listo, funciona», general, sin detalle de cada prueba. Sin commit. El
+usuario, que confirmó: «listo, funciona», general, sin detalle de cada prueba. Commit `656bad5`. El
 usuario anunció más detalles por corregir antes de la recepción.
 
 **Decimales y UdM en formularios y listas (2026-12-19):** precios y costos con 2 decimales,
 cantidades según la fracción mínima de su UdM y unidad visible en columnas angostas. Sin SQL ni
 cambios en valores guardados. El usuario confirmó: «listo, funciona», general, sin detalle de
-cada prueba. Sin commit. [Contrato](campos-decimales.md#presentación-en-formularios-2026-12-19).
+cada prueba. Commit `656bad5`. [Contrato](campos-decimales.md#presentación-en-formularios-2026-12-19).
+
+**Clientes y Proveedores en Directorio (2026-12-19), confirmado por el usuario (general):** pantallas `customers` y
+`suppliers` del mismo contacto, en Catálogos; «Nuevo» propone su perfil. Contactos conserva la
+lista completa, la importación/exportación y los contactos sin perfil. Sin SQL.
+
+**Tarjetas de Productos (2026-12-19), confirmado por el usuario (general):** vista inicial del catálogo, con la lista
+disponible. Sin SQL. [Detalle](../src/modules/product/README.md).
 
 [Contrato de Compras](../src/modules/purchase/README.md) ·
 [Políticas comerciales](ideas/condiciones-comerciales.md).
