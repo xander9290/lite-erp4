@@ -6,6 +6,7 @@ declare module "@/lib/orm/environment" {
   interface ModelEnvironmentRegistry {
     InvoicingSupplierinvoice: {
       applyTaxes: boolean;
+      balance: string;
       cancelReason: string | null;
       companyId: string;
       confirmedAt: string | null;
@@ -16,7 +17,9 @@ declare module "@/lib/orm/environment" {
       name: string;
       notes: string | null;
       orderId: string;
+      paidAmount: string;
       paymentDays: number | null;
+      paymentState: "pending" | "partial" | "paid";
       paymentTerms: string | null;
       state: "draft" | "confirmed" | "cancelled";
       subtotal: string;
@@ -41,6 +44,27 @@ declare module "@/lib/orm/environment" {
       unitPrice: string;
       uomId: string;
       withheldAmount: string;
+    };
+    InvoicingSupplierpayment: {
+      allocatedTotal: string;
+      amount: string;
+      cancelReason: string | null;
+      companyId: string;
+      confirmedAt: string | null;
+      method: "transfer" | "cash" | "check" | "card" | "other";
+      name: string;
+      notes: string | null;
+      paymentDate: string;
+      reference: string | null;
+      state: "draft" | "confirmed" | "cancelled";
+      supplierId: string;
+    };
+    InvoicingSupplierpaymentline: {
+      amount: string;
+      dueDate: string | null;
+      invoiceBalance: string;
+      invoiceId: string;
+      paymentId: string;
     };
   }
 }

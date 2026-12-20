@@ -7,7 +7,7 @@ import { assertStep } from "@/modules/inventory/lib/arithmetic";
 import { receivePurchase } from "@/modules/inventory/lib/purchase-receipts";
 import { addQuantity, isPositive, pendingQuantity, progressState } from "./pending";
 
-type Line = Readonly<Record<string, unknown>> & { id: string; productId: string; uomId: string; unitCost: string };
+type Line = Readonly<Record<string, unknown>> & { id: string; productId: string; uomId: string; unitCost: string; baseQuantity?: unknown; receivedQuantity?: unknown; closedQuantity?: unknown };
 type Order = Readonly<{ id: string; name: string; state: string; companyId: string; warehouseId: string; lineIds: readonly Line[] }>;
 export type Arrival = { line: Line; quantity: string };
 

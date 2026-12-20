@@ -23,4 +23,7 @@ export const InvoicingSupplierinvoiceForm = defineModelFormReference<{
   "notes": string;
   "confirmedAt": string | null;
   "cancelReason": string;
+  "paidAmount": string | null;
+  "balance": string | null;
+  "paymentState": "pending" | "partial" | "paid" | null;
 }>("invoicing.supplierinvoice");

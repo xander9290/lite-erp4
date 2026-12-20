@@ -2,7 +2,9 @@
   "generator": "lite-erp-orm-v1",
   "module": "forms-invoicing",
   "files": {
-    "InvoicingSupplierinvoice.form.ts": "8356f4a4769b24f2d0a9bb493f67bef831cfe15e2de5f5c097223bea81a4774b",
-    "InvoicingSupplierinvoiceline.form.ts": "0963b7dcda13f7d0e61cead2369471c9746dc9c333b080a99e0c9f7229385275"
+    "InvoicingSupplierinvoice.form.ts": "e021e692329bbae0efd123a557b818a28da4cf664353f6f3f19dff204aab275c",
+    "InvoicingSupplierinvoiceline.form.ts": "0963b7dcda13f7d0e61cead2369471c9746dc9c333b080a99e0c9f7229385275",
+    "InvoicingSupplierpayment.form.ts": "768c748277a51cbd3bbb27c5d6beb1e6c97c7b6411bfd1a8c6a712ba2243b225",
+    "InvoicingSupplierpaymentline.form.ts": "e570f335b8eefab1404643a2249bc26125beb52638afad860f8d3928fc838ee7"
   }
 }

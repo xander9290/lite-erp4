@@ -47,10 +47,48 @@ Flujo: Borrador → Confirmada, o Cancelada.
   Consulta ve las facturas sin importes ni precios. Sólo la sucursal activa,
   también para superusuarios. No se eliminan: se cancelan.
 
-Fuera de esta fase: pagos, saldos y cuentas por pagar (fase 2), lectura opcional
-del XML (fase 3), notas de crédito, otras monedas y asientos contables.
+Fuera de la fase 1: lectura opcional del XML (fase 3), notas de crédito, otras
+monedas y asientos contables. Pagos y saldos: fase 2, abajo.
+
+## Pagos y cuentas por pagar, fase 2 (2026-12-20)
+
+**Estado:** migración `20261220230000_invoicing_supplier_payments` aplicada por el
+usuario en desarrollo Mac; prueba y navegador confirmados por el usuario («listo,
+funciona», en general). No asumir otras bases. La sucursal del pago se llena con la
+activa al elegir el proveedor.
+
+Menú **Proveedores**: Cuentas por pagar (inicio del módulo), Facturas y Pagos.
+
+- **Saldo de la factura.** Al confirmar, la factura debe su **total según
+  factura** (no el calculado). Guarda Pagado, Saldo y Pago (Por pagar, Pago
+  parcial, Pagada). Sólo cambian al confirmar la factura o al confirmar/cancelar
+  un pago; nadie los captura. La migración llena el saldo de las facturas
+  confirmadas antes de esta fase.
+- **Cuentas por pagar:** facturas confirmadas que no están pagadas, con vencimiento,
+  pagado y saldo. Se ordena por «Vence» con un clic.
+- **Pago (PP-):** proveedor, fecha, forma de pago (transferencia, efectivo, cheque,
+  tarjeta u otro), referencia e importe. Sus líneas son las facturas que paga y el
+  importe aplicado a cada una.
+- **Traer facturas pendientes:** las facturas confirmadas por pagar del proveedor
+  en la sucursal activa, de la que vence antes a la que vence después. Con importe
+  capturado lo reparte hasta agotarlo; sin importe paga todo y lo pone como importe.
+- **Reglas:** sólo facturas confirmadas del mismo proveedor y sucursal; cada factura
+  una vez por pago; nunca más que su saldo. Para confirmar, lo aplicado debe ser
+  igual al importe (sin anticipos ni saldos a favor en esta fase).
+- **Confirmar** (sólo Administrador): bloquea las facturas, revisa otra vez los
+  saldos y actualiza cada factura por su servicio, con historial «Pago PP-…».
+  Dos pagos simultáneos no pueden pagar el mismo saldo.
+- **Cancelar:** Borrador, Auxiliar o Administrador; confirmado, sólo
+  Administrador con motivo, y devuelve el saldo a las facturas.
+- Una factura con pagos confirmados no se cancela: primero se cancelan sus pagos.
+- **Permisos:** como las facturas. Consulta ve los pagos sin importes. Sólo la
+  sucursal activa, también para superusuarios. No se eliminan.
+
+Fuera de esta fase: anticipos y saldos a favor, descuento por pronto pago (las
+opciones de la orden no se aplican todavía), conciliación bancaria, cheques
+impresos, otras monedas y asientos.
 
 ### Pruebas
 
 `npm run test:invoicing:integration` usa un esquema temporal propio y lo borra al
-terminar.
+terminar. Cubre facturas y pagos.

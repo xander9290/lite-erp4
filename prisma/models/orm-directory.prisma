@@ -134,6 +134,7 @@ model DirectoryPartner {
 
   // BEGIN lite-erp:invoicing:DirectoryPartner
   invoicingSupplierinvoiceSupplierIdRecords InvoicingSupplierinvoice[] @relation("InvoicingSupplierinvoice_supplierId")
+  invoicingSupplierpaymentSupplierIdRecords InvoicingSupplierpayment[] @relation("InvoicingSupplierpayment_supplierId")
   // END lite-erp:invoicing:DirectoryPartner
 }
 

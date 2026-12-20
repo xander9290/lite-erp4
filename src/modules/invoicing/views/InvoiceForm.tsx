@@ -99,6 +99,9 @@ function InvoiceFields({ config }: { config: ModelClientConfig }) {
         <FieldMany2One name="supplierId" readOnly direction="inline" />
         <FieldText name="paymentTerms" readOnly placeholder="Contado" direction="inline" />
         <FieldDate name="dueDate" type="date" readOnly placeholder="Al confirmar" direction="inline" />
+        <FieldSelect name="paymentState" readOnly invisible={!confirmed} direction="inline" />
+        {showAmounts && <FieldDecimal name="paidAmount" readOnly invisible={!confirmed} direction="inline" />}
+        {showAmounts && <FieldDecimal name="balance" readOnly invisible={!confirmed} direction="inline" />}
         <FieldMany2One name="companyId" readOnly direction="inline" />
         <FieldDate name="confirmedAt" type="datetime" readOnly invisible={!confirmed && state !== "cancelled"} direction="inline" />
         <FieldText name="cancelReason" readOnly invisible={!cancelReason} direction="inline" />

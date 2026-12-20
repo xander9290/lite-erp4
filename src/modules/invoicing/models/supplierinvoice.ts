@@ -1,6 +1,7 @@
 import "server-only";
 import { action, Fields, Model, ModelValidationError, type ActionContext, type ActionParams, type ActionRecord, type DisplayRecord, type ModelContext, onchange, type ReactionContext } from "@/lib/orm";
 import { confirmInvoice, prepareInvoice, receivedLines } from "../lib/invoices";
+import { isPositive } from "../lib/quantities";
 
 const operators = ["admin", "auxiliar"];
 const reasonParams = { reason: Fields.Text({ label: "Motivo", required: true, maxLength: 500 }) };
@@ -33,6 +34,12 @@ export class SupplierInvoice extends Model {
   notes = Fields.Text({ label: "Notas", maxLength: 1000, tracking: true, list: false });
   confirmedAt = Fields.DateTime({ label: "Confirmada el", tracking: true });
   cancelReason = Fields.Text({ label: "Motivo de cancelación", maxLength: 500, tracking: true, list: false });
+  // What is owed is the supplier's total; only confirmations of the invoice and of payments change these.
+  paidAmount = Fields.Decimal({ label: "Pagado", precision: 18, scale: 2, required: true, default: "0", min: "0", tracking: true });
+  balance = Fields.Decimal({ label: "Saldo", precision: 18, scale: 2, required: true, default: "0", min: "0", tracking: true });
+  paymentState = Fields.Selection([
+    { label: "Por pagar", value: "pending" }, { label: "Pago parcial", value: "partial" }, { label: "Pagada", value: "paid" },
+  ], { label: "Pago", required: true, default: "pending", tracking: true });
   lineIds = Fields.One2many("InvoicingSupplierinvoiceline", { inverse: "invoiceId", label: "Productos", maxRows: 50 });
 
   displayName(record: DisplayRecord<SupplierInvoice, "name">): string { return record.name; }
@@ -71,6 +78,7 @@ export class SupplierInvoice extends Model {
   @action({ label: "Cancelar factura confirmada", groups: ["admin"], params: reasonParams })
   cancelarConfirmada(record: ActionRecord<SupplierInvoice>, params: ActionParams<typeof reasonParams>) {
     if (record.state !== "confirmed") throw new ModelValidationError("Sólo se cancela una factura confirmada.");
+    if (isPositive(record.paidAmount)) throw new ModelValidationError("La factura tiene pagos confirmados; cancélalos primero.");
     return { state: "cancelled", cancelReason: params.reason };
   }
 }

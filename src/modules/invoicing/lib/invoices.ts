@@ -12,9 +12,10 @@ type OrderLine = { id: string; productId: string; uomId: string; unitPrice: stri
 
 const changed = (a: unknown, b: unknown) => String(a ?? "") !== String(b ?? "");
 /** State, dates and reasons belong to the actions; nobody types them. */
-const actionFields = ["state", "confirmedAt", "dueDate", "cancelReason"];
+const actionDefaults: Readonly<Record<string, unknown>> = { state: "draft", confirmedAt: null, dueDate: null, cancelReason: null, paidAmount: "0", balance: "0", paymentState: "pending" };
+const actionFields = Object.keys(actionDefaults);
 /** Copies of the order: the server writes them on every draft save. */
-const orderCopies = ["supplierId", "applyTaxes", "paymentTerms", "paymentDays"];
+const orderCopies = ["supplierId", "applyTaxes", "paymentTerms", "paymentDays"] as const;
 const invoiceableStates = ["partial", "received"];
 /** What the line takes from the order; the user captures only quantity, price and discount. */
 export const lineCopies = ["productId", "uomId", "taxDetail"] as const;
@@ -92,7 +93,7 @@ function totals(lines: readonly Values[], supplierTotal: unknown) {
 }
 
 async function checkUnique(values: Values, supplierId: string, context: Context) {
-  const others = { state: { not: "cancelled" }, ...(context.id ? { id: { not: context.id } } : {}) };
+  const others = { state: { not: "cancelled" as const }, ...(context.id ? { id: { not: context.id } } : {}) };
   // Existence only: another branch's invoice is never revealed.
   if (await context.tx.invoicingSupplierinvoice.findFirst({ where: { ...others, supplierId, supplierFolio: String(values.supplierFolio) }, select: { id: true } })) {
     throw new ModelValidationError("Esta factura ya está registrada.", { supplierFolio: "El proveedor ya tiene una factura vigente con este folio." });
@@ -106,8 +107,10 @@ export async function prepareInvoice(values: Record<string, unknown>, context: M
   // The patch of an authorized action was built by the server from the saved document.
   if (context.action) return values;
   const previous = context.previous as Values | null;
-  if (actionFields.some(field => changed(values[field], previous?.[field] ?? (field === "state" ? "draft" : null)))) {
-    throw new ModelValidationError("El estado de la factura cambia sólo con sus acciones.");
+  // A new invoice starts with the defaults; later, only actions and payments change these fields.
+  if (!previous) values = { ...values, ...actionDefaults };
+  else if (actionFields.some(field => changed(values[field], previous[field]))) {
+    throw new ModelValidationError("El estado y el saldo de la factura cambian sólo con sus acciones y pagos.");
   }
   if (previous && previous.state !== "draft") {
     if (Object.keys(values).some(field => field !== "notes" && field !== "lineIds" && changed(values[field], previous[field]))) {
@@ -161,7 +164,11 @@ export async function confirmInvoice(record: Values, context: ActionContext) {
   if (record.difference !== "0.00" && !String(record.differenceReason ?? "").trim()) {
     throw new ModelValidationError("El total no coincide con la factura del proveedor.", { differenceReason: "Corrige los productos o explica la diferencia." });
   }
-  return { state: "confirmed", confirmedAt: new Date().toISOString(), dueDate: addDays(String(record.invoiceDate), Number(record.paymentDays ?? 0)) };
+  // The debt is what the supplier's invoice says; a difference was explained above.
+  return {
+    state: "confirmed", confirmedAt: new Date().toISOString(), dueDate: addDays(String(record.invoiceDate), Number(record.paymentDays ?? 0)),
+    paidAmount: "0", balance: record.supplierTotal, paymentState: isPositive(record.supplierTotal) ? "pending" : "paid",
+  };
 }
 
 /** Independent line saves keep the same limit: what all live invoices hold never exceeds what was received. */

@@ -91,5 +91,7 @@ model User {
   // BEGIN lite-erp:invoicing:User
   invoicingSupplierinvoiceCreatedRecords InvoicingSupplierinvoice[] @relation("InvoicingSupplierinvoice_createBy")
   invoicingSupplierinvoicelineCreatedRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_createBy")
+  invoicingSupplierpaymentCreatedRecords InvoicingSupplierpayment[] @relation("InvoicingSupplierpayment_createBy")
+  invoicingSupplierpaymentlineCreatedRecords InvoicingSupplierpaymentline[] @relation("InvoicingSupplierpaymentline_createBy")
   // END lite-erp:invoicing:User
 }

@@ -6,6 +6,29 @@ enum InvoicingSupplierinvoiceStateEnum {
   @@map("invoicing_supplierinvoice_state")
 }
 
+enum InvoicingSupplierinvoicePaymentStateEnum {
+  pending
+  partial
+  paid
+  @@map("invoicing_supplierinvoice_payment_state")
+}
+
+enum InvoicingSupplierpaymentStateEnum {
+  draft
+  confirmed
+  cancelled
+  @@map("invoicing_supplierpayment_state")
+}
+
+enum InvoicingSupplierpaymentMethodEnum {
+  transfer
+  cash
+  check
+  card
+  other
+  @@map("invoicing_supplierpayment_method")
+}
+
 model InvoicingSupplierinvoice {
   id String @id @default(cuid())
   name String @unique
@@ -33,6 +56,9 @@ model InvoicingSupplierinvoice {
   notes String? @db.VarChar(1000)
   confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
   cancelReason String? @map("cancel_reason") @db.VarChar(500)
+  paidAmount Decimal @default("0.00") @map("paid_amount") @db.Decimal(18, 2)
+  balance Decimal @default("0.00") @db.Decimal(18, 2)
+  paymentState InvoicingSupplierinvoicePaymentStateEnum @default(pending) @map("payment_state")
   createBy String? @map("create_by")
   createByUser User? @relation("InvoicingSupplierinvoice_createBy", fields: [createBy], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -43,6 +69,7 @@ model InvoicingSupplierinvoice {
   @@index([createBy])
   @@map("invoicing_supplierinvoice")
   invoicingSupplierinvoicelineInvoiceIdRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_invoiceId")
+  invoicingSupplierpaymentlineInvoiceIdRecords InvoicingSupplierpaymentline[] @relation("InvoicingSupplierpaymentline_invoiceId")
 }
 
 model InvoicingSupplierinvoiceline {
@@ -73,4 +100,50 @@ model InvoicingSupplierinvoiceline {
   @@index([uomId])
   @@index([createBy])
   @@map("invoicing_supplierinvoiceline")
+}
+
+model InvoicingSupplierpayment {
+  id String @id @default(cuid())
+  name String @unique
+  state InvoicingSupplierpaymentStateEnum @default(draft)
+  companyId String @map("company_id")
+  company CompanyCompany @relation("InvoicingSupplierpayment_companyId", fields: [companyId], references: [id], onDelete: Restrict)
+  supplierId String @map("supplier_id")
+  supplier DirectoryPartner @relation("InvoicingSupplierpayment_supplierId", fields: [supplierId], references: [id], onDelete: Restrict)
+  paymentDate DateTime @map("payment_date") @db.Date
+  method InvoicingSupplierpaymentMethodEnum @default(transfer)
+  reference String? @db.VarChar(60)
+  amount Decimal @default("0.00") @db.Decimal(18, 2)
+  allocatedTotal Decimal @default("0.00") @map("allocated_total") @db.Decimal(18, 2)
+  notes String? @db.VarChar(1000)
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  cancelReason String? @map("cancel_reason") @db.VarChar(500)
+  createBy String? @map("create_by")
+  createByUser User? @relation("InvoicingSupplierpayment_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([companyId])
+  @@index([supplierId])
+  @@index([createBy])
+  @@map("invoicing_supplierpayment")
+  invoicingSupplierpaymentlinePaymentIdRecords InvoicingSupplierpaymentline[] @relation("InvoicingSupplierpaymentline_paymentId")
+}
+
+model InvoicingSupplierpaymentline {
+  id String @id @default(cuid())
+  paymentId String @map("payment_id")
+  payment InvoicingSupplierpayment @relation("InvoicingSupplierpaymentline_paymentId", fields: [paymentId], references: [id], onDelete: Restrict)
+  invoiceId String @map("invoice_id")
+  invoice InvoicingSupplierinvoice @relation("InvoicingSupplierpaymentline_invoiceId", fields: [invoiceId], references: [id], onDelete: Restrict)
+  dueDate DateTime? @map("due_date") @db.Date
+  invoiceBalance Decimal @default("0.00") @map("invoice_balance") @db.Decimal(18, 2)
+  amount Decimal @default("0.00") @db.Decimal(18, 2)
+  createBy String? @map("create_by")
+  createByUser User? @relation("InvoicingSupplierpaymentline_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([paymentId])
+  @@index([invoiceId])
+  @@index([createBy])
+  @@map("invoicing_supplierpaymentline")
 }

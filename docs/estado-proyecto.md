@@ -198,7 +198,17 @@ fallaba al escribir «.» en el total; corregido). Confirmó «listo, funciona»
 detallar cada prueba. El agente no ejecutó pruebas. En commit del 2026-12-20, sin push. No
 asumir la migración en Windows u otras bases. Cambio de framework: una extensión puede ser sólo
 de presentación (vista o inserciones, sin tabla). [Contrato](../src/modules/invoicing/README.md).
-- **Siguiente paso:** fase 2 de Facturación (pagos, saldos y cuentas por pagar).
+- **Fase 2, pagos y cuentas por pagar (2026-12-20):** pagos a proveedor (PP-) aplicados a facturas
+  confirmadas; saldo, pagado y estado de pago en la factura; menú Proveedores con Cuentas por pagar
+  como inicio. Migración `20261220230000_invoicing_supplier_payments` preparada por el agente
+  (tablas, columnas y llenado del saldo de las facturas ya confirmadas) y aplicada por el usuario en
+  Mac con `orm:sync -- invoicing`. Correcciones tras sus pruebas: tipos que detuvieron la
+  comprobación de TypeScript (incluido uno previo en la recepción de Compras) y la sucursal del pago,
+  que ahora toma la activa al elegir el proveedor. El usuario confirmó «listo, funciona», en general,
+  sin detallar cada prueba; el agente no ejecutó pruebas. En commit del 2026-12-20, sin push. No
+  asumir las migraciones de Facturación en Windows u otras bases.
+  [Contrato](../src/modules/invoicing/README.md#pagos-y-cuentas-por-pagar-fase-2-2026-12-20).
+- **Siguiente paso:** acordar lo siguiente: fase 3 de Facturación (XML opcional) o Ventas.
 
 **Ajustes pedidos por el usuario (2026-12-19):** términos de pago (nombre y días después de la
 factura) en Directorio → Configuración, relacionados con proveedor y cliente en lugar de los

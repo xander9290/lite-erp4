@@ -58,6 +58,7 @@ try {
   await prisma.inventoryOperationtype.create({ data: { name: "Compras", code: "REC", type: "receipt", companyId: a.id, warehouseId: warehouse.id, sourceLocationId: origin.id, destinationLocationId: receiving.id } });
 
   type Saved = Record<string, unknown> & { id: string; revision: string; lineIds: Record<string, unknown>[] };
+  const loaded = (result: { ok: boolean }) => { assert.ok(result.ok && "values" in result && result.values, JSON.stringify(result)); return (result as unknown as { values: Saved }).values; };
   const defaults = (id: string) => ({ ...getModuleModel(id)!.entry.contract.createDefaults() }) as Record<string, unknown>;
   const service = (id: string) => {
     const records = modelService(id);
@@ -69,7 +70,8 @@ try {
       acted: async (who: typeof admin, record: Saved, action: string, params?: object) => { const result = await act(who, record, action, params); assert.ok(result.ok, JSON.stringify(result)); return result.values as Saved; },
     };
   };
-  const orders = service("purchase.order"), invoices = service("invoicing.supplierinvoice");
+  const orders = service("purchase.order"), invoices = service("invoicing.supplierinvoice"), payments = service("invoicing.supplierpayment");
+  const current = async (id: string) => { const result = await invoices.read(admin, id); assert.ok(result.ok && result.values, JSON.stringify(result)); return result.values as Saved; };
 
   // A purchase order: 10 boxes of 12 at 120 each, plus a freight service. Half arrives.
   const orderLine = (patch: object) => { const row = defaults("purchase.orderline"); delete row.orderId; return { ...row, ...patch }; };
@@ -105,6 +107,8 @@ try {
   const confirmed = await invoices.acted(admin, agreed, "confirmar");
   assert.deepEqual([confirmed.state, confirmed.dueDate], ["confirmed", "2026-12-20"], "without credit days it is due on the invoice date");
   assert.ok(confirmed.confirmedAt);
+  assert.deepEqual([confirmed.paidAmount, confirmed.balance, confirmed.paymentState], ["0.00", "656.80", "pending"], "the debt is the supplier's total");
+  assert.equal((await invoices.save(auxiliary, { ...confirmed, balance: "1", paymentState: "paid" })).ok, false, "balances change only through payments");
   assert.equal((await invoices.save(auxiliary, { ...confirmed, supplierTotal: "1" })).ok, false, "a confirmed invoice is fixed");
   assert.equal((await invoices.saved(auxiliary, { ...confirmed, notes: "Revisada" })).notes, "Revisada", "its notes stay editable");
 
@@ -114,7 +118,7 @@ try {
   assert.ok(!nothing.ok && /ya está en otras facturas/.test(nothing.error), JSON.stringify(nothing));
   const repeated = await invoices.save(auxiliary, draftInvoice({ supplierFolio: "a-100" }));
   assert.ok(!repeated.ok && repeated.fieldErrors?.supplierFolio, JSON.stringify(repeated));
-  const rest = await orders.acted(auxiliary, (await orders.read(auxiliary, order.id)).values as Saved, "recibir", { items: JSON.stringify([{ lineId: lineOf(order, screw.id).id, quantity: "12" }]), document: null });
+  const rest = await orders.acted(auxiliary, loaded(await orders.read(auxiliary, order.id)), "recibir", { items: JSON.stringify([{ lineId: lineOf(order, screw.id).id, quantity: "12" }]), document: null });
   assert.equal(rest.state, "partial");
   const partly = await invoices.acted(auxiliary, second, "traerRecibido");
   assert.deepEqual(partly.lineIds.map(row => [row.productId, row.quantity]), [[screw.id, "12.000000"]], "only what arrived later");
@@ -126,14 +130,60 @@ try {
   assert.ok(!JSON.stringify(readable.values).includes("656.80") && !JSON.stringify(readable.values).includes("unitPrice"), "amounts never reach Consulta");
   assert.equal((await invoices.save(reader, draftInvoice({ supplierFolio: "A-200" }))).ok, false);
 
+  // Payments: Auxiliar prepares, Administrador confirms; each one lowers the balance of its invoices.
+  const payment = (patch: object = {}) => ({ ...defaults("invoicing.supplierpayment"), companyId: a.id, supplierId: supplier.id, paymentDate: "2026-12-21", amount: "500", ...patch });
+  const paymentLine = (patch: object) => { const row = defaults("invoicing.supplierpaymentline"); delete row.paymentId; return { ...row, ...patch }; };
+  const first = await payments.acted(auxiliary, await payments.saved(auxiliary, payment({ state: "confirmed" })), "traerPendientes");
+  assert.match(String(first.name), /^PP-000001$/);
+  assert.deepEqual([first.state, first.amount, first.allocatedTotal, first.lineIds.map(row => [row.invoiceId, row.amount, row.invoiceBalance])], ["draft", "500.00", "500.00", [[confirmed.id, "500.00", "656.80"]]], "a given amount is spread over the oldest invoices");
+  assert.equal((await payments.save(auxiliary, { ...first, lineIds: [{ ...first.lineIds[0], amount: "700" }] })).ok, false, "never above the balance");
+  assert.equal((await payments.save(auxiliary, payment({ supplierId: stranger.id, lineIds: [paymentLine({ invoiceId: confirmed.id, amount: "1" })] }))).ok, false, "only invoices of the same supplier");
+  assert.equal((await payments.save(auxiliary, payment({ lineIds: [paymentLine({ invoiceId: second.id, amount: "1" })] }))).ok, false, "only confirmed invoices");
+  assert.equal((await payments.act(auxiliary, first, "confirmar")).ok, false, "Auxiliar does not confirm");
+  const unbalanced = await payments.saved(auxiliary, { ...first, amount: "600" });
+  const mismatch = await payments.act(admin, unbalanced, "confirmar");
+  assert.ok(!mismatch.ok && mismatch.fieldErrors?.amount, "the payment must equal what it applies");
+  const paid1 = await payments.acted(admin, await payments.saved(auxiliary, { ...unbalanced, amount: "500" }), "confirmar");
+  assert.equal(paid1.state, "confirmed");
+  const afterFirst = await current(confirmed.id);
+  assert.deepEqual([afterFirst.paidAmount, afterFirst.balance, afterFirst.paymentState], ["500.00", "156.80", "partial"]);
+  assert.equal((await payments.save(auxiliary, { ...paid1, amount: "1" })).ok, false, "a confirmed payment is fixed");
+  const blocked = await invoices.act(admin, afterFirst, "cancelarConfirmada", { reason: "x" });
+  assert.ok(!blocked.ok && /pagos confirmados/.test(blocked.error), "an invoice with payments is not cancelled");
+
+  // Two payments of the whole balance at once: only one is confirmed.
+  const rest1 = await payments.acted(auxiliary, await payments.saved(auxiliary, payment({ amount: "0" })), "traerPendientes");
+  const rest2 = await payments.acted(auxiliary, await payments.saved(auxiliary, payment({ amount: "0" })), "traerPendientes");
+  assert.deepEqual([rest1.amount, rest1.lineIds[0].amount], ["156.80", "156.80"], "without an amount, everything pending is paid");
+  const race = await Promise.all([rest1, rest2].map(record => payments.act(admin, record, "confirmar")));
+  assert.equal(race.filter(result => result.ok).length, 1, JSON.stringify(race));
+  const settled = await current(confirmed.id);
+  assert.deepEqual([settled.paidAmount, settled.balance, settled.paymentState], ["656.80", "0.00", "paid"]);
+  const nothingDue = await payments.act(auxiliary, await payments.saved(auxiliary, payment()), "traerPendientes");
+  assert.ok(!nothingDue.ok && /no tiene facturas/.test(nothingDue.error), JSON.stringify(nothingDue));
+
+  // Consulta sees payments without amounts; another branch sees nothing.
+  const readablePayment = await withActor(reader, () => modelService("invoicing.supplierpayment").read(prisma, reader, paid1.id));
+  assert.ok(readablePayment.ok && !JSON.stringify(readablePayment.values).includes("500.00"), "amounts never reach Consulta");
+  assert.equal((await withActor(at(admin, b), () => modelService("invoicing.supplierpayment").read(prisma, at(admin, b), paid1.id))).ok, false);
+
+  // Cancelling a confirmed payment gives the balance back.
+  const winner = race[0].ok ? rest1 : rest2;
+  const latest = async (id: string) => loaded(await withActor(admin, () => modelService("invoicing.supplierpayment").read(prisma, admin, id)));
+  assert.equal((await payments.act(auxiliary, await latest(winner.id), "cancelarConfirmado", { reason: "x" })).ok, false);
+  await payments.acted(admin, await latest(winner.id), "cancelarConfirmado", { reason: "Rebotado" });
+  await payments.acted(admin, await latest(paid1.id), "cancelarConfirmado", { reason: "Error de captura" });
+  const reopened = await current(confirmed.id);
+  assert.deepEqual([reopened.paidAmount, reopened.balance, reopened.paymentState], ["0.00", "656.80", "pending"]);
+
   // Cancelling frees the quantities and the folio.
-  assert.equal((await invoices.act(auxiliary, confirmed, "cancelarConfirmada", { reason: "x" })).ok, false);
-  await invoices.acted(admin, confirmed, "cancelarConfirmada", { reason: "Factura sustituida" });
-  const freed = await invoices.acted(auxiliary, (await invoices.read(auxiliary, partly.id)).values as Saved, "traerRecibido");
+  assert.equal((await invoices.act(auxiliary, reopened, "cancelarConfirmada", { reason: "x" })).ok, false);
+  await invoices.acted(admin, reopened, "cancelarConfirmada", { reason: "Factura sustituida" });
+  const freed = await invoices.acted(auxiliary, loaded(await invoices.read(auxiliary, partly.id)), "traerRecibido");
   assert.deepEqual(freed.lineIds.map(row => [row.productId, row.quantity]).sort(), [[freight.id, "1.000000"], [screw.id, "60.000000"]].sort());
   assert.ok((await invoices.save(auxiliary, draftInvoice({ supplierFolio: "A-100" }))).ok, "a cancelled invoice's folio can be used again");
   assert.equal(await prisma.inventoryMovement.count(), 2, "invoices never move stock");
-  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación comprobados en un esquema temporal.");
+  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación pagos, saldos y cancelaciones comprobados en un esquema temporal.");
 } finally {
   await prisma.$disconnect();
   await shared?.$disconnect();
