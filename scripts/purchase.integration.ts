@@ -203,7 +203,114 @@ try {
   assert.equal((await save(auxiliary, { ...cancelled, notes: "tarde" })).ok, false);
   const plain = await saved(auxiliary, draft({ applyTaxes: false, lineIds: [line({ packagingId: null, quantity: "3", unitPrice: "10", discount: "10" })] }));
   assert.deepEqual([plain.subtotal, plain.taxTotal, plain.total, plain.lineIds[0].unitCost], ["27.00", "0.00", "27.00", "9.000000"]);
-  console.log("Compras: precios, órdenes, importes, autorización, permisos y guardas comprobados en un esquema temporal.");
+
+  // Reception: the order keeps the only pending balance and Inventory gets one confirmed document per arrival.
+  const freight = await prisma.productProduct.create({ data: { name: "Flete", sku: "FLE", uomId: unit.id, type: "service" } });
+  const unpackaged = { packagingId: null, discount: "0" };
+  const purchase = await saved(auxiliary, draft({ lineIds: [line({ receivedQuantity: "7", closedQuantity: "7" }), line({ ...unpackaged, productId: freight.id, quantity: "1", unitPrice: "100" }), line({ ...unpackaged, quantity: "5", unitPrice: "0" })] }));
+  assert.ok(purchase.lineIds.every(row => row.receivedQuantity === "0.000000" && row.closedQuantity === "0.000000"), "nobody types what was received");
+  const lineOf = (record: Saved, base: string) => record.lineIds.find(row => row.baseQuantity === base)!;
+  const arrival = (record: Saved, quantities: Record<string, string>, document?: string) => ({ items: JSON.stringify(Object.entries(quantities).map(([base, quantity]) => ({ lineId: lineOf(record, base).id, quantity }))), document: document ?? null });
+  const nothingPosted = async (message: string) => assert.equal(await prisma.inventoryMovement.count() + await prisma.inventoryOperation.count() + await prisma.purchaseReceipt.count(), 0, message);
+  assert.equal((await act(auxiliary, purchase, "recibir", arrival(purchase, { "120.000000": "1" }))).ok, false, "a draft is not received");
+  const expected = await acted(admin, purchase, "confirmar");
+  const receive = (who: typeof admin, record: Saved, quantities: Record<string, string>, document?: string) => act(who, record, "recibir", arrival(record, quantities, document));
+  assert.equal((await receive(auxiliary, expected, { "120.000000": "48" })).ok, false, "Inventory's Consulta cannot receive goods");
+  await prisma.accessUserGroup.deleteMany({ where: { userId: auxiliary.id, groupId: "inventory.read" } });
+  await prisma.accessUserGroup.create({ data: { userId: auxiliary.id, groupId: "inventory.auxiliar" } });
+  const failure = async (quantities: Record<string, string>, text: RegExp) => { const result = await receive(auxiliary, expected, quantities); assert.ok(!result.ok && text.test(result.error), JSON.stringify(result)); };
+  await failure({ "120.000000": "48" }, /recepción activa/);
+  const location = (name: string, type: "receiving" | "supplier", warehouseId: string | null) => prisma.inventoryLocation.create({ data: { name, type, companyId: a.id, warehouseId } });
+  const receiving = await location("Recepción", "receiving", warehouse.id), origin = await location("Proveedores", "supplier", null);
+  await failure({ "120.000000": "48" }, /tipo de operación/);
+  await prisma.inventoryOperationtype.create({ data: { name: "Compras", code: "REC", type: "receipt", companyId: a.id, warehouseId: warehouse.id, sourceLocationId: origin.id, destinationLocationId: receiving.id } });
+  await failure({ "120.000000": "121" }, /más de lo pendiente/);
+  await failure({ "120.000000": "1.5" }, /fracción mínima/);
+  await failure({ "120.000000": "0" }, /al menos una/);
+  await nothingPosted("a rejected arrival leaves nothing behind");
+
+  const first = await receive(auxiliary, expected, { "120.000000": "48", "1.000000": "1" }, "REM-7");
+  assert.ok(first.ok, JSON.stringify(first));
+  const part = first.values as Saved;
+  assert.deepEqual([part.state, lineOf(part, "120.000000").receivedQuantity, lineOf(part, "1.000000").receivedQuantity], ["partial", "48.000000", "1.000000"]);
+  const documents = await prisma.inventoryOperation.findMany({ include: { inventoryOperationlineOperationIdRecords: true } });
+  assert.equal(documents.length, 1, "a service has no inventory document");
+  assert.match(documents[0].name, /^A\/CEN\/INV-000001$/);
+  assert.deepEqual([documents[0].state, documents[0].type, documents[0].destinationLocationId, documents[0].reference], ["confirmed", "receipt", receiving.id, `${part.name} · REM-7`]);
+  assert.deepEqual((await prisma.purchaseReceipt.findMany({ orderBy: { quantity: "desc" } })).map(row => [row.productId, row.operationId, row.supplierDocument]), [[screw.id, documents[0].id, "REM-7"], [freight.id, null, "REM-7"]]);
+  const balance = async () => { const [stock, valuation] = [await prisma.inventoryStock.findFirstOrThrow({ where: { productId: screw.id } }), await prisma.inventoryValuation.findFirstOrThrow({ where: { productId: screw.id } })]; return [stock.quantity.toFixed(), valuation.quantity.toFixed(), valuation.value.toFixed()].map(Number); };
+  assert.deepEqual(await balance(), [48, 48, 480], "the cost comes from the order");
+  assert.equal((await receive(auxiliary, expected, { "120.000000": "48" })).ok, false, "an outdated order cannot be received twice");
+  assert.equal((await act(admin, part, "cancelarConfirmada", { reason: "x" })).ok, false, "received goods are not cancelled");
+  const edited = await saved(auxiliary, { ...part, notes: "Llegó una parte", lineIds: part.lineIds.map(row => ({ ...row, receivedQuantity: "0", closedQuantity: "1" })) });
+  assert.deepEqual([lineOf(edited, "120.000000").receivedQuantity, lineOf(edited, "120.000000").closedQuantity], ["48.000000", "0.000000"], "saving never changes the progress");
+
+  // Two people receive the same order at once: only one arrival is posted.
+  const race = await Promise.all([auxiliary, admin].map(who => receive(who, edited, { "120.000000": "62", "5.000000": "5" })));
+  assert.equal(race.filter(result => result.ok).length, 1, JSON.stringify(race));
+  const second = race.find(result => result.ok)!;
+  assert.ok(second.ok);
+  const almost = second.values as Saved;
+  assert.equal(almost.state, "partial");
+  assert.deepEqual(await balance(), [115, 115, 1100], "goods without charge enter at zero cost, with their reason");
+  assert.equal(await prisma.inventoryOperationline.count({ where: { costReason: { contains: String(part.name) } } }), 1);
+
+  assert.equal((await act(auxiliary, almost, "cerrarFaltantes", { reason: "x" })).ok, false, "only Administrador closes shortages");
+  const closed = await acted(admin, almost, "cerrarFaltantes", { reason: "Sin existencias del proveedor" });
+  assert.deepEqual([closed.state, closed.closeReason, lineOf(closed, "120.000000").receivedQuantity, lineOf(closed, "120.000000").closedQuantity], ["received", "Sin existencias del proveedor", "110.000000", "10.000000"]);
+  assert.deepEqual(await balance(), [115, 115, 1100], "closing does not move stock");
+  assert.equal((await receive(admin, closed, { "120.000000": "1" })).ok, false);
+
+  const receipts = modelService("purchase.receipt"), receipt = await prisma.purchaseReceipt.findFirstOrThrow({ where: { productId: screw.id } });
+  assert.equal((await receipts.read(prisma, reader, receipt.id)).ok, true);
+  assert.equal((await receipts.read(prisma, at(admin, b), receipt.id)).ok, false, "other branches see no receipts");
+  const receiptRead = await receipts.read(prisma, admin, receipt.id);
+  assert.ok(receiptRead.ok && receiptRead.values);
+  assert.equal((await withActor(admin, () => receipts.save(prisma, admin, { ...receiptRead.values, quantity: "1" })).catch(() => ({ ok: false }))).ok, false, "receipts are immutable");
+  // An order for services alone needs no warehouse document.
+  const hired = await acted(admin, await saved(auxiliary, draft({ lineIds: [line({ ...unpackaged, productId: freight.id, quantity: "2", unitPrice: "100" })] })), "confirmar");
+  const attended = await receive(auxiliary, hired, { "2.000000": "2" });
+  assert.ok(attended.ok && (attended.values as Saved).state === "received", JSON.stringify(attended));
+  assert.equal(await prisma.inventoryOperation.count(), 2);
+
+  // Replenishment: what is already ordered covers the suggestion; a purchase rule prepares the order.
+  const { replenishmentRequestSnapshot, prepareReplenishmentSource } = await import("../src/modules/inventory/lib/replenishment-requests");
+  const north = await prisma.inventoryWarehouse.create({ data: { name: "Norte", code: "NOR", companyId: a.id } });
+  const rule = await prisma.inventoryReplenishmentrule.create({ data: { companyId: a.id, warehouseId: north.id, productId: screw.id, minimumQuantity: "10", maximumQuantity: "100" } });
+  const vendor = await prisma.directoryPartner.create({ data: { name: "Proveedor Norte", partnerType: "company", isSupplier: true } });
+  await prisma.purchaseSupplierprice.create({ data: { matrixId: root.id, supplierId: vendor.id, productId: screw.id, packagingId: box.id, price: "96" } });
+  const report = (who: typeof admin) => withActor(who, () => prisma.$transaction(tx => replenishmentRequestSnapshot(tx, who, rule.id), { isolationLevel: "RepeatableRead" }));
+  const bought = (snapshot: Awaited<ReturnType<typeof report>>) => snapshot.sources.find(source => source.key === "purchase")!;
+  const coverage = async (who: typeof admin) => { const snapshot = await report(who); return [snapshot.suggestedQuantity, bought(snapshot).coveredQuantity, snapshot.remainingQuantity]; };
+  const reorder = (who: typeof admin, choice = vendor.id) => prepareReplenishmentSource(prisma, who, rule.id, "purchase", choice);
+  assert.deepEqual(await coverage(auxiliary), ["100.000000", "0.000000", "100.000000"]);
+  assert.ok(bought(await report(auxiliary)).create?.choices.some(choice => choice.id === vendor.id && /Caja \(12\)/.test(choice.detail ?? "")), "suppliers with a price are offered");
+  await assert.rejects(reorder(auxiliary, customer.id), "only offered suppliers");
+  const prepared = await reorder(auxiliary);
+  assert.equal(prepared.kind, "created");
+  const proposal = await prisma.purchaseOrder.findFirstOrThrow({ where: { warehouseId: north.id }, include: { purchaseOrderlineOrderIdRecords: true } });
+  const [proposed] = proposal.purchaseOrderlineOrderIdRecords;
+  assert.deepEqual([proposal.state, proposal.supplierId, proposed.packagingId, proposed.quantity.toFixed(), proposed.baseQuantity.toFixed(), proposed.unitPrice.toFixed()], ["draft", vendor.id, box.id, "9", "108", "96"], "whole boxes at the supplier's price");
+  const again = await reorder(auxiliary);
+  assert.ok(again.kind === "draft" && prepared.kind === "created" && again.href === prepared.href, "the draft is continued, never duplicated");
+  assert.equal(await prisma.purchaseOrder.count({ where: { warehouseId: north.id } }), 1);
+  assert.deepEqual(await coverage(auxiliary), ["100.000000", "0.000000", "100.000000"], "a draft does not cover");
+  const opened = await orders.read(prisma, auxiliary, proposal.id);
+  assert.ok(opened.ok && opened.values);
+  const awaiting = await acted(auxiliary, await saved(auxiliary, { ...opened.values, expectedDate: "2026-12-30" }), "solicitar");
+  assert.deepEqual(await coverage(auxiliary), ["100.000000", "108.000000", "0.000000"], "an order waiting for authorization covers");
+  assert.equal((await reorder(auxiliary)).kind, "covered");
+  await acted(auxiliary, awaiting, "cancelar", { reason: "Otro proveedor" });
+  assert.deepEqual(await coverage(auxiliary), ["100.000000", "0.000000", "100.000000"], "a cancelled order stops covering");
+  // Without access to Compras the shortage leaves purchases out, and says so.
+  const keeper = await prisma.user.create({ data: { login: "inv_only", name: "inv_only", password: "fixture-only" } });
+  await prisma.accessUserGroup.createMany({ data: ["inventory.auxiliar", "product.read", "company.read"].map(groupId => ({ userId: keeper.id, groupId })) });
+  await prisma.companyCoreUser.create({ data: { recordId: keeper.id, companyCoreUserCompanyIdsLinkSourceRecords: { create: [{ targetId: a.id }] } } });
+  const stocker = { id: keeper.id, sessionVersion: 0, company: { id: a.id, name: a.name, parentId: root.id } };
+  const limited = await report(stocker);
+  assert.deepEqual([bought(limited).coveredQuantity, bought(limited).create, limited.remainingQuantity, limited.incomplete], [null, null, "100.000000", ["Cubierto por compras"]]);
+  await assert.rejects(reorder(stocker));
+  console.log("Compras: precios, órdenes, importes, recepción, reabastecimiento, autorización, permisos y guardas comprobados en un esquema temporal.");
 } finally {
   await prisma.$disconnect();
   await shared?.$disconnect();

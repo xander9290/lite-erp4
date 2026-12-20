@@ -18,4 +18,6 @@ export const PurchaseOrderlineForm = defineModelFormReference<{
   "withheldAmount": string | null;
   "total": string | null;
   "unitCost": string | null;
+  "receivedQuantity": string | null;
+  "closedQuantity": string | null;
 }>("purchase.orderline");

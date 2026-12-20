@@ -7,17 +7,56 @@ referencia funcional; no se imita su flujo ni su configuración.
 
 ## Orden de compra
 
-- Borrador → Por autorizar → Confirmada, o Cancelada. Auxiliar prepara; sólo
-  Administrador confirma, también directamente desde Borrador, y cancela confirmadas.
+- Borrador → Por autorizar → Confirmada → Recibida parcial → Recibida, o Cancelada. Auxiliar prepara; sólo
+  Administrador confirma, también directamente desde Borrador, y cancela confirmadas sin recepciones.
 - Pertenece a la sucursal activa, incluidos superusuarios. Folio sucursal/almacén/OC-.
 - Línea: producto activo con «Se puede comprar», empaque opcional, cantidad, precio sin
   impuestos y descuento. Empaques completos; el total respeta la fracción de la UdM.
 - El servidor calcula y guarda importes, copia de empaque e impuestos y costo por UdM.
   El navegador sólo los previsualiza con la misma función (`lib/amounts.ts`).
 - Las acciones conservan exactamente lo último guardado: un cambio de catálogo posterior
-  no altera la orden. Confirmada sólo admite cambiar fecha esperada, referencia y notas.
-- No mueve existencias, valoración ni pronóstico. MXN únicamente.
-- Un producto en órdenes por autorizar o confirmadas conserva UdM y tipo, y no se inactiva.
+  no altera la orden. Desde Confirmada sólo admite cambiar fecha esperada, referencia y notas.
+- Confirmarla no mueve existencias, valoración ni pronóstico. MXN únicamente.
+- Un producto en órdenes por autorizar, confirmadas o recibidas en parte conserva UdM y tipo, y no se inactiva.
+
+## Recepción (fase 2, 2026-12-19)
+
+Confirmada por el usuario en desarrollo Mac; migración `20261219210000_purchase_receiving` aplicada ahí.
+
+- «Recibir» propone todo lo pendiente, en UdM; se corrigen sólo las diferencias y la remisión o
+  factura es opcional. Auxiliar y Administrador, en las llegadas que hagan falta.
+- Cada llegada crea un INV confirmado e inmutable hacia Recepción, con el costo por UdM de la
+  orden. Después se usa «Enviar a ubicación» como en cualquier entrada. Costo cero queda con motivo.
+- El pendiente vive sólo en la orden (pedido − recibido − cerrado). No se recibe de más.
+- Los servicios se reciben en la misma acción y no crean INV.
+- «Cerrar faltantes»: sólo Administrador, con motivo, si ya llegó algo. No mueve existencias.
+- `Receipt` guarda qué llegó de cada línea y en qué INV, para la futura factura. Nadie lo edita.
+- El almacén necesita una ubicación de Recepción activa y un tipo de operación de clase Recepción
+  con origen proveedor; si hay varios, se usa el primero por código. No se crean solos.
+- Quien recibe mercancía necesita también Auxiliar o Administrador en Inventario.
+- Devolver a proveedor sigue en Inventario sobre el movimiento original; no reabre la orden.
+- `inventory/lib/purchase-receipts.ts` registra la entrada: Inventario no depende de Compras.
+
+## Desde Reabastecimiento (fase 3, 2026-12-20)
+
+Confirmada por el usuario en desarrollo Mac el 2026-12-20. No necesita SQL.
+
+- En Inventario → Consultas → Sugerencias de reabastecimiento, «Revisar / Reponer» muestra
+  **Cubierto por compras**: lo pendiente de recibir (pedido − recibido − cerrado, en UdM) de
+  órdenes por autorizar, confirmadas o recibidas en parte de la sucursal activa, para ese
+  almacén y producto. Los borradores no cubren; recibidas y canceladas, tampoco.
+- **Falta cubrir** = sugerido − solicitudes de traspaso − compras. La sugerencia física no
+  cambia: lo pedido no es mercancía en camino hasta que se recibe.
+- En reglas de abastecimiento Compra, «Crear orden de compra» ofrece los proveedores activos
+  con precio activo del producto en la matriz, prefiriendo el precio por unidad. Prepara un
+  borrador por el faltante, en empaques completos si sólo hay precio por empaque. Copia
+  condiciones y fecha esperada como cualquier orden; nadie captura la cantidad.
+- Si ya hay un borrador con ese producto para el almacén, se continúa en lugar de crear otro.
+  El servidor recalcula todo con el mismo bloqueo de la regla y reintentos que las solicitudes.
+- Quien no puede leer todas esas órdenes ve el faltante sin descontar compras, con aviso, y no
+  puede crear la orden. Crearla exige poder crear órdenes y líneas de Compras.
+- Inventario no depende de Compras: `models/replenishment.ts` extiende la regla con métodos
+  (`replenishmentSources`, `replenishmentCreate`) y `lib/replenishment.ts` hace el trabajo.
 
 ## Condiciones del proveedor
 
@@ -35,7 +74,7 @@ recalcule con la suya.
 Nada de esto se captura en la orden. Un borrador conserva su copia y sólo la cambia otro
 proveedor o «Actualizar condiciones»; esa acción no altera productos. El comprador la usa
 aunque en Directorio no pueda verlas; Consulta de Compras no la ve. Un
-proveedor con órdenes por autorizar o confirmadas no se desactiva ni pierde su perfil.
+proveedor con órdenes por autorizar, confirmadas o recibidas en parte no se desactiva ni pierde su perfil.
 
 `paymentTermId`, `earlyDiscount` y `earlyDays` quedan sin uso hasta retirar sus columnas.
 
@@ -61,12 +100,7 @@ Empresa, porque el servidor lee esos catálogos con sus propios permisos.
 
 ## Fases siguientes, sin implementar
 
-1. Recepción: INV vinculado por lo pendiente, parciales, costo bloqueado desde la orden y
-   cierre de faltantes. Un solo pendiente: el de la orden, sin backorder de Inventario.
-   Las extensiones no agregan campos a líneas One2many: el vínculo por línea será un modelo
-   propio de Compras. Servicios se marcan como atendidos, sin Inventario.
-2. Crear la orden desde las sugerencias de Reabastecimiento, sin duplicar lo pedido.
-3. Orden imprimible y búsqueda por código de empaque.
+1. Orden imprimible y búsqueda por código de empaque.
 
 Diferido: facturas de proveedor, cuentas por pagar, gastos de importación, otras monedas y
 comparación de cotizaciones.

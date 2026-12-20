@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
-import ModelForm, { ModelExtensions } from "@/components/modules/ModelForm";
+import ModelForm, { ModelChildCollections, ModelExtensions } from "@/components/modules/ModelForm";
 import FieldBoolean from "@/components/ui/form/FieldBoolean";
 import FieldDate from "@/components/ui/form/FieldDate";
 import FieldDecimal from "@/components/ui/form/FieldDecimal";
@@ -18,9 +18,11 @@ import NotebookPage from "@/components/ui/form/NotebookPage";
 import { PurchaseOrderActions as actions } from "@/generated/orm/actions/purchase/PurchaseOrder.actions";
 import type { ModelClientConfig } from "@/lib/modules/config";
 import { compareDecimals, formatDecimal, formatSignificant } from "@/lib/orm/decimal";
-import { useUnitDecimals } from "@/modules/product/components/FieldQuantity";
+import { QuantityText, quantityCell, useUnitDecimals } from "@/modules/product/components/FieldQuantity";
 import { computeLine, parseTaxes, sumLines, type LineAmounts } from "../lib/amounts";
+import { isPositive, pendingQuantity, type Progress } from "../lib/pending";
 import { purchaseLineQuote } from "../order-actions";
+import ReceiveButton from "./ReceiveButton";
 
 type Row = Record<string, unknown>;
 type CellProps = { fieldName: (name: string) => string; readOnly: boolean };
@@ -127,6 +129,19 @@ function AmountCell({ name, field, draft }: { name: string; field: "baseQuantity
   return <span className="block text-right tabular-nums">{typeof value !== "string" ? "—" : field === "baseQuantity" ? formatSignificant(value, unit) : formatDecimal(value, 2)}</span>;
 }
 
+/** What the order still waits for; a closed shortage is no longer pending, but stays visible. */
+function PendingCell({ name }: { name: string }) {
+  const row = useWatch({ name }) as (Progress & Row) | undefined;
+  if (!row) return null;
+  const pending = pendingQuantity(row);
+  return (
+    <span className="block text-right tabular-nums">
+      <span className={isPositive(pending) ? "font-semibold text-warning" : ""}><QuantityText value={pending} uomId={row.uomId} /></span>
+      {isPositive(row.closedQuantity) && <span className="block text-xs text-base-content/70">Cerrado: <QuantityText value={row.closedQuantity} uomId={row.uomId} /></span>}
+    </span>
+  );
+}
+
 function TaxCell({ name }: { name: string }) {
   const detail = useWatch({ name }), applyTaxes = useWatch({ name: "applyTaxes" });
   const names = applyTaxes ? parseTaxes(detail).map(tax => tax.name).join(", ") : "";
@@ -202,8 +217,10 @@ function PaymentTerms({ draft }: { draft: boolean }) {
 
 function OrderFields({ config }: { config: ModelClientConfig }) {
   const state = useWatch({ name: "state" });
+  const closeReason = useWatch({ name: "closeReason" });
   const { setValue } = useFormContext();
-  const draft = state === "draft", submitted = state === "submitted", confirmed = state === "confirmed";
+  const draft = state === "draft", submitted = state === "submitted", confirmed = state === "confirmed", partial = state === "partial";
+  const open = confirmed || partial, received = state === "received", agreed = open || received;
   const showPrices = !config.fieldAccess?.total?.noRead;
   return (
     <>
@@ -212,6 +229,8 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
         <FormButton action={actions.confirmar} invisible={!draft && !submitted} confirm="¿Confirmar la orden con el proveedor? Productos, precios, impuestos y condiciones de pago quedarán fijos." />
         <FormButton action={actions.volverABorrador} invisible={!submitted} variant="secondary" />
         <FormButton action={actions.cancelar} invisible={!draft && !submitted} variant="secondary" />
+        <ReceiveButton invisible={!open} />
+        <FormButton action={actions.cerrarFaltantes} invisible={!partial} variant="secondary" confirm="¿Dejar de esperar lo que falta? La orden quedará como Recibida y ese pendiente ya no podrá recibirse." />
         <FormButton action={actions.cancelarConfirmada} invisible={!confirmed} variant="secondary" />
         <FieldSelect name="state" widget="statebar" readOnly />
       </FormHeader>
@@ -222,16 +241,17 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
         {/* Las condiciones mostradas son del proveedor anterior: se traen las nuevas al guardar. */}
         <FieldMany2One name="supplierId" readOnly={!draft} onChange={() => setValue("paymentIds", [], { shouldDirty: true })} direction="inline" />
         <FieldMany2One name="warehouseId" readOnly={!draft} direction="inline" />
-        <FieldDate name="expectedDate" type="date" readOnly={!draft && !confirmed} direction="inline" />
-        <FieldText name="supplierReference" label="Referencia" readOnly={!draft && !confirmed} placeholder="Cotización o pedido del proveedor" direction="inline" />
+        <FieldDate name="expectedDate" type="date" readOnly={!draft && !open} direction="inline" />
+        <FieldText name="supplierReference" label="Referencia" readOnly={!draft && !agreed} placeholder="Cotización o pedido del proveedor" direction="inline" />
         <FieldBoolean name="applyTaxes" readOnly={!draft} direction="inline" />
       </FormGroup>
       <FormGroup id="information" legend="Condiciones y seguimiento">
         <FieldText name="paymentTerms" readOnly placeholder="Elige un proveedor" direction="inline" />
         {showPrices && <FieldDecimal name="minimumOrder" label="Pedido mínimo" readOnly direction="inline" />}
         <FieldMany2One name="companyId" readOnly direction="inline" />
-        <FieldDate name="confirmedAt" type="datetime" readOnly invisible={!confirmed && state !== "cancelled"} direction="inline" />
+        <FieldDate name="confirmedAt" type="datetime" readOnly invisible={!agreed && state !== "cancelled"} direction="inline" />
         <FieldText name="cancelReason" readOnly invisible={state !== "cancelled"} direction="inline" />
+        <FieldText name="closeReason" label="Faltantes cerrados" readOnly invisible={!closeReason} direction="inline" />
       </FormGroup>
       <Notebook id="orderInfo" defaultPage="products" label="Contenido de la orden">
         <NotebookPage name="products" label="Productos">
@@ -252,10 +272,18 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
             <FieldOne2many.Column name="uomId" width="9%" readOnly />
             <FieldOne2many.Column name="unitPrice" width="9%" align="right" invisible={!showPrices} />
             <FieldOne2many.Column name="discount" width="6%" align="right" invisible={!showPrices} />
-            <FieldOne2many.Column name="taxDetail" width="10%" invisible={!showPrices} render={({ fieldName }) => <TaxCell name={fieldName("taxDetail")} />} />
+            <FieldOne2many.Column name="taxDetail" width="10%" invisible={!showPrices || agreed} render={({ fieldName }) => <TaxCell name={fieldName("taxDetail")} />} />
             <FieldOne2many.Column name="subtotal" width="9%" align="right" invisible={!showPrices} render={({ index }) => <AmountCell name={`lineIds.${index}`} field="subtotal" draft={draft} />} />
+            {/* Una vez acordada, interesa lo que falta por llegar; los impuestos siguen en los totales. */}
+            <FieldOne2many.Column name="receivedQuantity" width="8%" align="right" readOnly invisible={!agreed} render={quantityCell} />
+            <FieldOne2many.Column name="closedQuantity" label="Pendiente" width="8%" align="right" readOnly invisible={!agreed} render={({ index }) => <PendingCell name={`lineIds.${index}`} />} />
           </FieldOne2many>
         </NotebookPage>
+        {(partial || received) && (
+          <NotebookPage name="receipts" label="Recepciones">
+            <ModelChildCollections name="receiptIds" frame={false} create={false} />
+          </NotebookPage>
+        )}
         {showPrices && (
           <NotebookPage name="payments" label="Condiciones de pago">
             <PaymentTerms draft={draft} />
@@ -263,7 +291,7 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
         )}
         <NotebookPage name="notes" label="Notas" className="p-1">
           <FormGroup id="notes" legend="Notas de la orden" fullWidth>
-            <FieldText name="notes" widget="long" label="" aria-label="Notas" readOnly={!draft && !confirmed} />
+            <FieldText name="notes" widget="long" label="" aria-label="Notas" readOnly={!draft && !agreed} />
           </FormGroup>
         </NotebookPage>
       </Notebook>

@@ -2,7 +2,7 @@
 import { defineModelFormReference } from "@/lib/modules/form-reference";
 
 export const PurchaseOrderForm = defineModelFormReference<{
-  "state": "draft" | "submitted" | "confirmed" | "cancelled" | null;
+  "state": "draft" | "submitted" | "confirmed" | "partial" | "received" | "cancelled" | null;
   "supplierId": string | null;
   "companyId": string | null;
   "warehouseId": string | null;
@@ -22,4 +22,5 @@ export const PurchaseOrderForm = defineModelFormReference<{
   "total": string | null;
   "confirmedAt": string | null;
   "cancelReason": string;
+  "closeReason": string;
 }>("purchase.order");

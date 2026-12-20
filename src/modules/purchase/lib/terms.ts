@@ -38,6 +38,6 @@ export async function prepareLine(values: LineData, applyTaxes: boolean, previou
     amounts = computeLine({ quantity, packagingQuantity: terms.packagingQuantity, unitPrice: String(values.unitPrice), discount: String(values.discount), taxes: terms.taxes, applyTaxes });
   } catch { throw new ModelValidationError("Revisa la cantidad, el precio y el descuento.", { quantity: "No se puede calcular el importe con estos datos." }); }
   if (amountOf(amounts.baseQuantity) % amountOf(terms.step) !== 0n) throw new ModelValidationError("Revisa la cantidad.", { quantity: "La cantidad debe respetar la fracción mínima de la unidad." });
-  return { ...values, packagingName: terms.packaging?.name ?? null, packagingQuantity: terms.packagingQuantity, taxDetail: JSON.stringify(terms.taxes), ...amounts };
+  return { ...values, packagingName: terms.packaging?.name ?? null, packagingQuantity: terms.packagingQuantity, taxDetail: JSON.stringify(terms.taxes), ...amounts, receivedQuantity: "0.000000", closedQuantity: "0.000000" };
 }
 

@@ -7,6 +7,7 @@ declare module "@/lib/orm/environment" {
     PurchaseOrder: {
       applyTaxes: boolean;
       cancelReason: string | null;
+      closeReason: string | null;
       companyId: string;
       confirmedAt: string | null;
       earlyDays: number;
@@ -18,7 +19,7 @@ declare module "@/lib/orm/environment" {
       paymentDays: number | null;
       paymentTermId: string | null;
       paymentTerms: string | null;
-      state: "draft" | "submitted" | "confirmed" | "cancelled";
+      state: "draft" | "submitted" | "confirmed" | "partial" | "received" | "cancelled";
       subtotal: string;
       supplierId: string;
       supplierReference: string | null;
@@ -29,6 +30,7 @@ declare module "@/lib/orm/environment" {
     };
     PurchaseOrderline: {
       baseQuantity: string;
+      closedQuantity: string;
       discount: string;
       orderId: string;
       packagingId: string | null;
@@ -36,6 +38,7 @@ declare module "@/lib/orm/environment" {
       packagingQuantity: string;
       productId: string;
       quantity: string;
+      receivedQuantity: string;
       subtotal: string;
       taxAmount: string;
       taxDetail: string | null;
@@ -54,6 +57,18 @@ declare module "@/lib/orm/environment" {
       notes: string | null;
       orderId: string;
       saving: string;
+    };
+    PurchaseReceipt: {
+      companyId: string;
+      name: string;
+      operationId: string | null;
+      orderId: string;
+      orderLineId: string;
+      productId: string;
+      quantity: string;
+      receivedAt: string;
+      supplierDocument: string | null;
+      uomId: string;
     };
     PurchaseSupplierprice: {
       active: boolean;

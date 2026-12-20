@@ -2,6 +2,8 @@ import "server-only";
 import { depends, onchange, Fields, Model, ModelValidationError, type ModelContext, type ReactionContext } from "@/lib/orm";
 import { replenishmentAmounts } from "../lib/replenishment-values";
 import { replenishmentSnapshot } from "../lib/replenishment";
+import { AccessError } from "@/lib/auth/policy";
+import type { ReplenishmentSource, ReplenishmentSourceContext } from "../lib/replenishment-sources";
 
 export class ReplenishmentRule extends Model {
   readonly uniqueTogether = [["warehouseId", "productId"]] as const;
@@ -39,6 +41,14 @@ export class ReplenishmentRule extends Model {
     } else if (values.sourceWarehouseId) throw new ModelValidationError("Una regla de compra no necesita almacén abastecedor.");
     return values;
   }
+  /** Extension point: supplying modules (Compras) add their open commitments. Server-only, never remote. */
+  async replenishmentSources(context: ReplenishmentSourceContext): Promise<ReplenishmentSource[]> { void context; return []; }
+  /** Prepares a draft of the source; extensions handle their own key and call super for the rest. */
+  async replenishmentCreate(source: string, choiceId: string, quantity: string, context: ReplenishmentSourceContext): Promise<{ href: string }> {
+    void [source, choiceId, quantity, context];
+    throw new AccessError("DENIED");
+  }
+
   @depends("warehouseId", "productId", "minimumQuantity", "maximumQuantity", "active", "companyId", "supplyMethod", "sourceWarehouseId")
   async suggestion(values: Readonly<Record<string, unknown>>, context: ReactionContext) { return replenishmentSnapshot(values, context); }
 }

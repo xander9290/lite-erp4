@@ -170,7 +170,17 @@ prueba ni resultado informado de `test:purchase`, `test:purchase:integration`,
 - Supuestos explicados al usuario, sin confirmación expresa: cada condición de pago es una
   opción para el total, no una parcialidad, y su descuento va sobre el total con impuestos.
 - Pendiente con aprobación aparte: [retirar tablas y columnas sin uso](ideas/condiciones-comerciales.md#pendiente-retirar-datos-sin-uso).
-- **Siguiente paso:** fase 2, recepción de compras. Sin iniciar.
+- **Fase 2, recepción (2026-12-19):** implementada; el usuario aplicó la migración
+  `20261219210000_purchase_receiving` en desarrollo Mac y confirmó que funciona (confirmación
+  general, sin detalle de qué pruebas ejecutó). No asumir otras bases.
+  [Contrato](../src/modules/purchase/README.md#recepción-fase-2-2026-12-19).
+- **Fase 3, desde Reabastecimiento (2026-12-20):** sin SQL. Lo pedido por autorizar o por
+  recibir cubre la sugerencia y una regla de Compra prepara el borrador de la orden. El
+  usuario ejecutó `test:purchase:integration` (aprobada tras corregir un nombre repetido en la
+  prueba) y confirmó «listo, funciona», en general; no informó el resto de pruebas sugeridas.
+  Fases 2 y 3 en un commit del 2026-12-20, sin push.
+  [Contrato](../src/modules/purchase/README.md#desde-reabastecimiento-fase-3-2026-12-20).
+- **Siguiente paso:** fase 4, orden imprimible y búsqueda por código de empaque. Sin iniciar.
 
 **Ajustes pedidos por el usuario (2026-12-19):** términos de pago (nombre y días después de la
 factura) en Directorio → Configuración, relacionados con proveedor y cliente en lugar de los

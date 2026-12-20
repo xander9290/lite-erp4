@@ -64,13 +64,6 @@ model User {
   productTaxCreatedRecords ProductTax[] @relation("ProductTax_createBy")
   // END lite-erp:product:User
 
-  // BEGIN lite-erp:purchase:User
-  purchaseOrderCreatedRecords PurchaseOrder[] @relation("PurchaseOrder_createBy")
-  purchaseOrderlineCreatedRecords PurchaseOrderline[] @relation("PurchaseOrderline_createBy")
-  purchaseOrdertermCreatedRecords PurchaseOrderterm[] @relation("PurchaseOrderterm_createBy")
-  purchaseSupplierpriceCreatedRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_createBy")
-  // END lite-erp:purchase:User
-
   // BEGIN lite-erp:directory:User
   directoryPartnerSaleUserIdRecords DirectoryPartner[] @relation("DirectoryPartner_saleUserId")
   directoryPartnerPurchaseUserIdRecords DirectoryPartner[] @relation("DirectoryPartner_purchaseUserId")
@@ -86,4 +79,12 @@ model User {
   directoryCoreUserRecordIdRecords DirectoryCoreUser? @relation("DirectoryCoreUser_recordId")
   directoryCoreUserCreatedRecords DirectoryCoreUser[] @relation("DirectoryCoreUser_createBy")
   // END lite-erp:directory:User
+
+  // BEGIN lite-erp:purchase:User
+  purchaseOrderCreatedRecords PurchaseOrder[] @relation("PurchaseOrder_createBy")
+  purchaseOrderlineCreatedRecords PurchaseOrderline[] @relation("PurchaseOrderline_createBy")
+  purchaseOrdertermCreatedRecords PurchaseOrderterm[] @relation("PurchaseOrderterm_createBy")
+  purchaseReceiptCreatedRecords PurchaseReceipt[] @relation("PurchaseReceipt_createBy")
+  purchaseSupplierpriceCreatedRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_createBy")
+  // END lite-erp:purchase:User
 }

@@ -2,10 +2,12 @@ import "server-only";
 import { action, Fields, Model, ModelValidationError, onchange, type ActionContext, type ActionParams, type ActionRecord, type DisplayRecord, type ModelContext, type ReactionContext } from "@/lib/orm";
 import { inventoryFolioPrefix } from "@/modules/inventory/lib/folios";
 import { addDays, paymentPlan, today, type PaymentOption } from "../lib/payments";
+import { closeShortages, receiveOrder } from "../lib/receiving";
 import { prepareOrder, supplierTerms, validateOrder } from "../lib/orders";
 
 const operators = ["admin", "auxiliar"];
 const reasonParams = { reason: Fields.Text({ label: "Motivo", required: true, maxLength: 500 }) };
+const arrivalParams = { items: Fields.Text({ label: "Cantidades recibidas", required: true, maxLength: 12000 }), document: Fields.Text({ label: "Remisión o factura", maxLength: 60 }) };
 
 /** What was agreed with the supplier. Stock and cost change only when Inventory receives. */
 export class Order extends Model {
@@ -13,7 +15,8 @@ export class Order extends Model {
   name = Fields.Text({ label: "Folio", sequence: { prefix: "OC-", padding: 6, reset: "none" }, tracking: true });
   state = Fields.Selection([
     { label: "Borrador", value: "draft" }, { label: "Por autorizar", value: "submitted" },
-    { label: "Confirmada", value: "confirmed" }, { label: "Cancelada", value: "cancelled" },
+    { label: "Confirmada", value: "confirmed" },
+    { label: "Recibida parcial", value: "partial" }, { label: "Recibida", value: "received" }, { label: "Cancelada", value: "cancelled" },
   ], { label: "Estado", required: true, default: "draft", tracking: true });
   supplierId = Fields.Many2one("DirectoryPartner", { label: "Proveedor", required: true, onDelete: "Restrict", tracking: true, candidateDomain: d => d.all(d.eq("isSupplier", true), d.eq("active", true)) });
   companyId = Fields.Many2one("CompanyCompany", { label: "Sucursal", required: true, onDelete: "Restrict", tracking: true, list: false, domain: d => d.eq("id", d.company.id) });
@@ -37,8 +40,10 @@ export class Order extends Model {
   total = Fields.Decimal({ label: "Total · MXN", precision: 18, scale: 2, required: true, default: "0", tracking: true });
   confirmedAt = Fields.DateTime({ label: "Confirmada el", tracking: true });
   cancelReason = Fields.Text({ label: "Motivo de cancelación", maxLength: 500, tracking: true });
+  closeReason = Fields.Text({ label: "Motivo del cierre", maxLength: 500, tracking: true, list: false });
   lineIds = Fields.One2many("PurchaseOrderline", { inverse: "orderId", label: "Productos", maxRows: 50 });
   paymentIds = Fields.One2many("PurchaseOrderterm", { inverse: "orderId", label: "Condiciones de pago", maxRows: 20 });
+  receiptIds = Fields.One2many("PurchaseReceipt", { inverse: "orderId", label: "Recepciones", readonly: true });
 
   displayName(record: DisplayRecord<Order, "name">): string { return record.name; }
 
@@ -96,7 +101,13 @@ export class Order extends Model {
 
   @action({ label: "Cancelar orden confirmada", groups: ["admin"], params: reasonParams })
   cancelarConfirmada(record: ActionRecord<Order>, params: ActionParams<typeof reasonParams>) {
-    if (record.state !== "confirmed") throw new ModelValidationError("La orden no está confirmada.");
+    if (record.state !== "confirmed") throw new ModelValidationError("Sólo se cancela una orden confirmada sin recepciones.");
     return { state: "cancelled", cancelReason: params.reason };
   }
+
+  @action({ label: "Recibir", groups: operators, params: arrivalParams })
+  recibir(record: ActionRecord<Order>, params: ActionParams<typeof arrivalParams>, context: ActionContext) { return receiveOrder(record, params, context); }
+
+  @action({ label: "Cerrar faltantes", groups: ["admin"], params: reasonParams })
+  cerrarFaltantes(record: ActionRecord<Order>, params: ActionParams<typeof reasonParams>) { return closeShortages(record, params.reason); }
 }

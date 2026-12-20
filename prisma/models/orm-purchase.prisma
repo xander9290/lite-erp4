@@ -3,6 +3,8 @@ enum PurchaseOrderStateEnum {
   draft
   submitted
   confirmed
+  partial
+  received
   cancelled
   @@map("purchase_order_state")
 }
@@ -34,6 +36,7 @@ model PurchaseOrder {
   total Decimal @default("0.00") @db.Decimal(18, 2)
   confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
   cancelReason String? @map("cancel_reason") @db.VarChar(500)
+  closeReason String? @map("close_reason") @db.VarChar(500)
   createBy String? @map("create_by")
   createByUser User? @relation("PurchaseOrder_createBy", fields: [createBy], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -46,6 +49,7 @@ model PurchaseOrder {
   @@map("purchase_order")
   purchaseOrderlineOrderIdRecords PurchaseOrderline[] @relation("PurchaseOrderline_orderId")
   purchaseOrdertermOrderIdRecords PurchaseOrderterm[] @relation("PurchaseOrderterm_orderId")
+  purchaseReceiptOrderIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_orderId")
 }
 
 model PurchaseOrderline {
@@ -70,6 +74,8 @@ model PurchaseOrderline {
   withheldAmount Decimal @default("0.00") @map("withheld_amount") @db.Decimal(18, 2)
   total Decimal @default("0.00") @db.Decimal(18, 2)
   unitCost Decimal @default("0.000000") @map("unit_cost") @db.Decimal(24, 6)
+  receivedQuantity Decimal @default("0.000000") @map("received_quantity") @db.Decimal(24, 6)
+  closedQuantity Decimal @default("0.000000") @map("closed_quantity") @db.Decimal(24, 6)
   createBy String? @map("create_by")
   createByUser User? @relation("PurchaseOrderline_createBy", fields: [createBy], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -80,6 +86,7 @@ model PurchaseOrderline {
   @@index([uomId])
   @@index([createBy])
   @@map("purchase_orderline")
+  purchaseReceiptOrderLineIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_orderLineId")
 }
 
 model PurchaseOrderterm {
@@ -100,6 +107,38 @@ model PurchaseOrderterm {
   @@index([orderId])
   @@index([createBy])
   @@map("purchase_orderterm")
+}
+
+model PurchaseReceipt {
+  id String @id @default(cuid())
+  name String @db.VarChar(120)
+  orderId String @map("order_id")
+  order PurchaseOrder @relation("PurchaseReceipt_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  orderLineId String @map("order_line_id")
+  orderLine PurchaseOrderline @relation("PurchaseReceipt_orderLineId", fields: [orderLineId], references: [id], onDelete: Restrict)
+  companyId String @map("company_id")
+  company CompanyCompany @relation("PurchaseReceipt_companyId", fields: [companyId], references: [id], onDelete: Restrict)
+  operationId String? @map("operation_id")
+  operation InventoryOperation? @relation("PurchaseReceipt_operationId", fields: [operationId], references: [id], onDelete: Restrict)
+  receivedAt DateTime @map("received_at") @db.Timestamptz(3)
+  productId String @map("product_id")
+  product ProductProduct @relation("PurchaseReceipt_productId", fields: [productId], references: [id], onDelete: Restrict)
+  quantity Decimal @db.Decimal(24, 6)
+  uomId String @map("uom_id")
+  uom ProductUom @relation("PurchaseReceipt_uomId", fields: [uomId], references: [id], onDelete: Restrict)
+  supplierDocument String? @map("supplier_document") @db.VarChar(60)
+  createBy String? @map("create_by")
+  createByUser User? @relation("PurchaseReceipt_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([orderId])
+  @@index([orderLineId])
+  @@index([companyId])
+  @@index([operationId])
+  @@index([productId])
+  @@index([uomId])
+  @@index([createBy])
+  @@map("purchase_receipt")
 }
 
 model PurchaseSupplierprice {

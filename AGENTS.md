@@ -101,7 +101,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   sin recibir de más; faltantes pendientes en la orden, nunca también como
   backorder de Inventario; servicios sin Inventario; Consulta sin precios.
   Empaques e impuestos se copian en la línea y las acciones conservan lo guardado.
-  Recepción, reabastecimiento e impresión son fases posteriores. Contrato en
+  Recepción (2026-12-19) desde la orden: cada llegada crea un INV confirmado hacia Recepción al
+  costo de la orden; sólo Administrador cierra faltantes. Desde Reabastecimiento (2026-12-20) lo
+  pedido por autorizar/recibir cubre la sugerencia y una regla de Compra prepara el borrador. Impresión es fase
+  posterior. Contrato en
   [Compras](src/modules/purchase/README.md); activación en continuidad.
 
 - Reabastecimiento → Crear solicitud (2026-12-18): cobertura por sucursal

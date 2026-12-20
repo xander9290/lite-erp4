@@ -4,10 +4,11 @@ import type { ModelActor } from "@/lib/orm";
 import { AccessError } from "@/lib/auth/policy";
 import { replenishmentForRule } from "./replenishment";
 import { requestCoverage, requestGap } from "./request-coverage";
-import { quantity } from "./arithmetic";
+import { decimal, quantity } from "./arithmetic";
 import { requestRouting } from "./request-routing";
+import { composedRule, type ReplenishmentSourceContext } from "./replenishment-sources";
 
-const ruleFields = ["companyId", "warehouseId", "productId", "active"];
+const ruleFields = ["companyId", "warehouseId", "productId", "active", "supplyMethod"];
 const dependencies = {
   "inventory.transferrequest": ["name", "state", "companyId", "matrixId", "warehouseKey", "supplierCompanyId", "lineIds"],
   "inventory.transferrequestline": ["requestId", "productId", "requestedQuantity", "authorizedQuantity", "closedQuantity", "sentQuantity"],
@@ -56,7 +57,40 @@ export async function replenishmentRequestSnapshot(tx: Prisma.TransactionClient,
     canCreate = !["supplierCompanyId", "warehouseKey", "lineIds"].some(field => policies.fieldAccess["inventory.transferrequest"]?.[field]?.noWrite)
       && !["productId", "uomId", "requestedQuantity"].some(field => policies.fieldAccess["inventory.transferrequestline"]?.[field]?.noWrite);
   } catch (error) { if (!(error instanceof AccessError) || error.code !== "DENIED") throw error; }
-  return { ...snapshot, ...requestGap(snapshot.suggestedQuantity, covered), drafts, requests, canCreate: canCreate && Boolean(rule.active) };
+  // Other supplying modules (Compras) add what is already agreed; each source is shown apart.
+  const sources = await (await composedRule()).replenishmentSources(sourceContext(tx, actor, company, id, rule));
+  const fromSources = sources.reduce((sum, source) => sum + (source.coveredQuantity === null ? 0n : quantity(source.coveredQuantity)), 0n);
+  return {
+    ...snapshot, coveredQuantity: decimal(covered, 6), remainingQuantity: requestGap(snapshot.suggestedQuantity, covered + fromSources).remainingQuantity,
+    // Named, never silent: the shortage leaves out what the actor cannot see.
+    incomplete: sources.filter(source => source.coveredQuantity === null).map(source => source.label),
+    sources, drafts, requests, canCreate: canCreate && Boolean(rule.active),
+  };
+}
+
+function sourceContext(tx: Prisma.TransactionClient, actor: ModelActor, company: { id: string; parentId: string | null }, id: string, rule: Record<string, unknown>): ReplenishmentSourceContext {
+  return { tx, actor, company: { id: company.id, parentId: company.parentId }, rule: {
+    id, companyId: String(rule.companyId), warehouseId: String(rule.warehouseId), productId: String(rule.productId), supplyMethod: String(rule.supplyMethod), active: Boolean(rule.active),
+  } };
+}
+
+/** Same lock and revalidation as requests; the supplying module writes its own draft. */
+export async function createReplenishmentSource(tx: Prisma.TransactionClient, actor: ModelActor, id: string, key: string, choiceId: string) {
+  const { modelService } = await import("@/lib/modules/registry");
+  const { actorCompany } = await import("@/lib/company/context");
+  const rule = await modelService("inventory.replenishmentrule").environment(tx, actor).read(id, ruleFields);
+  if (!rule) throw new AccessError("DENIED");
+  await tx.$queryRaw`SELECT "id" FROM "inventory_replenishmentrule" WHERE "id" = ${id} FOR UPDATE`;
+  const snapshot = await replenishmentRequestSnapshot(tx, actor, id);
+  const source = snapshot.sources.find(item => item.key === key);
+  if (!source?.create || source.coveredQuantity === null || !rule.active) throw new AccessError("DENIED");
+  if (source.drafts.length) return { kind: "draft" as const, href: source.drafts[0].href };
+  if (quantity(snapshot.remainingQuantity) <= 0n) return { kind: "covered" as const, snapshot };
+  if (!source.create.choices.some(choice => choice.id === choiceId)) throw new AccessError("DENIED");
+  const company = await actorCompany(tx, actor);
+  if (!company) throw new AccessError("DENIED");
+  const { href } = await (await composedRule()).replenishmentCreate(key, choiceId, snapshot.remainingQuantity, sourceContext(tx, actor, company, id, rule));
+  return { kind: "created" as const, href };
 }
 
 /** Caller owns a Serializable transaction. Locking the unique rule coordinates creators. */
@@ -85,13 +119,19 @@ export async function createReplenishmentRequest(tx: Prisma.TransactionClient, a
 }
 
 /** Retry the whole snapshot after SSI rejects a competing creator. */
-export async function prepareReplenishmentRequest(prisma: PrismaClient, actor: ModelActor, id: string, supplierCompanyId: string) {
+async function serializable<T>(prisma: PrismaClient, actor: ModelActor, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
   const { withActor } = await import("@/lib/modules/registry");
   for (let attempt = 0; ; attempt++) {
     try {
-      return await withActor(actor, () => prisma.$transaction(tx => createReplenishmentRequest(tx, actor, id, supplierCompanyId), { isolationLevel: "Serializable", timeout: 15000 }));
+      return await withActor(actor, () => prisma.$transaction(work, { isolationLevel: "Serializable", timeout: 15000 }));
     } catch (error) {
       if (attempt === 2 || !(error && typeof error === "object" && "code" in error && error.code === "P2034")) throw error;
     }
   }
 }
+
+export const prepareReplenishmentRequest = (prisma: PrismaClient, actor: ModelActor, id: string, supplierCompanyId: string) =>
+  serializable(prisma, actor, tx => createReplenishmentRequest(tx, actor, id, supplierCompanyId));
+
+export const prepareReplenishmentSource = (prisma: PrismaClient, actor: ModelActor, id: string, key: string, choiceId: string) =>
+  serializable(prisma, actor, tx => createReplenishmentSource(tx, actor, id, key, choiceId));

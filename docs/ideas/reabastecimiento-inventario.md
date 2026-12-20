@@ -1,7 +1,7 @@
 # Mínimos, máximos y sugerencias de reabastecimiento
 
 Política aceptada el 2026-12-14. Implementación activada en desarrollo Mac con
-autorización SQL separada el mismo día; no asumir otras bases o máquinas. No es un módulo de Compras. Desde el 2026-12-18 permite preparar solicitudes explícitamente, según la política siguiente.
+autorización SQL separada el mismo día; no asumir otras bases o máquinas. No es un módulo de Compras. Desde el 2026-12-18 permite preparar solicitudes explícitamente y, desde el 2026-12-20, órdenes de compra, según las políticas siguientes.
 
 ## Reglas
 
@@ -137,3 +137,14 @@ NoRead/NoWrite, aislamiento y ausencia de movimientos/cambios de existencias.
 Comando: `npm run test:inventory:replenishment-requests:integration`.
 El usuario confirmó el funcionamiento en navegador el 2026-12-18 (confirmación
 general, sin detalle por caso). Sin SQL aplicado a tablas del ERP, commit ni push.
+
+
+## Cobertura de Compras (2026-12-20)
+
+Compras extiende la regla con métodos, sin que Inventario dependa de Compras. El detalle
+suma **Cubierto por compras** (pendiente de órdenes por autorizar, confirmadas o recibidas en
+parte, del mismo almacén y producto de la sucursal) y muestra **Falta cubrir** = sugerido −
+solicitudes − compras. La fórmula física, el mínimo inclusivo y la lista no cambian. Sin
+acceso completo a esas órdenes, el faltante no las descuenta y lo dice. Una regla de
+abastecimiento Compra prepara el borrador de la orden; contrato en
+[Compras](../../src/modules/purchase/README.md#desde-reabastecimiento-fase-3-2026-12-20).

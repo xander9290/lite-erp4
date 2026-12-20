@@ -628,6 +628,10 @@ model InventoryOperation {
   inventoryOperationBackorderOfIdRecords InventoryOperation[] @relation("InventoryOperation_backorderOfId")
   inventoryOperationlineOperationIdRecords InventoryOperationline[] @relation("InventoryOperationline_operationId")
   inventoryMovementOperationIdRecords InventoryMovement[] @relation("InventoryMovement_operationId")
+
+  // BEGIN lite-erp:purchase:InventoryOperation
+  purchaseReceiptOperationIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_operationId")
+  // END lite-erp:purchase:InventoryOperation
 }
 
 model InventoryOperationline {

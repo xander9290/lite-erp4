@@ -5,6 +5,7 @@ import { useFormNavigation } from "@/components/ui/form/FormNavigationProvider";
 import { QuantityText } from "@/modules/product/components/FieldQuantity";
 import { createRequestFromReplenishment, type loadReplenishmentSuggestion } from "../replenishment-actions";
 import { transferRequestRoutingOptions } from "../request-actions";
+import ReplenishmentSource from "./ReplenishmentSource";
 
 type Snapshot = Extract<Awaited<ReturnType<typeof loadReplenishmentSuggestion>>, { ok: true }>["data"];
 export default function ReplenishmentRequest({ id, productId, data, update }: { id: string; productId: unknown; data: Snapshot; update: (data: Snapshot) => void }) {
@@ -18,9 +19,10 @@ export default function ReplenishmentRequest({ id, productId, data, update }: { 
   return <div className="space-y-3">
     <dl className="space-y-2">
       <div><dt className="text-sm text-base-content/70">Cubierto por solicitudes</dt><dd><QuantityText value={data.coveredQuantity} productId={productId} /></dd></div>
-      <div><dt className="text-sm text-base-content/70">Falta solicitar</dt><dd className="font-semibold"><QuantityText value={data.remainingQuantity} productId={productId} /></dd></div>
+      {data.sources.map(source => source.coveredQuantity !== null && <div key={source.key}><dt className="text-sm text-base-content/70">{source.label}</dt><dd><QuantityText value={source.coveredQuantity} productId={productId} /></dd></div>)}
+      <div><dt className="text-sm text-base-content/70">Falta cubrir</dt><dd className="font-semibold"><QuantityText value={data.remainingQuantity} productId={productId} /></dd></div>
     </dl>
-    <p className="text-xs text-base-content/60">Lo enviado ya cuenta en camino. Los borradores no cubren la necesidad. Crear solicitud prepara un borrador; deberás revisarlo y solicitarlo.</p>
+    <p className="text-xs text-base-content/60">Lo enviado ya cuenta en camino. Solicitudes y órdenes por autorizar o por recibir cubren la necesidad; los borradores no. Cada acción prepara un borrador que deberás revisar.</p>
     {data.drafts.length > 0 ? <div className="flex flex-wrap gap-2">{data.drafts.map(draft => <button key={draft.id} type="button" className="btn btn-soft btn-sm" onClick={() => go(draft.href)}>Continuar borrador {draft.name}</button>)}</div>
       : data.canCreate && data.remainingQuantity !== "0.000000" && !createdHref && <>
         {!suppliers ? <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => start(async () => {
@@ -49,5 +51,6 @@ export default function ReplenishmentRequest({ id, productId, data, update }: { 
     {createdHref && <button type="button" className="btn btn-soft btn-sm" onClick={() => go(createdHref)}>Abrir borrador preparado</button>}
     {!!data.requests.length && <details><summary className="cursor-pointer text-sm text-primary">Ver solicitudes abiertas</summary><div className="mt-2 flex flex-wrap gap-2">{data.requests.map(request => <button type="button" key={request.id} className="btn btn-ghost btn-sm" onClick={() => go(request.href)}>{request.name}</button>)}</div></details>}
     {error && <p role="alert" className="text-sm text-error">{error}</p>}
+    {data.sources.map(source => <ReplenishmentSource key={source.key} id={id} source={source} remaining={data.remainingQuantity} go={go} update={update} />)}
   </div>;
 }

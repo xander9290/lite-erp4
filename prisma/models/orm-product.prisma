@@ -60,6 +60,7 @@ model ProductUom {
 
   // BEGIN lite-erp:purchase:ProductUom
   purchaseOrderlineUomIdRecords PurchaseOrderline[] @relation("PurchaseOrderline_uomId")
+  purchaseReceiptUomIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_uomId")
   // END lite-erp:purchase:ProductUom
 }
 
@@ -132,6 +133,7 @@ model ProductProduct {
 
   // BEGIN lite-erp:purchase:ProductProduct
   purchaseOrderlineProductIdRecords PurchaseOrderline[] @relation("PurchaseOrderline_productId")
+  purchaseReceiptProductIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_productId")
   purchaseSupplierpriceProductIdRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_productId")
   // END lite-erp:purchase:ProductProduct
 }

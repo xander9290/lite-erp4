@@ -8,7 +8,10 @@ import { prepareLine, type LineData } from "./terms";
 type Values = Readonly<Record<string, unknown>>;
 const changed = (a: unknown, b: unknown) => String(a ?? "") !== String(b ?? "");
 /** State, dates and reasons belong to the actions; nobody types them. */
-const actionFields = ["state", "confirmedAt", "cancelReason"];
+const actionFields = ["confirmedAt", "cancelReason", "closeReason"];
+/** Agreed with the supplier; a partly received order is still waiting for goods. */
+const agreedStates = ["confirmed", "partial", "received"];
+const openStates = ["submitted", "confirmed", "partial"] as const;
 const agreedFields = ["companyId", "supplierId", "warehouseId", "applyTaxes", "paymentTerms", "paymentDays", "minimumOrder"];
 /** Follow-up data that the supplier may change after the order is confirmed. */
 const followUpFields = ["expectedDate", "supplierReference", "notes"];
@@ -47,11 +50,11 @@ export async function prepareOrder(values: Record<string, unknown>, context: Mod
   // The patch of an authorized action was built by the server from the saved document.
   if (context.action) return values;
   const previous = context.previous as Values | null;
-  if (changed(values.state, previous?.state ?? "draft") || ["confirmedAt", "cancelReason"].some(field => changed(values[field], previous?.[field]))) {
+  if (changed(values.state, previous?.state ?? "draft") || actionFields.some(field => changed(values[field], previous?.[field]))) {
     throw new ModelValidationError("El estado de la orden cambia sólo con sus acciones.");
   }
   if (previous && previous.state !== "draft") {
-    const locked = previous.state === "confirmed" ? agreedFields : [...agreedFields, ...followUpFields];
+    const locked = agreedStates.includes(String(previous.state)) ? agreedFields : [...agreedFields, ...followUpFields];
     if (locked.some(field => changed(values[field], previous[field]))) throw new ModelValidationError("La orden ya no está en Borrador; sus condiciones no se modifican.");
     return values;
   }
@@ -92,7 +95,7 @@ export async function protectOrderedProduct(values: Values, context: ModelContex
   if (!context.id || !previous) return;
   const field = ["uomId", "type"].find(name => changed(values[name], previous[name])) ?? (previous.active && values.active === false ? "active" : null);
   if (!field) return;
-  if (await context.tx.purchaseOrderline.findFirst({ where: { productId: context.id, order: { state: { in: ["submitted", "confirmed"] } } }, select: { id: true } })) {
+  if (await context.tx.purchaseOrderline.findFirst({ where: { productId: context.id, order: { state: { in: [...openStates] } } }, select: { id: true } })) {
     throw new ModelValidationError("El producto está en órdenes de compra en curso.", { [field]: "Conserva este dato hasta terminar o cancelar esas órdenes. Para dejar de comprarlo, desactiva «Se puede comprar»." });
   }
 }
@@ -103,7 +106,7 @@ export async function protectOrderedSupplier(values: Values, context: ModelConte
   if (!context.id || !previous) return;
   const field = ["active", "isSupplier"].find(name => previous[name] === true && values[name] === false);
   if (!field) return;
-  if (await context.tx.purchaseOrder.findFirst({ where: { supplierId: context.id, state: { in: ["submitted", "confirmed"] } }, select: { id: true } })) {
+  if (await context.tx.purchaseOrder.findFirst({ where: { supplierId: context.id, state: { in: [...openStates] } }, select: { id: true } })) {
     throw new ModelValidationError("El proveedor tiene órdenes de compra en curso.", { [field]: "Termina o cancela esas órdenes antes de cambiar este dato." });
   }
 }

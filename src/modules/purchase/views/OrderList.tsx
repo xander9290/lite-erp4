@@ -4,7 +4,7 @@ import type { ModelColumn } from "@/lib/modules/collection";
 
 const columns = [
   { field: "name" },
-  { field: "state", widget: "badge", colors: { draft: "neutral", submitted: "warning", confirmed: "success", cancelled: "error" } },
+  { field: "state", widget: "badge", colors: { draft: "neutral", submitted: "warning", confirmed: "primary", partial: "info", received: "success", cancelled: "error" } },
   { field: "supplierId" }, { field: "warehouseId" }, { field: "expectedDate" }, { field: "total" },
 ] as const satisfies readonly ModelColumn[];
 
