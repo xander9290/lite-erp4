@@ -143,12 +143,104 @@ export class Partner extends Model {
     domain: (d) => d.eq("active", true),
     tracking: true,
   });
-  // Sólo compras; las condiciones de venta del cliente serán un dato distinto.
+  // Sin uso; se conserva hasta retirar su columna.
   supplierPaymentTermId = Fields.Many2one("DirectoryPaymentterm", {
-    label: "Condiciones de pago",
+    label: "Condiciones de pago (sin uso)",
     onDelete: "Restrict",
-    candidateDomain: (d) => d.eq("active", true),
+    invisible: true,
+    list: false,
+  });
+  // CONDICIONES COMO PROVEEDOR
+  supplierCreditDays = Fields.Integer({
+    label: "Días de crédito del proveedor",
+    required: true,
+    default: 0,
+    min: 0,
+    max: 365,
+    list: false,
     tracking: true,
+  });
+  supplierCreditLimit = Fields.Decimal({
+    label: "Límite de crédito del proveedor · MXN",
+    precision: 18,
+    scale: 2,
+    min: "0",
+    list: false,
+    tracking: true,
+  });
+  supplierDiscount = Fields.Decimal({
+    label: "Descuento habitual de compra %",
+    precision: 5,
+    scale: 2,
+    required: true,
+    default: "0",
+    min: "0",
+    max: "100",
+    list: false,
+    tracking: true,
+  });
+  minimumOrder = Fields.Decimal({
+    label: "Pedido mínimo · MXN",
+    precision: 18,
+    scale: 2,
+    required: true,
+    default: "0",
+    min: "0",
+    list: false,
+    tracking: true,
+  });
+  leadDays = Fields.Integer({
+    label: "Días de entrega",
+    min: 0,
+    max: 365,
+    list: false,
+    tracking: true,
+  });
+  // CONDICIONES COMO CLIENTE
+  customerCreditDays = Fields.Integer({
+    label: "Días de crédito del cliente",
+    required: true,
+    default: 0,
+    min: 0,
+    max: 365,
+    list: false,
+    tracking: true,
+  });
+  customerCreditLimit = Fields.Decimal({
+    label: "Límite de crédito del cliente · MXN",
+    precision: 18,
+    scale: 2,
+    min: "0",
+    list: false,
+    tracking: true,
+  });
+  customerDiscount = Fields.Decimal({
+    label: "Descuento habitual de venta %",
+    precision: 5,
+    scale: 2,
+    required: true,
+    default: "0",
+    min: "0",
+    max: "100",
+    list: false,
+    tracking: true,
+  });
+  creditSuspended = Fields.Boolean({
+    label: "Crédito suspendido",
+    default: false,
+    list: false,
+    tracking: true,
+  });
+  suspendReason = Fields.Text({
+    label: "Motivo de suspensión",
+    maxLength: 300,
+    list: false,
+    tracking: true,
+  });
+  paymentIds = Fields.One2many("DirectoryPartnerpayment", {
+    label: "Condiciones de pago",
+    inverse: "partnerId",
+    maxRows: 20,
   });
   emailIds = Fields.One2many("DirectoryPartneremails", {
     label: "Correos adicionales",
@@ -181,8 +273,24 @@ export class Partner extends Model {
     const normalizeCode = (value: unknown) =>
       typeof value === "string" ? value.trim().toUpperCase() : value;
 
+    // Con un solo perfil marcado, las líneas nuevas son de ese perfil.
+    const profile =
+      values.isSupplier === values.isCustomer
+        ? null
+        : values.isCustomer
+          ? "customer"
+          : "supplier";
+    const paymentIds = Array.isArray(values.paymentIds)
+      ? values.paymentIds.map((row) =>
+          profile && row && typeof row === "object" && !row.id
+            ? { ...row, profile }
+            : row,
+        )
+      : values.paymentIds;
+
     return {
       ...values,
+      ...(paymentIds === undefined ? {} : { paymentIds }),
       vat: normalizeCode(values.vat),
       curp: normalizeCode(values.curp),
       street: normalizeCode(values.street),
@@ -280,22 +388,49 @@ export class Partner extends Model {
     }
   }
 
-  @constraint("supplierPaymentTermId")
-  async validatePaymentTerm(
-    values: ModelTypes["values"],
-    context: ModelTypes["context"],
-  ) {
-    const termId = values.supplierPaymentTermId;
-    if (typeof termId !== "string" || !termId) return;
-    // Conserva una condición que se desactivó después de asignarla.
-    if (context.previous?.supplierPaymentTermId === termId) return;
+  // SE VALIDA EL CRÉDITO OTORGADO AL CLIENTE
+  @constraint(
+    "isCustomer",
+    "customerCreditDays",
+    "customerCreditLimit",
+    "creditSuspended",
+    "suspendReason",
+  )
+  validateCustomerCredit(values: ModelTypes["values"]) {
+    if (!values.isCustomer) return;
 
-    const term = await context.env.DirectoryPaymentterm.read(termId, ["active"]);
-    if (!term?.active) {
-      throw new Err("Revisa las condiciones de pago.", {
-        supplierPaymentTermId: "Selecciona una condición de pago activa.",
+    if (
+      Number(values.customerCreditDays) > 0 &&
+      !(Number(values.customerCreditLimit) > 0)
+    ) {
+      throw new Err("Revisa el crédito del cliente.", {
+        customerCreditLimit: "Indica el límite que le otorgas.",
       });
     }
+
+    if (values.creditSuspended && !String(values.suspendReason ?? "").trim()) {
+      throw new Err("Revisa el crédito del cliente.", {
+        suspendReason: "Indica el motivo de la suspensión.",
+      });
+    }
+  }
+
+  // NO SE DESMARCA UN PERFIL QUE CONSERVA CONDICIONES DE PAGO
+  @constraint("paymentIds", "isCustomer", "isSupplier")
+  validatePayments(values: ModelTypes["values"]) {
+    const profiles = new Set(
+      (values.paymentIds as { profile: string }[]).map((row) => row.profile),
+    );
+    const reject = (field: string, label: string) => {
+      throw new Err("Revisa las condiciones de pago.", {
+        [field]: `Quita primero sus condiciones de pago como ${label}.`,
+      });
+    };
+
+    if (profiles.has("supplier") && !values.isSupplier)
+      reject("isSupplier", "Proveedor");
+    if (profiles.has("customer") && !values.isCustomer)
+      reject("isCustomer", "Cliente");
   }
 
   @constraint("parentId")

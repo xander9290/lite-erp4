@@ -12,6 +12,24 @@ enum DirectoryPartnerTypeEnum {
   @@map("directory_partner_type")
 }
 
+enum DirectoryPartnerpaymentProfileEnum {
+  supplier
+  customer
+  @@map("directory_partnerpayment_profile")
+}
+
+enum DirectoryCommercialtermProfileEnum {
+  customer
+  supplier
+  @@map("directory_commercialterm_profile")
+}
+
+enum DirectoryCommercialtermModeEnum {
+  cash
+  credit
+  @@map("directory_commercialterm_mode")
+}
+
 enum DirectoryPartneremailsUsageEnum {
   billing
   collection
@@ -71,6 +89,16 @@ model DirectoryPartner {
   purchaseUser User? @relation("DirectoryPartner_purchaseUserId", fields: [purchaseUserId], references: [id], onDelete: Restrict)
   supplierPaymentTermId String? @map("supplier_payment_term_id")
   supplierPaymentTerm DirectoryPaymentterm? @relation("DirectoryPartner_supplierPaymentTermId", fields: [supplierPaymentTermId], references: [id], onDelete: Restrict)
+  supplierCreditDays Int @default(0) @map("supplier_credit_days")
+  supplierCreditLimit Decimal? @map("supplier_credit_limit") @db.Decimal(18, 2)
+  supplierDiscount Decimal @default("0.00") @map("supplier_discount") @db.Decimal(5, 2)
+  minimumOrder Decimal @default("0.00") @map("minimum_order") @db.Decimal(18, 2)
+  leadDays Int? @map("lead_days")
+  customerCreditDays Int @default(0) @map("customer_credit_days")
+  customerCreditLimit Decimal? @map("customer_credit_limit") @db.Decimal(18, 2)
+  customerDiscount Decimal @default("0.00") @map("customer_discount") @db.Decimal(5, 2)
+  creditSuspended Boolean @default(false) @map("credit_suspended")
+  suspendReason String? @map("suspend_reason") @db.VarChar(300)
   isCustomer Boolean @default(false) @map("is_customer")
   isSupplier Boolean @default(false) @map("is_supplier")
   createBy String? @map("create_by")
@@ -90,6 +118,8 @@ model DirectoryPartner {
   directoryPartnerParentIdRecords DirectoryPartner[] @relation("DirectoryPartner_parentId")
   directoryPartnerTagIdsLinkSourceRecords DirectoryPartnerTagIdsLink[] @relation("DirectoryPartnerTagIdsLink_source")
   directoryPartnerActivityIdsLinkSourceRecords DirectoryPartnerActivityIdsLink[] @relation("DirectoryPartnerActivityIdsLink_source")
+  directoryPartnerpaymentPartnerIdRecords DirectoryPartnerpayment[] @relation("DirectoryPartnerpayment_partnerId")
+  directoryCommercialtermPartnerIdRecords DirectoryCommercialterm[] @relation("DirectoryCommercialterm_partnerId")
   directoryPartneremailsPartnerIdRecords DirectoryPartneremails[] @relation("DirectoryPartneremails_partnerId")
   directoryPartnerphonesPartnerIdRecords DirectoryPartnerphones[] @relation("DirectoryPartnerphones_partnerId")
   directoryCoreUserPartnerIdRecords DirectoryCoreUser? @relation("DirectoryCoreUser_partnerId")
@@ -130,6 +160,69 @@ model DirectoryBusinessactivity {
   @@map("directory_businessactivity")
   directoryPartnerActivityIdsLinkTargetRecords DirectoryPartnerActivityIdsLink[] @relation("DirectoryPartnerActivityIdsLink_target")
   directoryBusinessactivityParentIdRecords DirectoryBusinessactivity[] @relation("DirectoryBusinessactivity_parentId")
+}
+
+model DirectoryPartnerpayment {
+  id String @id @default(cuid())
+  partnerId String @map("partner_id")
+  partner DirectoryPartner @relation("DirectoryPartnerpayment_partnerId", fields: [partnerId], references: [id], onDelete: Restrict)
+  profile DirectoryPartnerpaymentProfileEnum @default(supplier)
+  name String @db.VarChar(120)
+  days Int @default(0)
+  discount Decimal @default("0.00") @db.Decimal(5, 2)
+  notes String? @db.VarChar(200)
+  createBy String? @map("create_by")
+  createByUser User? @relation("DirectoryPartnerpayment_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([partnerId])
+  @@index([createBy])
+  @@map("directory_partnerpayment")
+}
+
+model DirectoryCommercialterm {
+  id String @id @default(cuid())
+  matrixId String @default("pending") @map("matrix_id")
+  partnerId String @map("partner_id")
+  partner DirectoryPartner @relation("DirectoryCommercialterm_partnerId", fields: [partnerId], references: [id], onDelete: Restrict)
+  profile DirectoryCommercialtermProfileEnum
+  mode DirectoryCommercialtermModeEnum @default(cash)
+  creditDays Int @default(0) @map("credit_days")
+  creditLimit Decimal? @map("credit_limit") @db.Decimal(18, 2)
+  discount Decimal @default("0.00") @db.Decimal(5, 2)
+  earlyDiscount Decimal @default("0.00") @map("early_discount") @db.Decimal(5, 2)
+  earlyDays Int @default(0) @map("early_days")
+  creditSuspended Boolean @default(false) @map("credit_suspended")
+  suspendReason String? @map("suspend_reason") @db.VarChar(300)
+  minimumOrder Decimal @default("0.00") @map("minimum_order") @db.Decimal(18, 2)
+  leadDays Int? @map("lead_days")
+  notes String? @db.VarChar(1000)
+  createBy String? @map("create_by")
+  createByUser User? @relation("DirectoryCommercialterm_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([partnerId])
+  @@unique([matrixId, partnerId, profile])
+  @@index([createBy])
+  @@map("directory_commercialterm")
+  directoryCommercialtermlineTermIdRecords DirectoryCommercialtermline[] @relation("DirectoryCommercialtermline_termId")
+}
+
+model DirectoryCommercialtermline {
+  id String @id @default(cuid())
+  termId String @map("term_id")
+  term DirectoryCommercialterm @relation("DirectoryCommercialtermline_termId", fields: [termId], references: [id], onDelete: Restrict)
+  name String @db.VarChar(120)
+  days Int @default(0)
+  discount Decimal @default("0.00") @db.Decimal(5, 2)
+  notes String? @db.VarChar(200)
+  createBy String? @map("create_by")
+  createByUser User? @relation("DirectoryCommercialtermline_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([termId])
+  @@index([createBy])
+  @@map("directory_commercialtermline")
 }
 
 model DirectoryPaymentterm {

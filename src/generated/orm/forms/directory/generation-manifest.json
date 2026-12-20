@@ -2,9 +2,12 @@
   "generator": "lite-erp-orm-v1",
   "module": "forms-directory",
   "files": {
-    "DirectoryPartner.form.ts": "71fc8f124214ec9bb2d4e08f54cab29737bf8638b3e385825168f704748f8f7f",
+    "DirectoryPartner.form.ts": "65de5953149de2efe445c6d2bec28511d5ac28a633f0f1326579a1a5f10ece28",
     "DirectoryPartnertags.form.ts": "e421af8cead84295d1ccc677809c308d688664b8f65d2df69f243164f4f71629",
     "DirectoryBusinessactivity.form.ts": "2f6b4ba8d69acb210fd8ec596e50e1f5d150be9814d726ab899b5c4fb0bedcf0",
+    "DirectoryPartnerpayment.form.ts": "8cabac6efe9a42dbbfa999ae78fa586183c89f7f8f2eddba78d37e426d615abe",
+    "DirectoryCommercialterm.form.ts": "4a585e474693eb6ee36a99a4bacbecabc863e248560b2edb741413f6d962c5a7",
+    "DirectoryCommercialtermline.form.ts": "0c3e5bd06ef01012b32c2074c8a2e0e2f5937de7bd63a743169f17a10f44fe24",
     "DirectoryPaymentterm.form.ts": "b1a1778d61350c9f998cb59ddb6f5b5aa251a9e11dd7d03a96a30ae162eea3a5",
     "DirectoryPartneremails.form.ts": "9610449fc863b279895d658c510271041db9b152f6ccda86b7cdb9fc901fff55",
     "DirectoryPartnerphones.form.ts": "9eeee19c4e0e6a98bb9f0e18f563f11abe1db028e3a15a1970ca9b14a3d39bcb",

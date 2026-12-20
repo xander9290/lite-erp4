@@ -1,6 +1,8 @@
 import { Order } from "./models/order";
 import { OrderLine } from "./models/orderline";
+import { OrderTerm } from "./models/orderterm";
 import { SupplierPrice } from "./models/supplierprice";
+import { PurchasePartner } from "./models/partner-guard";
 import { PurchaseProduct } from "./models/product-guard";
 import "server-only";
 import { defineModule } from "@/lib/modules/define";
@@ -21,26 +23,28 @@ export default defineModule({
       views: { form: () => import("./views/OrderForm"), list: () => import("./views/OrderList") },
     },
     orderline: OrderLine,
+    orderterm: OrderTerm,
     supplierprice: {
       model: SupplierPrice,
       list: { fields: ["supplierId", "productId", "packagingId", "supplierCode", "price", "active"] },
       views: { form: () => import("./views/SupplierPriceForm") },
     },
   },
-  extends: { "product.product": PurchaseProduct },
+  extends: { "product.product": PurchaseProduct, "directory.partner": PurchasePartner },
   groups: { admin: "Administrador", auxiliar: "Auxiliar", read: "Consulta" },
   access: [
     { group: "admin", models: ["order"], perms: "cru" },
     { group: "auxiliar", models: ["order"], perms: "cru" },
-    { group: "admin", models: ["orderline", "supplierprice"], perms: "crud" },
-    { group: "auxiliar", models: ["orderline"], perms: "crud" },
+    { group: "admin", models: ["orderline", "orderterm", "supplierprice"], perms: "crud" },
+    { group: "auxiliar", models: ["orderline", "orderterm"], perms: "crud" },
     { group: "auxiliar", models: ["supplierprice"], perms: "cru" },
-    { group: "read", models: ["order", "orderline"], perms: "r" },
+    { group: "read", models: ["order", "orderline", "orderterm"], perms: "r" },
   ],
   // Consulta follows orders and deliveries without seeing prices.
   fieldPolicies: [
-    { group: "read", model: "order", fields: ["subtotal", "taxTotal", "withheldTotal", "total"], noRead: true },
+    { group: "read", model: "order", fields: ["subtotal", "taxTotal", "withheldTotal", "total", "paymentTerms", "paymentDays", "earlyDiscount", "earlyDays", "minimumOrder"], noRead: true },
     { group: "read", model: "orderline", fields: priceFields, noRead: true },
+    { group: "read", model: "orderterm", fields: ["name", "days", "discount", "dueDate", "saving", "amount", "notes"], noRead: true },
   ],
   rules: [
     { id: "order-company", label: "Órdenes de la sucursal activa", models: ["order"], bypassAdmin: false, domain: d => d.eq("companyId", d.company.id) },

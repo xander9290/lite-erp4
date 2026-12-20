@@ -9,7 +9,10 @@ declare module "@/lib/orm/environment" {
       cancelReason: string | null;
       companyId: string;
       confirmedAt: string | null;
+      earlyDays: number;
+      earlyDiscount: string;
       expectedDate: string | null;
+      minimumOrder: string;
       name: string;
       notes: string | null;
       paymentDays: number | null;
@@ -41,6 +44,16 @@ declare module "@/lib/orm/environment" {
       unitPrice: string;
       uomId: string;
       withheldAmount: string;
+    };
+    PurchaseOrderterm: {
+      amount: string;
+      days: number;
+      discount: string;
+      dueDate: string | null;
+      name: string;
+      notes: string | null;
+      orderId: string;
+      saving: string;
     };
     PurchaseSupplierprice: {
       active: boolean;

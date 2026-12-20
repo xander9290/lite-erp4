@@ -39,8 +39,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   ajustes visuales. No dar por comprobado manualmente un cambio hasta que el
   usuario lo confirme. Esto no modifica las verificaciones necesarias de negocio,
   integridad o migraciones cuando el cambio también afecte al backend.
-  Comandos: el agente ejecuta los necesarios, incluidas verificaciones puntuales
-  e iniciar/reiniciar dev cuando corresponda al trabajo. Migraciones, commit,
+  Comandos: el agente ejecuta los necesarios. Desde el 2026-12-19 el usuario inicia y
+  reinicia dev; el agente no lo hace y sólo avisa cuándo hace falta reiniciarlo. Migraciones, commit,
   push y producción conservan la autorización separada acordada. El usuario
   confirmó también esta distribución de trabajo el 2026-12-12.
 
@@ -84,12 +84,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Cajón de aplicaciones
 
-- Condiciones de pago (2026-12-18): por petición del usuario se definen en el contacto
-  proveedor, pasan a la orden de compra y pasarán a la factura de proveedor al
-  desarrollar Facturación. Catálogo en Directorio con días de crédito; los documentos
-  copian nombre y días, nunca dependen del catálogo vigente. Las de clientes serán otro
-  dato, sin adelantarlo. Contrato en [Compras](src/modules/purchase/README.md).
-
+- Condiciones comerciales (2026-12-18): el usuario aprobó doce políticas de clientes y
+  proveedores: perfiles en un mismo contacto, condiciones capturadas en
+  el propio contacto (2026-12-19, ya no por matriz ni en registro aparte), sólo
+  Administrador las cambia, documentos con copia de lo pactado, crédito de cliente que
+  detiene la venta a crédito y de proveedor que sólo avisa, descuento habitual separado
+  de las condiciones de pago. Éstas (2026-12-19) se capturan a mano por líneas (concepto,
+  días, descuento), son opciones para el total, se calculan al confirmar la orden y se
+  recalcularán con la fecha de la factura; pestaña «Condiciones de pago» en ambas. Sustituyen el
+  catálogo de condiciones de pago, oculto hasta su retirada revisada. Primer bloque en
+  código el 2026-12-18; activación en continuidad. [Políticas](docs/ideas/condiciones-comerciales.md).
 - Compras (2026-12-18): el usuario reafirma que el ERP debe tener lo básico pero
   esencial y que Odoo es referencia, no modelo a imitar; aplicarlo al proponer
   alcance de cualquier módulo. Orden por sucursal activa: Auxiliar prepara,

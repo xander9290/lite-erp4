@@ -25,6 +25,16 @@ export const DirectoryPartnerForm = defineModelFormReference<{
   "saleUserId": string | null;
   "purchaseUserId": string | null;
   "supplierPaymentTermId": string | null;
+  "supplierCreditDays": number | null;
+  "supplierCreditLimit": string | null;
+  "supplierDiscount": string | null;
+  "minimumOrder": string | null;
+  "leadDays": number | null;
+  "customerCreditDays": number | null;
+  "customerCreditLimit": string | null;
+  "customerDiscount": string | null;
+  "creditSuspended": boolean;
+  "suspendReason": string;
   "isCustomer": boolean;
   "isSupplier": boolean;
 }>("directory.partner");

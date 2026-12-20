@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Última actualización: 2026-12-18.
+Última actualización: 2026-12-19.
 
 ## Punto de retoma y pendientes (2026-12-18)
 
@@ -58,8 +58,7 @@ No hubo navegador, build, reinicio de dev, commit ni push.
 **Punto de retoma:** el usuario confirmó el 2026-12-18 en desarrollo Mac que la
 conexión Sugerencias → Crear solicitud funciona («listo, funciona»). Fue una
 confirmación general, sin detalle de cada caso; permisos y concurrencia conservan
-su evidencia automatizada. Siguiente paso: elegir con el usuario la próxima mejora.
-No hay ampliación futura iniciada.
+su evidencia automatizada. El siguiente paso vigente está en Compras, más abajo.
 
 Comprobado al retomar ese día: 142 migraciones al día en `liteerp4_dev`, TypeScript
 y 26 pruebas unitarias de Inventario aprobados, y servidor dev iniciado. Sin repetir
@@ -155,18 +154,26 @@ según el usuario; no asumir otras máquinas. Sigue Compras/O.C.; listas de prec
 recomendaron para Ventas y recetas/fabricación para un módulo posterior, sin decisión
 registrada. [Contrato](../src/modules/product/README.md#impuestos-y-claves-sat-2026-12-18).
 
-**Compras, fase 1 (2026-12-18):** módulo `purchase` con orden de compra y precios por
-proveedor, implementado en código **sin comprobar**. Migración
-`20261218210000_purchase_orders` aplicada en Mac el 2026-12-18 según el usuario y dev
-reiniciado; no asumir otras máquinas. Pruebas: `test:purchase`,
-`test:purchase:integration` y regresión `test:product-search:integration`. Siguen recepción,
-reabastecimiento y complementos. [Contrato](../src/modules/purchase/README.md).
+**Compras, fase 1, y condiciones comerciales (2026-12-19):** órdenes de compra, precios por
+proveedor y condiciones de clientes y proveedores capturadas en el propio contacto. La orden
+copia las del proveedor, muestra las de pago en su pestaña y calcula importes y fechas al
+confirmar. El usuario confirmó en Mac: «listo, funciona», general, sin detalle de cada
+prueba ni resultado informado de `test:purchase`, `test:purchase:integration`,
+`test:modules`, TypeScript o lint sobre la versión final. El agente no los ejecutó.
 
-**Condiciones de pago (2026-12-18):** catálogo en Directorio, predeterminada por proveedor
-y copiada en la orden; código **sin comprobar**. Migración
-`20261218220000_payment_terms` aplicada en Mac (consulta de sólo lectura del 2026-12-18:
-base al día) y dev reiniciado; no asumir otras máquinas.
-[Contrato](../src/modules/purchase/README.md#condiciones-de-pago).
+- Migraciones aplicadas en Mac: `20261218210000_purchase_orders`,
+  `20261218220000_payment_terms`, `20261218230000_commercial_terms`,
+  `20261219100000_payment_conditions` y `20261219120000_partner_conditions`. La última copió
+  al proveedor lo ya capturado, comprobado por consulta de sólo lectura. No asumir otras
+  máquinas.
+- La fase 1 está en el commit `3872c66`; las condiciones comerciales siguen sin commit.
+- Supuestos explicados al usuario, sin confirmación expresa: cada condición de pago es una
+  opción para el total, no una parcialidad, y su descuento va sobre el total con impuestos.
+- Pendiente con aprobación aparte: [retirar tablas y columnas sin uso](ideas/condiciones-comerciales.md#pendiente-retirar-datos-sin-uso).
+- **Siguiente paso:** fase 2, recepción de compras. Sin iniciar.
+
+[Contrato de Compras](../src/modules/purchase/README.md) ·
+[Políticas comerciales](ideas/condiciones-comerciales.md).
 
 **Calendario del ERP (2026-12-18):** sustituye el del navegador en FieldDate y filtros;
 implementado **sin comprobar**, sin SQL. [Contrato](campos-fecha.md#calendario-del-erp-2026-12-18).
@@ -188,7 +195,7 @@ implementado **sin comprobar**, sin SQL. [Contrato](campos-fecha.md#calendario-d
 
 **Forma de trabajo al retomar:** el agente implementa; el usuario ejecuta todas las
 pruebas, automáticas y en navegador (2026-12-18). SQL, commit/push y producción conservan
-su autorización separada.
+su autorización separada. Desde el 2026-12-19 el usuario también inicia y reinicia dev.
 El trabajo acumulado se comparte mediante `dev/inventory`; en otra máquina revisar y
 aplicar sus migraciones con autorización separada.
 

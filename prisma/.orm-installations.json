@@ -14,7 +14,7 @@
     },
     "directory": {
       "file": "orm-directory.prisma",
-      "hash": "01235c2db2a5824d4371b7035be25c2f2b83cc354260278cf2f3b3bcf9e418c5",
+      "hash": "ab5e96260159b39433eb68239d1e2fd9e0582f75858ddb4c8205f370621b4b14",
       "inverses": [
         {
           "file": "orm-ubicaciones.prisma",
@@ -39,7 +39,7 @@
         {
           "file": "user.prisma",
           "target": "User",
-          "text": "\n  // BEGIN lite-erp:directory:User\n  directoryPartnerSaleUserIdRecords DirectoryPartner[] @relation(\"DirectoryPartner_saleUserId\")\n  directoryPartnerPurchaseUserIdRecords DirectoryPartner[] @relation(\"DirectoryPartner_purchaseUserId\")\n  directoryPartnerCreatedRecords DirectoryPartner[] @relation(\"DirectoryPartner_createBy\")\n  directoryPartnertagsCreatedRecords DirectoryPartnertags[] @relation(\"DirectoryPartnertags_createBy\")\n  directoryBusinessactivityCreatedRecords DirectoryBusinessactivity[] @relation(\"DirectoryBusinessactivity_createBy\")\n  directoryPaymenttermCreatedRecords DirectoryPaymentterm[] @relation(\"DirectoryPaymentterm_createBy\")\n  directoryPartneremailsCreatedRecords DirectoryPartneremails[] @relation(\"DirectoryPartneremails_createBy\")\n  directoryPartnerphonesCreatedRecords DirectoryPartnerphones[] @relation(\"DirectoryPartnerphones_createBy\")\n  directoryCoreUserRecordIdRecords DirectoryCoreUser? @relation(\"DirectoryCoreUser_recordId\")\n  directoryCoreUserCreatedRecords DirectoryCoreUser[] @relation(\"DirectoryCoreUser_createBy\")\n  // END lite-erp:directory:User\n"
+          "text": "\n  // BEGIN lite-erp:directory:User\n  directoryPartnerSaleUserIdRecords DirectoryPartner[] @relation(\"DirectoryPartner_saleUserId\")\n  directoryPartnerPurchaseUserIdRecords DirectoryPartner[] @relation(\"DirectoryPartner_purchaseUserId\")\n  directoryPartnerCreatedRecords DirectoryPartner[] @relation(\"DirectoryPartner_createBy\")\n  directoryPartnertagsCreatedRecords DirectoryPartnertags[] @relation(\"DirectoryPartnertags_createBy\")\n  directoryBusinessactivityCreatedRecords DirectoryBusinessactivity[] @relation(\"DirectoryBusinessactivity_createBy\")\n  directoryPartnerpaymentCreatedRecords DirectoryPartnerpayment[] @relation(\"DirectoryPartnerpayment_createBy\")\n  directoryCommercialtermCreatedRecords DirectoryCommercialterm[] @relation(\"DirectoryCommercialterm_createBy\")\n  directoryCommercialtermlineCreatedRecords DirectoryCommercialtermline[] @relation(\"DirectoryCommercialtermline_createBy\")\n  directoryPaymenttermCreatedRecords DirectoryPaymentterm[] @relation(\"DirectoryPaymentterm_createBy\")\n  directoryPartneremailsCreatedRecords DirectoryPartneremails[] @relation(\"DirectoryPartneremails_createBy\")\n  directoryPartnerphonesCreatedRecords DirectoryPartnerphones[] @relation(\"DirectoryPartnerphones_createBy\")\n  directoryCoreUserRecordIdRecords DirectoryCoreUser? @relation(\"DirectoryCoreUser_recordId\")\n  directoryCoreUserCreatedRecords DirectoryCoreUser[] @relation(\"DirectoryCoreUser_createBy\")\n  // END lite-erp:directory:User\n"
         }
       ]
     },
@@ -118,7 +118,7 @@
     },
     "purchase": {
       "file": "orm-purchase.prisma",
-      "hash": "c25f774c9838ec1cf585eca8b33dabbc19b5bf5e0959c0e4934988eb24e5f2c5",
+      "hash": "b30aaa846b9a498b1cb63b1eb30dbab516b81eaf9838e9ee054d872673e96682",
       "inverses": [
         {
           "file": "orm-directory.prisma",
@@ -143,7 +143,7 @@
         {
           "file": "user.prisma",
           "target": "User",
-          "text": "\n  // BEGIN lite-erp:purchase:User\n  purchaseOrderCreatedRecords PurchaseOrder[] @relation(\"PurchaseOrder_createBy\")\n  purchaseOrderlineCreatedRecords PurchaseOrderline[] @relation(\"PurchaseOrderline_createBy\")\n  purchaseSupplierpriceCreatedRecords PurchaseSupplierprice[] @relation(\"PurchaseSupplierprice_createBy\")\n  // END lite-erp:purchase:User\n"
+          "text": "\n  // BEGIN lite-erp:purchase:User\n  purchaseOrderCreatedRecords PurchaseOrder[] @relation(\"PurchaseOrder_createBy\")\n  purchaseOrderlineCreatedRecords PurchaseOrderline[] @relation(\"PurchaseOrderline_createBy\")\n  purchaseOrdertermCreatedRecords PurchaseOrderterm[] @relation(\"PurchaseOrderterm_createBy\")\n  purchaseSupplierpriceCreatedRecords PurchaseSupplierprice[] @relation(\"PurchaseSupplierprice_createBy\")\n  // END lite-erp:purchase:User\n"
         },
         {
           "file": "orm-product.prisma",

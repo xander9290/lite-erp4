@@ -64,22 +64,26 @@ model User {
   productTaxCreatedRecords ProductTax[] @relation("ProductTax_createBy")
   // END lite-erp:product:User
 
+  // BEGIN lite-erp:purchase:User
+  purchaseOrderCreatedRecords PurchaseOrder[] @relation("PurchaseOrder_createBy")
+  purchaseOrderlineCreatedRecords PurchaseOrderline[] @relation("PurchaseOrderline_createBy")
+  purchaseOrdertermCreatedRecords PurchaseOrderterm[] @relation("PurchaseOrderterm_createBy")
+  purchaseSupplierpriceCreatedRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_createBy")
+  // END lite-erp:purchase:User
+
   // BEGIN lite-erp:directory:User
   directoryPartnerSaleUserIdRecords DirectoryPartner[] @relation("DirectoryPartner_saleUserId")
   directoryPartnerPurchaseUserIdRecords DirectoryPartner[] @relation("DirectoryPartner_purchaseUserId")
   directoryPartnerCreatedRecords DirectoryPartner[] @relation("DirectoryPartner_createBy")
   directoryPartnertagsCreatedRecords DirectoryPartnertags[] @relation("DirectoryPartnertags_createBy")
   directoryBusinessactivityCreatedRecords DirectoryBusinessactivity[] @relation("DirectoryBusinessactivity_createBy")
+  directoryPartnerpaymentCreatedRecords DirectoryPartnerpayment[] @relation("DirectoryPartnerpayment_createBy")
+  directoryCommercialtermCreatedRecords DirectoryCommercialterm[] @relation("DirectoryCommercialterm_createBy")
+  directoryCommercialtermlineCreatedRecords DirectoryCommercialtermline[] @relation("DirectoryCommercialtermline_createBy")
   directoryPaymenttermCreatedRecords DirectoryPaymentterm[] @relation("DirectoryPaymentterm_createBy")
   directoryPartneremailsCreatedRecords DirectoryPartneremails[] @relation("DirectoryPartneremails_createBy")
   directoryPartnerphonesCreatedRecords DirectoryPartnerphones[] @relation("DirectoryPartnerphones_createBy")
   directoryCoreUserRecordIdRecords DirectoryCoreUser? @relation("DirectoryCoreUser_recordId")
   directoryCoreUserCreatedRecords DirectoryCoreUser[] @relation("DirectoryCoreUser_createBy")
   // END lite-erp:directory:User
-
-  // BEGIN lite-erp:purchase:User
-  purchaseOrderCreatedRecords PurchaseOrder[] @relation("PurchaseOrder_createBy")
-  purchaseOrderlineCreatedRecords PurchaseOrderline[] @relation("PurchaseOrderline_createBy")
-  purchaseSupplierpriceCreatedRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_createBy")
-  // END lite-erp:purchase:User
 }

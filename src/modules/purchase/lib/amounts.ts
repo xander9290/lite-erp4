@@ -50,6 +50,12 @@ export function packagedPrice(unitPrice: string, packagingQuantity: string): str
   return text(divide(scaled(unitPrice, 6) * scaled(packagingQuantity, 6), 1000000n), 6);
 }
 
+/** Discount over a whole amount, rounded to cents; both parts always add up to it. */
+export function discountAmount(amount: string, percent: string) {
+  const whole = scaled(amount, 2), saving = divide(whole * scaled(percent, 2), 10000n);
+  return { saving: text(saving, 2), net: text(whole - saving, 2) };
+}
+
 /** The snapshot travels as text; anything unreadable counts as without taxes and is never guessed. */
 export function parseTaxes(value: unknown): TaxSnapshot[] {
   if (typeof value !== "string" || !value) return [];

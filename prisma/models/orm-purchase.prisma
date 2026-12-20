@@ -23,6 +23,9 @@ model PurchaseOrder {
   paymentTerm DirectoryPaymentterm? @relation("PurchaseOrder_paymentTermId", fields: [paymentTermId], references: [id], onDelete: Restrict)
   paymentTerms String? @map("payment_terms") @db.VarChar(120)
   paymentDays Int? @map("payment_days")
+  earlyDiscount Decimal @default("0.00") @map("early_discount") @db.Decimal(5, 2)
+  earlyDays Int @default(0) @map("early_days")
+  minimumOrder Decimal @default("0.00") @map("minimum_order") @db.Decimal(18, 2)
   applyTaxes Boolean @default(true) @map("apply_taxes")
   notes String? @db.VarChar(1000)
   subtotal Decimal @default("0.00") @db.Decimal(18, 2)
@@ -42,6 +45,7 @@ model PurchaseOrder {
   @@index([createBy])
   @@map("purchase_order")
   purchaseOrderlineOrderIdRecords PurchaseOrderline[] @relation("PurchaseOrderline_orderId")
+  purchaseOrdertermOrderIdRecords PurchaseOrderterm[] @relation("PurchaseOrderterm_orderId")
 }
 
 model PurchaseOrderline {
@@ -76,6 +80,26 @@ model PurchaseOrderline {
   @@index([uomId])
   @@index([createBy])
   @@map("purchase_orderline")
+}
+
+model PurchaseOrderterm {
+  id String @id @default(cuid())
+  orderId String @map("order_id")
+  order PurchaseOrder @relation("PurchaseOrderterm_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  name String @db.VarChar(120)
+  days Int @default(0)
+  discount Decimal @default("0.00") @db.Decimal(5, 2)
+  dueDate DateTime? @map("due_date") @db.Date
+  saving Decimal @default("0.00") @db.Decimal(18, 2)
+  amount Decimal @default("0.00") @db.Decimal(18, 2)
+  notes String? @db.VarChar(200)
+  createBy String? @map("create_by")
+  createByUser User? @relation("PurchaseOrderterm_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([orderId])
+  @@index([createBy])
+  @@map("purchase_orderterm")
 }
 
 model PurchaseSupplierprice {

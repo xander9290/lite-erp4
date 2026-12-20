@@ -6,6 +6,7 @@ import { parse } from "dotenv";
 import { Client } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { addDays, today } from "../src/modules/purchase/lib/payments";
 
 const variables = parse(await readFile(".env.local"));
 const connectionString = process.env.DATABASE_URL ?? variables.DATABASE_URL;
@@ -53,9 +54,7 @@ try {
   await prisma.productProductPurchaseTaxIdsLink.create({ data: { sourceId: screw.id, targetId: vat.id } });
   const box = await prisma.productPackaging.create({ data: { productId: screw.id, name: "Caja", quantity: "12" } });
   const blocked = await prisma.productProduct.create({ data: { name: "No comprable", sku: "NOC", uomId: unit.id, canPurchase: false } });
-  const credit = await prisma.directoryPaymentterm.create({ data: { name: "30 días", days: 30 } });
-  const retired = await prisma.directoryPaymentterm.create({ data: { name: "90 días", days: 90, active: false } });
-  const supplier = await prisma.directoryPartner.create({ data: { name: "Proveedor", partnerType: "company", isSupplier: true, supplierPaymentTermId: credit.id } });
+  const supplier = await prisma.directoryPartner.create({ data: { name: "Proveedor", partnerType: "company", isSupplier: true } });
   const customer = await prisma.directoryPartner.create({ data: { name: "Cliente", partnerType: "company", isCustomer: true } });
   const warehouse = await prisma.inventoryWarehouse.create({ data: { name: "Central", code: "CEN", companyId: a.id } });
   const foreign = await prisma.inventoryWarehouse.create({ data: { name: "Ajeno", code: "AJE", companyId: b.id } });
@@ -69,7 +68,7 @@ try {
   const act = (who: typeof admin, record: Saved, action: string, params?: object) => withActor(who, () => orders.action(prisma, who, { id: record.id, revision: record.revision, action, ...(params ? { params } : {}) }));
   const acted = async (who: typeof admin, record: Saved, action: string, params?: object) => { const result = await act(who, record, action, params); assert.ok(result.ok, JSON.stringify(result)); return result.values as Saved; };
   const line = (patch: object = {}) => { const row = defaults("orderline"); delete row.orderId; return { ...row, productId: screw.id, packagingId: box.id, uomId: unit.id, quantity: "10", unitPrice: "120", ...patch }; };
-  const draft = (patch: object = {}) => ({ ...defaults("order"), supplierId: supplier.id, companyId: a.id, warehouseId: warehouse.id, paymentTermId: credit.id, expectedDate: "2026-12-30", lineIds: [line()], ...patch });
+  const draft = (patch: object = {}) => ({ ...defaults("order"), supplierId: supplier.id, companyId: a.id, warehouseId: warehouse.id, expectedDate: "2026-12-30", lineIds: [line()], ...patch });
 
   // Prices: one per supplier, product and packaging inside a parent company; they only propose.
   const price = { ...defaults("supplierprice"), supplierId: supplier.id, productId: screw.id, packagingId: null, price: "9.5" };
@@ -82,16 +81,47 @@ try {
   assert.equal((await quote(at(admin, c), null)).unitPrice, null, "another parent company never sees them");
   await assert.rejects(quote(reader, null), "Consulta has no access to prices");
 
+  // Conditions live in the contact itself. Only Directory's Administrador edits them; Consulta never sees them.
+  const partners = modelService("directory.partner");
+  const buyer = await prisma.user.create({ data: { login: "dir_aux", name: "dir_aux", password: "fixture-only" } });
+  await prisma.accessUserGroup.createMany({ data: ["directory.auxiliar", "company.read"].map(groupId => ({ userId: buyer.id, groupId })) });
+  await prisma.companyCoreUser.create({ data: { recordId: buyer.id, companyCoreUserCompanyIdsLinkSourceRecords: { create: [{ targetId: a.id }] } } });
+  const directoryAux = { ...admin, id: buyer.id };
+  const option = (name: string, days: number, discount: string, profile = "supplier") => ({ profile, name, days, discount, notes: null });
+  const readPartner = async (who: typeof admin, id: string) => { const result = await withActor(who, () => partners.read(prisma, who, id)); assert.ok(result.ok && result.values, JSON.stringify(result)); return result.values as Record<string, unknown>; };
+  const savePartner = async (who: typeof admin, id: string, patch: object) => { const values = await readPartner(who, id); return withActor(who, () => partners.save(prisma, who, { ...values, ...patch })); };
+  const conditions = async (patch: object) => { const result = await savePartner(admin, supplier.id, patch); assert.ok(result.ok, JSON.stringify(result)); return result.values as Record<string, unknown>; };
+  const rejectPartner = async (id: string, patch: object, field: string) => { const result = await savePartner(admin, id, patch); assert.ok(!result.ok && result.fieldErrors?.[field as never], JSON.stringify({ field, result })); };
+  await rejectPartner(supplier.id, { paymentIds: [option("", 0, "0")] }, "paymentIds.0.name");
+  await rejectPartner(supplier.id, { paymentIds: [option("Regalo", 0, "101")] }, "paymentIds.0.discount");
+  await rejectPartner(customer.id, { customerCreditDays: 10 }, "customerCreditLimit");
+  await rejectPartner(customer.id, { creditSuspended: true }, "suspendReason");
+  const agreedPayments = [option("Pago puntual", 0, "8"), option("A 15 días", 15, "0")];
+  await conditions({ supplierCreditDays: 15, supplierDiscount: "8", minimumOrder: "500", leadDays: 3, paymentIds: agreedPayments });
+  await rejectPartner(supplier.id, { isSupplier: false }, "isSupplier");
+  const sold = await savePartner(admin, customer.id, { paymentIds: [option("A 30 días", 30, "0")] });
+  assert.ok(sold.ok && (sold.values as { paymentIds: { profile: string }[] }).paymentIds[0].profile === "customer", "a new line takes the only profile of the contact");
+  for (const patch of [{ supplierDiscount: "50" }, { paymentIds: [] }]) assert.equal((await savePartner(directoryAux, supplier.id, patch).catch(() => ({ ok: false }))).ok, false, "Auxiliar only consults conditions");
+  assert.ok((await savePartner(directoryAux, supplier.id, { street: "Centro" })).ok, "Auxiliar still edits the rest of the contact");
+  const hidden = JSON.stringify(await readPartner(reader, supplier.id));
+  assert.ok(!["supplierDiscount", "minimumOrder", "Pago puntual"].some(text => hidden.includes(text)), "conditions never reach Consulta");
+  assert.equal((await quote(auxiliary, null)).discount, "8.00", "a buyer uses the conditions without opening Directory's records");
+
   // The server recalculates everything the browser may have altered.
-  const order = await saved(auxiliary, draft({ total: "1", paymentTerms: "Contado", paymentDays: 1, lineIds: [line({ subtotal: "1", unitCost: "1", taxDetail: "[]", packagingQuantity: "999" })] }));
+  const order = await saved(auxiliary, draft({ total: "1", paymentTerms: "Contado", paymentDays: 1, minimumOrder: "0", paymentIds: [{ name: "Regalo", days: 365, discount: "100", dueDate: "2030-01-01", saving: "1", amount: "0", notes: null }], lineIds: [line({ subtotal: "1", unitCost: "1", taxDetail: "[]", packagingQuantity: "999" })] }));
   assert.match(String(order.name), /^A\/CEN\/OC-000001$/);
   assert.deepEqual([order.subtotal, order.taxTotal, order.total], ["1200.00", "192.00", "1392.00"]);
   assert.deepEqual(["packagingName", "packagingQuantity", "baseQuantity", "unitCost"].map(field => order.lineIds[0][field]), ["Caja", "12.000000", "120.000000", "10.000000"]);
 
-  assert.deepEqual([order.paymentTerms, order.paymentDays], ["30 días", 30], "name and days come from the catalogue");
-  const reacted = await withActor(auxiliary, () => orders.react(prisma, auxiliary, { field: "supplierId", values: { supplierId: supplier.id } }));
-  assert.ok(reacted.ok, JSON.stringify(reacted)); assert.equal(reacted.patch.paymentTermId, credit.id);
-  await rejects(draft({ paymentTermId: retired.id }), "paymentTermId");
+  const agreedOf = (record: Saved) => ["paymentTerms", "paymentDays", "minimumOrder"].map(field => record[field]);
+  const planOf = (record: Saved) => (record.paymentIds as Record<string, unknown>[]).map(row => [row.name, row.dueDate, row.saving, row.amount]).sort((x, y) => String(y[0]).localeCompare(String(x[0])));
+  assert.deepEqual(planOf(order), [["Pago puntual", null, "111.36", "1280.64"], ["A 15 días", null, "0.00", "1392.00"]], "options are copied with amounts; dates wait for the confirmation");
+  assert.deepEqual(agreedOf(order), ["Crédito a 15 días", 15, "500.00"], "conditions come from the supplier, never from the browser");
+  const reacted = await withActor(auxiliary, () => orders.react(prisma, auxiliary, { field: "supplierId", values: { supplierId: supplier.id, expectedDate: null } }));
+  assert.ok(reacted.ok, JSON.stringify(reacted));
+  assert.equal(reacted.patch.paymentTerms, "Crédito a 15 días"); assert.match(String(reacted.patch.expectedDate), /^\d{4}-\d{2}-\d{2}$/);
+  const dated = await withActor(auxiliary, () => orders.react(prisma, auxiliary, { field: "supplierId", values: { supplierId: supplier.id, expectedDate: "2026-12-30" } }));
+  assert.ok(dated.ok && !("expectedDate" in dated.patch), "a captured date is kept");
   await rejects(draft({ supplierId: customer.id }), "supplierId");
   await rejects(draft({ lineIds: [line({ productId: blocked.id, packagingId: null })] }), "lineIds.0.productId");
   await rejects(draft({ lineIds: [line({ quantity: "1.5" })] }), "lineIds.0.quantity");
@@ -110,11 +140,28 @@ try {
   assert.equal((await save(auxiliary, { ...submitted, lineIds: [{ ...submitted.lineIds[0], quantity: "11" }] })).ok, false);
   const returned = await acted(auxiliary, submitted, "volverABorrador");
 
+  await conditions({ supplierCreditDays: 30, paymentIds: [option("A 30 días", 30, "0")] });
+  const other1 = await saved(auxiliary, draft());
+  assert.equal(other1.paymentTerms, "Crédito a 30 días");
+  assert.deepEqual(planOf(other1), [["A 30 días", null, "0.00", "1392.00"]]);
+  const option1 = (other1.paymentIds as Record<string, unknown>[])[0];
+  assert.equal((await withActor(auxiliary, () => modelService("purchase.orderterm").save(prisma, auxiliary, { ...option1, orderId: other1.id, discount: "50" }))).ok, false, "an option is never captured in the order");
+  const kept = await saved(auxiliary, { ...returned, notes: "revisada" });
+  assert.equal(kept.paymentTerms, "Crédito a 15 días", "a draft keeps its copy when saved again");
   // Catalogue changes after the last save do not alter what is confirmed.
   await prisma.productTax.update({ where: { id: vat.id }, data: { amount: "8" } });
-  await prisma.directoryPaymentterm.update({ where: { id: credit.id }, data: { name: "Crédito", days: 15 } });
-  const confirmed = await acted(admin, returned, "confirmar");
-  assert.deepEqual([confirmed.paymentTerms, confirmed.paymentDays], ["30 días", 30]);
+  assert.equal(planOf(kept).length, 2);
+  const before = today(), confirmed = await acted(admin, kept, "confirmar");
+  assert.deepEqual(agreedOf(confirmed), ["Crédito a 15 días", 15, "500.00"]);
+  assert.deepEqual(planOf(confirmed).map(row => row[3]), ["1280.64", "1392.00"]);
+  // Tolerates midnight between both calls.
+  assert.ok([before, today()].some(day => JSON.stringify(planOf(confirmed).map(row => row[1])) === JSON.stringify([day, addDays(day, 15)])), JSON.stringify(confirmed.paymentIds));
+  assert.equal((await act(auxiliary, confirmed, "actualizarCondiciones")).ok, false);
+  await conditions({ supplierCreditDays: 0, paymentIds: [] });
+  const halved = await saved(auxiliary, { ...other1, paymentIds: [], lineIds: [{ ...other1.lineIds[0], quantity: "5" }] });
+  assert.deepEqual([planOf(halved).length, planOf(halved)[0][3]], [1, halved.total], "the server keeps the options and follows the new total");
+  const refreshed = await acted(auxiliary, halved, "actualizarCondiciones");
+  assert.deepEqual([...agreedOf(refreshed), planOf(refreshed)], ["Contado", 0, "500.00", []], "refreshed only on request");
   assert.deepEqual([confirmed.state, confirmed.total, confirmed.lineIds[0].taxDetail], ["confirmed", "1392.00", order.lineIds[0].taxDetail]);
   assert.ok(confirmed.confirmedAt);
   assert.equal(await prisma.inventoryMovement.count() + await prisma.inventoryStock.count(), 0, "an order never moves stock");
@@ -131,6 +178,9 @@ try {
     const result = await products.save(prisma, admin, { ...productValues, ...patch });
     assert.ok(!result.ok && result.fieldErrors?.[field], JSON.stringify(result));
   }
+
+  // Neither does its supplier.
+  for (const field of ["active", "isSupplier"]) await rejectPartner(supplier.id, { [field]: false }, field);
 
   // Visibility: other branches see nothing; Consulta sees the order without prices.
   assert.equal((await orders.read(prisma, at(admin, b), followed.id)).ok, false);

@@ -11,6 +11,9 @@ export const PurchaseOrderForm = defineModelFormReference<{
   "paymentTermId": string | null;
   "paymentTerms": string;
   "paymentDays": number | null;
+  "earlyDiscount": string | null;
+  "earlyDays": number | null;
+  "minimumOrder": string | null;
   "applyTaxes": boolean;
   "notes": string;
   "subtotal": string | null;

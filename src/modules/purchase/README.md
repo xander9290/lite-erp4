@@ -1,7 +1,7 @@
 # Compras
 
-Fase 1 implementada en código el 2026-12-18; pruebas pendientes de
-ejecutar por el usuario; activación por máquina en
+Fase 1 implementada el 2026-12-18 y confirmada por el usuario en Mac el 2026-12-19, de forma
+general; pruebas y activación por máquina en
 [continuidad](../../../docs/estado-proyecto.md). Alcance acordado: lo básico pero esencial. Odoo es sólo una
 referencia funcional; no se imita su flujo ni su configuración.
 
@@ -19,20 +19,25 @@ referencia funcional; no se imita su flujo ni su configuración.
 - No mueve existencias, valoración ni pronóstico. MXN únicamente.
 - Un producto en órdenes por autorizar o confirmadas conserva UdM y tipo, y no se inactiva.
 
-## Condiciones de pago
+## Condiciones del proveedor
 
-Catálogo `DirectoryPaymentterm` (Directorio → Configuración): nombre único y días de
-crédito, 0 para contado. El contacto proveedor tiene una condición predeterminada. Al
-elegir proveedor, la orden la propone si está activa; puede cambiarse o quedar vacía en
-Borrador. Elegir otro proveedor la sustituye.
+Salen de sus [condiciones comerciales](../../../docs/ideas/condiciones-comerciales.md),
+capturadas en el propio contacto. Al elegir proveedor, la orden copia el trato y el pedido mínimo; propone la
+fecha esperada, si está vacía y hay días de entrega, y el descuento habitual en cada línea
+nueva. Sin condiciones es de contado. Por debajo del mínimo avisa, sin bloquear.
 
-La orden copia nombre y días (`paymentTerms`, `paymentDays`) al guardar el borrador; editar
-el catálogo o el contacto después no cambia lo acordado. El texto libre anterior se
-conserva mientras no se elija una condición.
+**Pestaña «Condiciones de pago»** (`OrderTerm`): al guardar copia las líneas capturadas en el
+proveedor. Son opciones, no parcialidades: cada una cubre el total con impuestos. Importe =
+total menos su descuento. Al confirmar, cada fecha = día de confirmación más sus días, como
+presupuesto estimado. `lib/payments.ts` recibe la fecha base para que la futura factura
+recalcule con la suya.
 
-Pendiente para Facturación: la factura de proveedor tomará estas copias de su orden, o la
-condición del proveedor si no tiene orden, y calculará el vencimiento sumando los días a
-su fecha. Sin anticipos ni parcialidades por ahora.
+Nada de esto se captura en la orden. Un borrador conserva su copia y sólo la cambia otro
+proveedor o «Actualizar condiciones»; esa acción no altera productos. El comprador la usa
+aunque en Directorio no pueda verlas; Consulta de Compras no la ve. Un
+proveedor con órdenes por autorizar o confirmadas no se desactiva ni pierde su perfil.
+
+`paymentTermId`, `earlyDiscount` y `earlyDays` quedan sin uso hasta retirar sus columnas.
 
 ## Importes
 

@@ -8,7 +8,9 @@ import ModelForm, {
 import FormGroup from "@/components/ui/form/FormGroup";
 import FormMediaLayout from "@/components/ui/form/FormMediaLayout";
 import FieldBoolean from "@/components/ui/form/FieldBoolean";
+import FieldDecimal from "@/components/ui/form/FieldDecimal";
 import FieldImage from "@/components/ui/form/FieldImage";
+import FieldNumber from "@/components/ui/form/FieldNumber";
 import FieldSelect from "@/components/ui/form/FieldSelect";
 import FieldText from "@/components/ui/form/FieldText";
 import type { ModelClientConfig } from "@/lib/modules/config";
@@ -67,6 +69,7 @@ export default function PartnerForm({
         <Stack>
           <FieldBoolean<Values> name="isCustomer" />
           <FieldBoolean<Values> name="isSupplier" />
+          <FieldBoolean<Values> name="active" />
         </Stack>
       </FormGroup>
       <FormGroup legend="Dirección" id="address">
@@ -122,24 +125,13 @@ export default function PartnerForm({
           name="salesPurchase"
           className="p-1"
         >
-          <FormGroup id="saleInfo" legend="Ventas">
-            <FieldMany2One<Values> name="saleUserId" direction="inline" />
-          </FormGroup>
-          <FormGroup id="purchaseInfo" legend="Compras">
-            <FieldMany2One<Values> name="purchaseUserId" direction="inline" />
-            <SupplierFields />
-          </FormGroup>
+          <CommercialFields config={config} />
         </NotebookPage>
         <NotebookPage name="otherInfo" label="Otra información" className="p-1">
           <FormGroup id="ohterInfoGeneral">
             <Stack>
               <FieldSelect<Values> name="type" direction="inline" />
               <FieldMany2One<Values> name="parentId" />
-              <FieldBoolean<Values>
-                name="active"
-                direction="inline"
-                invisible
-              />
             </Stack>
           </FormGroup>
         </NotebookPage>
@@ -150,14 +142,101 @@ export default function PartnerForm({
   );
 }
 
-/** Datos que sólo aplican cuando el contacto está marcado como proveedor. */
-function SupplierFields() {
-  const isSupplier = useWatch({ name: "isSupplier" }) === true;
+/** Condiciones capturadas en el propio contacto; sólo se muestran las de sus perfiles. */
+function CommercialFields({ config }: { config: ModelClientConfig }) {
+  const [isCustomer, isSupplier, suspended] = useWatch({
+    name: ["isCustomer", "isSupplier", "creditSuspended"],
+  });
+  // Consulta no ve condiciones; el servidor tampoco se las envía.
+  const showTerms = !config.fieldAccess?.supplierDiscount?.noRead;
+  const customer = showTerms && isCustomer === true;
+  const supplier = showTerms && isSupplier === true;
   return (
-    <FieldMany2One<Values>
-      name="supplierPaymentTermId"
-      direction="inline"
-      invisible={!isSupplier}
-    />
+    <>
+      <FormGroup id="purchaseInfo" legend="Compras">
+        <FieldMany2One<Values> name="purchaseUserId" direction="inline" />
+        {supplier && (
+          <>
+            <FieldNumber<Values>
+              name="supplierCreditDays"
+              label="Días de crédito"
+              type="integer"
+              direction="inline"
+            />
+            <FieldDecimal<Values>
+              name="supplierCreditLimit"
+              label="Límite · MXN"
+              direction="inline"
+            />
+            <FieldDecimal<Values>
+              name="supplierDiscount"
+              label="Descuento habitual %"
+              direction="inline"
+            />
+            <FieldDecimal<Values> name="minimumOrder" direction="inline" />
+            <FieldNumber<Values>
+              name="leadDays"
+              type="integer"
+              direction="inline"
+            />
+          </>
+        )}
+      </FormGroup>
+      <FormGroup id="saleInfo" legend="Ventas">
+        <FieldMany2One<Values> name="saleUserId" direction="inline" />
+        {customer && (
+          <>
+            <FieldNumber<Values>
+              name="customerCreditDays"
+              label="Días de crédito"
+              type="integer"
+              direction="inline"
+            />
+            <FieldDecimal<Values>
+              name="customerCreditLimit"
+              label="Límite · MXN"
+              direction="inline"
+            />
+            <FieldDecimal<Values>
+              name="customerDiscount"
+              label="Descuento habitual %"
+              direction="inline"
+            />
+            <FieldBoolean<Values> name="creditSuspended" direction="inline" />
+            <FieldText<Values>
+              name="suspendReason"
+              label="Motivo"
+              invisible={!suspended}
+              direction="inline"
+            />
+            <p className="text-sm text-base-content/70">
+              El límite y la suspensión se aplicarán al vender, cuando exista
+              Ventas.
+            </p>
+          </>
+        )}
+      </FormGroup>
+      {(customer || supplier) && (
+        <FormGroup id="paymentTerms" legend="Condiciones de pago" fullWidth>
+          <FieldOne2many
+            name="paymentIds"
+            label=""
+            aria-label="Condiciones de pago"
+            addLabel="Agregar una línea"
+            emptyText="Agrega cada forma de pago pactada: por ejemplo, pago puntual con 8 % de descuento."
+          >
+            <FieldOne2many.Column name="name" />
+            <FieldOne2many.Column name="days" width="14%" align="right" />
+            <FieldOne2many.Column name="discount" width="14%" align="right" />
+            <FieldOne2many.Column
+              name="profile"
+              width="14%"
+              invisible={!customer || !supplier}
+            />
+            <FieldOne2many.Column name="notes" width="26%" />
+          </FieldOne2many>
+        </FormGroup>
+      )}
+    </>
   );
 }

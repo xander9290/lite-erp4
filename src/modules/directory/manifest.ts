@@ -2,11 +2,27 @@ import { PartnerPhones } from "./models/partnerphones";
 import { PartnerEmails } from "./models/partneremails";
 import { BusinessActivity } from "./models/businessactivity";
 import { PartnerTags } from "./models/partnertags";
+import { CommercialTerm } from "./models/commercialterm";
+import { CommercialTermLine } from "./models/commercialtermline";
+import { PartnerPayment } from "./models/partnerpayment";
 import { PaymentTerm } from "./models/paymentterm";
 import { Partner } from "./models/partner";
 import "server-only";
 import { defineModule } from "@/lib/modules/define";
 import { UserDirectory } from "./models/user";
+
+const termFields = [
+  "supplierCreditDays",
+  "supplierCreditLimit",
+  "supplierDiscount",
+  "minimumOrder",
+  "leadDays",
+  "customerCreditDays",
+  "customerCreditLimit",
+  "customerDiscount",
+  "creditSuspended",
+  "suspendReason",
+];
 
 export default defineModule({
   id: "directory",
@@ -81,10 +97,12 @@ export default defineModule({
       views: { form: () => import("./views/BusinessactivityForm") },
     },
 
-    paymentterm: {
-      model: PaymentTerm,
-      views: { form: () => import("./views/PaymenttermForm") },
-    },
+    partnerpayment: PartnerPayment,
+
+    // Sin menú, permisos ni uso: se conservan hasta retirar sus tablas.
+    commercialterm: CommercialTerm,
+    commercialtermline: CommercialTermLine,
+    paymentterm: PaymentTerm,
 
     partneremails: PartnerEmails,
 
@@ -101,7 +119,6 @@ export default defineModule({
     Configuración: {
       Etiquetas: "partnertags",
       "Actividad empresarial": "businessactivity",
-      "Condiciones de pago": "paymentterm",
     },
   },
   groups: { admin: "Administrador", auxiliar: "Auxiliar", read: "Consulta" },
@@ -111,7 +128,6 @@ export default defineModule({
       models: [
         "partner",
         "businessactivity",
-        "paymentterm",
         "partnertags",
         "partneremails",
         "partnerphones",
@@ -125,7 +141,6 @@ export default defineModule({
       models: [
         "partner",
         "businessactivity",
-        "paymentterm",
         "partnertags",
         "partneremails",
         "partnerphones",
@@ -137,12 +152,20 @@ export default defineModule({
       models: [
         "partner",
         "businessactivity",
-        "paymentterm",
         "partnertags",
         "partneremails",
         "partnerphones",
       ],
       perms: "r",
     },
+    { group: "admin", models: ["partnerpayment"], perms: "crud" },
+    { group: "auxiliar", models: ["partnerpayment"], perms: "r" },
+    { group: "read", models: ["partnerpayment"], perms: "r" },
+  ],
+  // Crédito y descuentos: sólo Administrador los cambia y Consulta no los ve.
+  fieldPolicies: [
+    { group: "auxiliar", model: "partner", fields: termFields, noWrite: true },
+    { group: "read", model: "partner", fields: termFields, noRead: true },
+    { group: "read", model: "partnerpayment", fields: ["profile", "name", "days", "discount", "notes"], noRead: true },
   ],
 });

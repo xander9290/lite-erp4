@@ -5,6 +5,7 @@ import { useFormContext, useWatch } from "react-hook-form";
 import ModelForm, { ModelExtensions } from "@/components/modules/ModelForm";
 import FieldBoolean from "@/components/ui/form/FieldBoolean";
 import FieldDate from "@/components/ui/form/FieldDate";
+import FieldDecimal from "@/components/ui/form/FieldDecimal";
 import FieldMany2One from "@/components/ui/form/FieldMany2One";
 import FieldOne2many from "@/components/ui/form/FieldOne2many";
 import FieldSelect from "@/components/ui/form/FieldSelect";
@@ -16,7 +17,7 @@ import Notebook from "@/components/ui/form/Notebook";
 import NotebookPage from "@/components/ui/form/NotebookPage";
 import { PurchaseOrderActions as actions } from "@/generated/orm/actions/purchase/PurchaseOrder.actions";
 import type { ModelClientConfig } from "@/lib/modules/config";
-import { formatDecimal } from "@/lib/orm/decimal";
+import { compareDecimals, formatDecimal } from "@/lib/orm/decimal";
 import { computeLine, parseTaxes, sumLines, type LineAmounts } from "../lib/amounts";
 import { purchaseLineQuote } from "../order-actions";
 
@@ -54,6 +55,7 @@ function useLineQuote(fieldName: CellProps["fieldName"]) {
     set("unitPrice", "");
     set("taxDetail", "");
     set("packagingQuantity", "1");
+    set("discount", "0");
     if (!productId) return set("uomId", null);
     const supplierId = (getValues("supplierId") as string | null) || null;
     const result = await purchaseLineQuote({ supplierId, productId, packagingId }).catch(() => ({ ok: false as const, error: "Sin conexión. Vuelve a seleccionar el producto." }));
@@ -64,6 +66,8 @@ function useLineQuote(fieldName: CellProps["fieldName"]) {
     set("packagingQuantity", result.data.packagingQuantity);
     set("taxDetail", result.data.taxDetail);
     if (result.data.unitPrice && !getValues(fieldName("unitPrice"))) set("unitPrice", result.data.unitPrice);
+    // Same rule: what was typed while waiting wins.
+    if (Number(getValues(fieldName("discount")) || 0) === 0) set("discount", result.data.discount);
     clearErrors([fieldName("uomId"), fieldName("unitPrice")]);
   }
   return { error, quote, set };
@@ -128,6 +132,8 @@ function Totals({ draft }: { draft: boolean }) {
   const lines = rows.map(row => previewLine(row, applyTaxes));
   const complete = lines.filter((line): line is LineAmounts => line !== null);
   const totals = draft ? sumLines(complete) : { subtotal, taxTotal, withheldTotal, total };
+  const minimum = String(useWatch({ name: "minimumOrder" }) || "0");
+  const belowMinimum = draft && rows.length > 0 && compareDecimals(totals.subtotal, minimum) < 0;
   const money = (value: string) => formatDecimal(value || "0", 2, "MXN");
   const items = [["Subtotal", totals.subtotal], ["Impuestos", totals.taxTotal], ...(Number(totals.withheldTotal) ? [["Retenciones", `-${totals.withheldTotal}`]] : [])];
   return (
@@ -143,19 +149,59 @@ function Totals({ draft }: { draft: boolean }) {
         <dd className="border-t border-base-300 pt-1 text-right font-semibold">{money(totals.total)}</dd>
       </dl>
       {draft && complete.length < rows.length && <p className="mt-1 text-xs text-base-content/70">Hay líneas incompletas sin sumar.</p>}
+      {belowMinimum && <p role="status" className="mt-1 text-xs text-warning">Por debajo del pedido mínimo del proveedor: {money(minimum)} sin impuestos.</p>}
     </div>
+  );
+}
+
+/** Stored values: a draft has amounts without dates, because nothing has been agreed yet. */
+function PaymentCell({ name, kind }: { name: string; kind: "date" | "money" }) {
+  const value = useWatch({ name }) as string | null | undefined;
+  if (kind === "date") return <span className="text-sm">{value ? value.split("-").reverse().join("/") : "Al confirmar"}</span>;
+  return <span className="block text-right tabular-nums">{formatDecimal(value || "0", 2)}</span>;
+}
+
+function PaymentTerms({ draft }: { draft: boolean }) {
+  const id = useWatch({ name: "id" });
+  return (
+    <FieldOne2many
+      name="paymentIds"
+      label=""
+      aria-label="Condiciones de pago"
+      emptyText={draft && !id ? "Guarda la orden para traer las condiciones del proveedor." : "No hay condiciones de pago en esta orden."}
+      readOnly
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-base-content/70">
+            {draft
+              ? "Se copian del proveedor. Los importes se recalculan al guardar y las fechas, al confirmar."
+              : "Cada opción cubre el total con impuestos. Fechas estimadas desde la confirmación; la factura del proveedor usará la suya."}
+          </p>
+          <FormButton action={actions.actualizarCondiciones} invisible={!draft || !id} variant="secondary" />
+        </div>
+      }
+    >
+      <FieldOne2many.Column name="name" />
+      <FieldOne2many.Column name="days" width="10%" align="right" />
+      <FieldOne2many.Column name="discount" width="10%" align="right" />
+      <FieldOne2many.Column name="dueDate" width="14%" render={({ fieldName }) => <PaymentCell name={fieldName("dueDate")} kind="date" />} />
+      <FieldOne2many.Column name="saving" width="11%" align="right" render={({ fieldName }) => <PaymentCell name={fieldName("saving")} kind="money" />} />
+      <FieldOne2many.Column name="amount" width="13%" align="right" render={({ fieldName }) => <PaymentCell name={fieldName("amount")} kind="money" />} />
+      <FieldOne2many.Column name="notes" width="20%" />
+    </FieldOne2many>
   );
 }
 
 function OrderFields({ config }: { config: ModelClientConfig }) {
   const state = useWatch({ name: "state" });
+  const { setValue } = useFormContext();
   const draft = state === "draft", submitted = state === "submitted", confirmed = state === "confirmed";
   const showPrices = !config.fieldAccess?.total?.noRead;
   return (
     <>
       <FormHeader>
         <FormButton action={actions.solicitar} invisible={!draft} />
-        <FormButton action={actions.confirmar} invisible={!draft && !submitted} confirm="¿Confirmar la orden con el proveedor? Productos, precios e impuestos quedarán fijos." />
+        <FormButton action={actions.confirmar} invisible={!draft && !submitted} confirm="¿Confirmar la orden con el proveedor? Productos, precios, impuestos y condiciones de pago quedarán fijos." />
         <FormButton action={actions.volverABorrador} invisible={!submitted} variant="secondary" />
         <FormButton action={actions.cancelar} invisible={!draft && !submitted} variant="secondary" />
         <FormButton action={actions.cancelarConfirmada} invisible={!confirmed} variant="secondary" />
@@ -165,17 +211,16 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
         <FieldText name="name" widget="header" />
       </div>
       <FormGroup id="general" legend="Datos de la compra">
-        <FieldMany2One name="supplierId" readOnly={!draft} direction="inline" />
+        {/* Las condiciones mostradas son del proveedor anterior: se traen las nuevas al guardar. */}
+        <FieldMany2One name="supplierId" readOnly={!draft} onChange={() => setValue("paymentIds", [], { shouldDirty: true })} direction="inline" />
         <FieldMany2One name="warehouseId" readOnly={!draft} direction="inline" />
         <FieldDate name="expectedDate" type="date" readOnly={!draft && !confirmed} direction="inline" />
-        {/* Después de Borrador se muestra lo acordado, no el catálogo vigente. */}
-        {draft
-          ? <FieldMany2One name="paymentTermId" direction="inline" />
-          : <FieldText name="paymentTerms" label="Condiciones de pago" readOnly direction="inline" />}
+        <FieldText name="supplierReference" label="Referencia" readOnly={!draft && !confirmed} placeholder="Cotización o pedido del proveedor" direction="inline" />
         <FieldBoolean name="applyTaxes" readOnly={!draft} direction="inline" />
       </FormGroup>
-      <FormGroup id="information" legend="Seguimiento">
-        <FieldText name="supplierReference" label="Referencia" readOnly={!draft && !confirmed} placeholder="Cotización o pedido del proveedor" direction="inline" />
+      <FormGroup id="information" legend="Condiciones y seguimiento">
+        <FieldText name="paymentTerms" readOnly placeholder="Elige un proveedor" direction="inline" />
+        {showPrices && <FieldDecimal name="minimumOrder" label="Pedido mínimo" readOnly direction="inline" />}
         <FieldMany2One name="companyId" readOnly direction="inline" />
         <FieldDate name="confirmedAt" type="datetime" readOnly invisible={!confirmed && state !== "cancelled"} direction="inline" />
         <FieldText name="cancelReason" readOnly invisible={state !== "cancelled"} direction="inline" />
@@ -203,6 +248,11 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
             <FieldOne2many.Column name="subtotal" width="9%" align="right" invisible={!showPrices} render={({ index }) => <AmountCell name={`lineIds.${index}`} field="subtotal" draft={draft} />} />
           </FieldOne2many>
         </NotebookPage>
+        {showPrices && (
+          <NotebookPage name="payments" label="Condiciones de pago">
+            <PaymentTerms draft={draft} />
+          </NotebookPage>
+        )}
         <NotebookPage name="notes" label="Notas" className="p-1">
           <FormGroup id="notes" legend="Notas de la orden" fullWidth>
             <FieldText name="notes" widget="long" label="" aria-label="Notas" readOnly={!draft && !confirmed} />

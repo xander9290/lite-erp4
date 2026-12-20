@@ -11,17 +11,46 @@ declare module "@/lib/orm/environment" {
       name: string;
       parentId: string | null;
     };
+    DirectoryCommercialterm: {
+      creditDays: number;
+      creditLimit: string | null;
+      creditSuspended: boolean;
+      discount: string;
+      earlyDays: number;
+      earlyDiscount: string;
+      leadDays: number | null;
+      matrixId: string;
+      minimumOrder: string;
+      mode: "cash" | "credit";
+      notes: string | null;
+      partnerId: string;
+      profile: "customer" | "supplier";
+      suspendReason: string | null;
+    };
+    DirectoryCommercialtermline: {
+      days: number;
+      discount: string;
+      name: string;
+      notes: string | null;
+      termId: string;
+    };
     DirectoryPartner: {
       active: boolean;
       completeAddress: string | null;
       countryId: string | null;
       countyId: string | null;
+      creditSuspended: boolean;
       crossStreets: string | null;
       curp: string | null;
+      customerCreditDays: number;
+      customerCreditLimit: string | null;
+      customerDiscount: string;
       emails: string | null;
       image: string | null;
       isCustomer: boolean;
       isSupplier: boolean;
+      leadDays: number | null;
+      minimumOrder: string;
       name: string;
       parentId: string | null;
       partnerType: "person" | "company";
@@ -31,7 +60,11 @@ declare module "@/lib/orm/environment" {
       saleUserId: string | null;
       street: string | null;
       streetNumber: string | null;
+      supplierCreditDays: number;
+      supplierCreditLimit: string | null;
+      supplierDiscount: string;
       supplierPaymentTermId: string | null;
+      suspendReason: string | null;
       townId: string | null;
       type: "contact" | "delivery" | "invoice" | null;
       unitNumber: string | null;
@@ -44,6 +77,14 @@ declare module "@/lib/orm/environment" {
       partnerId: string;
       sendDocuments: boolean;
       usage: "billing" | "collection" | "purchasing" | "sales" | "logistics" | "general";
+    };
+    DirectoryPartnerpayment: {
+      days: number;
+      discount: string;
+      name: string;
+      notes: string | null;
+      partnerId: string;
+      profile: "supplier" | "customer";
     };
     DirectoryPartnerphones: {
       active: boolean;
