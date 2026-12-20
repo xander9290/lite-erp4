@@ -1,3 +1,4 @@
+import invoicingModule from "./invoicing/manifest";
 import purchaseModule from "./purchase/manifest";
 import productModule from "./product/manifest";
 import inventoryModule from "./inventory/manifest";
@@ -28,4 +29,5 @@ export const modules: readonly ModuleDefinition[] = [
     productModule,
 
     purchaseModule,
+    invoicingModule,
   ];

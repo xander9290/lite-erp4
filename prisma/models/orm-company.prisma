@@ -55,6 +55,10 @@ model CompanyCompany {
   purchaseOrderCompanyIdRecords PurchaseOrder[] @relation("PurchaseOrder_companyId")
   purchaseReceiptCompanyIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_companyId")
   // END lite-erp:purchase:CompanyCompany
+
+  // BEGIN lite-erp:invoicing:CompanyCompany
+  invoicingSupplierinvoiceCompanyIdRecords InvoicingSupplierinvoice[] @relation("InvoicingSupplierinvoice_companyId")
+  // END lite-erp:invoicing:CompanyCompany
 }
 
 model CompanyCoreUser {

@@ -185,8 +185,20 @@ prueba ni resultado informado de `test:purchase`, `test:purchase:integration`,
   El usuario confirmó «listo, funciona», en general, sin detallar qué pruebas ejecutó; el
   agente no las ejecutó. En commit del 2026-12-20, sin push.
   [Contrato](../src/modules/purchase/README.md#impresión-y-escaneo-fase-4-2026-12-20).
-- **Siguiente paso:** las cuatro fases de Compras están confirmadas; acordar lo siguiente (p. ej.
-  retirar columnas sin uso, datos fiscales o facturas de proveedor).
+- Las cuatro fases de Compras están confirmadas.
+
+**Facturación, fase 1: facturas de proveedor (2026-12-20):** módulo nuevo `invoicing`, que
+depende de Compras (Compras no conoce Facturación). Factura desde la orden con lo recibido
+sin facturar, al precio de la orden; diferencia con el total del proveedor; Administrador
+confirma y calcula el vencimiento. Migración `20261220215110_sync_invoicing` (dos tablas y un
+enum, más inversas en otros esquemas) preparada y aplicada por el usuario en Mac con
+`orm:sync -- invoicing`. El usuario ejecutó la prueba de integración (falló al confirmar
+porque la acción no excluía su propia factura; corregido) y revisó en navegador (el resumen
+fallaba al escribir «.» en el total; corregido). Confirmó «listo, funciona», en general, sin
+detallar cada prueba. El agente no ejecutó pruebas. En commit del 2026-12-20, sin push. No
+asumir la migración en Windows u otras bases. Cambio de framework: una extensión puede ser sólo
+de presentación (vista o inserciones, sin tabla). [Contrato](../src/modules/invoicing/README.md).
+- **Siguiente paso:** fase 2 de Facturación (pagos, saldos y cuentas por pagar).
 
 **Ajustes pedidos por el usuario (2026-12-19):** términos de pago (nombre y días después de la
 factura) en Directorio → Configuración, relacionados con proveedor y cliente en lugar de los

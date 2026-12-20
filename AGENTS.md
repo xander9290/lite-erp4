@@ -107,6 +107,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   (2026-12-20): orden imprimible (Consulta sin precios) y escaneo de código/SKU en Borrador. Contrato en
   [Compras](src/modules/purchase/README.md); activación en continuidad.
 
+- Facturación (2026-12-20): módulo `invoicing` aparte, dependiente de Compras (luego Ventas);
+  Compras no lo conoce. Fase 1 facturas de proveedor: desde la orden por lo recibido sin
+  facturar, nunca más; precio distinto no cambia el costo ya recibido; diferencia con el total
+  del proveedor exige corregir o motivo; Administrador confirma (vence fecha + días de la orden)
+  y cancela confirmadas; Consulta sin importes; proveedor+folio y UUID únicos entre vigentes;
+  sólo MXN. Pagos fase 2, XML fase 3; sin notas de crédito ni asientos. Extensiones sólo de
+  presentación admitidas. [Contrato](src/modules/invoicing/README.md); activación en continuidad.
+
 - Reabastecimiento → Crear solicitud (2026-12-18): cobertura por sucursal
   receptora/almacén/producto, entre todas las abastecedoras. Solicitada cubre lo
   solicitado; Autorizada/En atención cubren autorizado menos cerrado menos enviado.

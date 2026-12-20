@@ -131,6 +131,10 @@ model DirectoryPartner {
   purchaseOrderSupplierIdRecords PurchaseOrder[] @relation("PurchaseOrder_supplierId")
   purchaseSupplierpriceSupplierIdRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_supplierId")
   // END lite-erp:purchase:DirectoryPartner
+
+  // BEGIN lite-erp:invoicing:DirectoryPartner
+  invoicingSupplierinvoiceSupplierIdRecords InvoicingSupplierinvoice[] @relation("InvoicingSupplierinvoice_supplierId")
+  // END lite-erp:invoicing:DirectoryPartner
 }
 
 model DirectoryPartnertags {

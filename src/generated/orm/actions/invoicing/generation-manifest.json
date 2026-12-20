@@ -1,0 +1,9 @@
+{
+  "generator": "lite-erp-orm-v1",
+  "module": "actions-invoicing",
+  "files": {
+    "environment.ts": "063b41adae66ddb2245c21c9f5d9233d472ee30d71f329e977d0e99e3b8a42fa",
+    "InvoicingSupplierinvoice.actions.ts": "155be728d0829694d5b83439a890309f8787b7498539a11a4b5e28dc357ac4a5",
+    "InvoicingSupplierinvoiceline.actions.ts": "600d1bb8171b7d3ddc69ccc04bd80a020c5276a2713ff64d88a797fe9974726d"
+  }
+}

@@ -50,6 +50,10 @@ model PurchaseOrder {
   purchaseOrderlineOrderIdRecords PurchaseOrderline[] @relation("PurchaseOrderline_orderId")
   purchaseOrdertermOrderIdRecords PurchaseOrderterm[] @relation("PurchaseOrderterm_orderId")
   purchaseReceiptOrderIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_orderId")
+
+  // BEGIN lite-erp:invoicing:PurchaseOrder
+  invoicingSupplierinvoiceOrderIdRecords InvoicingSupplierinvoice[] @relation("InvoicingSupplierinvoice_orderId")
+  // END lite-erp:invoicing:PurchaseOrder
 }
 
 model PurchaseOrderline {
@@ -87,6 +91,10 @@ model PurchaseOrderline {
   @@index([createBy])
   @@map("purchase_orderline")
   purchaseReceiptOrderLineIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_orderLineId")
+
+  // BEGIN lite-erp:invoicing:PurchaseOrderline
+  invoicingSupplierinvoicelineOrderLineIdRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_orderLineId")
+  // END lite-erp:invoicing:PurchaseOrderline
 }
 
 model PurchaseOrderterm {

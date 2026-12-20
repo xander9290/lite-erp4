@@ -62,6 +62,10 @@ model ProductUom {
   purchaseOrderlineUomIdRecords PurchaseOrderline[] @relation("PurchaseOrderline_uomId")
   purchaseReceiptUomIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_uomId")
   // END lite-erp:purchase:ProductUom
+
+  // BEGIN lite-erp:invoicing:ProductUom
+  invoicingSupplierinvoicelineUomIdRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_uomId")
+  // END lite-erp:invoicing:ProductUom
 }
 
 model ProductCategory {
@@ -136,6 +140,10 @@ model ProductProduct {
   purchaseReceiptProductIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_productId")
   purchaseSupplierpriceProductIdRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_productId")
   // END lite-erp:purchase:ProductProduct
+
+  // BEGIN lite-erp:invoicing:ProductProduct
+  invoicingSupplierinvoicelineProductIdRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_productId")
+  // END lite-erp:invoicing:ProductProduct
 }
 
 model ProductPackaging {

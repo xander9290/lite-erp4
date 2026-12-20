@@ -455,8 +455,10 @@ function compileExtensions(spec: ModuleSpec): { extensions: ModuleExtension[]; c
     }
     const persistent = Object.keys(fields).filter((name) => !fields[name].metadata.compute && !fields[name].metadata.related);
     const computed = Object.keys(fields).filter((name) => fields[name].metadata.compute || fields[name].metadata.related);
-    const behaviorOnly = !Object.keys(fields).length && !Object.keys(many).length && extensionHasMethods(extension);
-    if (!persistent.length && !Object.keys(many).length && !behaviorOnly) throw new Error(`${id}: la extensión de ${target} necesita campos persistentes, Many2many o métodos propios.`);
+    // Methods, or only presentation (a view or insertions that read the base model): no companion table.
+    const presentation = Boolean(insertions || views);
+    const behaviorOnly = !Object.keys(fields).length && !Object.keys(many).length && (extensionHasMethods(extension) || presentation);
+    if (!persistent.length && !Object.keys(many).length && !behaviorOnly) throw new Error(`${id}: la extensión de ${target} necesita campos persistentes, Many2many, métodos propios o una vista.`);
     let companion: ModuleExtension["companion"];
     if (!behaviorOnly) {
       const name = `${pascal(id)}${pascal(baseModule)}${pascal(baseKey)}`;

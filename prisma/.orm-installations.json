@@ -166,6 +166,47 @@
           "text": "\n  // BEGIN lite-erp:purchase:InventoryOperation\n  purchaseReceiptOperationIdRecords PurchaseReceipt[] @relation(\"PurchaseReceipt_operationId\")\n  // END lite-erp:purchase:InventoryOperation\n"
         }
       ]
+    },
+    "invoicing": {
+      "file": "orm-invoicing.prisma",
+      "hash": "fbef624cee7769caab7e273984984ea77b6e855b692c6b73a9fd403f8cace199",
+      "inverses": [
+        {
+          "file": "orm-company.prisma",
+          "target": "CompanyCompany",
+          "text": "\n  // BEGIN lite-erp:invoicing:CompanyCompany\n  invoicingSupplierinvoiceCompanyIdRecords InvoicingSupplierinvoice[] @relation(\"InvoicingSupplierinvoice_companyId\")\n  // END lite-erp:invoicing:CompanyCompany\n"
+        },
+        {
+          "file": "orm-purchase.prisma",
+          "target": "PurchaseOrder",
+          "text": "\n  // BEGIN lite-erp:invoicing:PurchaseOrder\n  invoicingSupplierinvoiceOrderIdRecords InvoicingSupplierinvoice[] @relation(\"InvoicingSupplierinvoice_orderId\")\n  // END lite-erp:invoicing:PurchaseOrder\n"
+        },
+        {
+          "file": "orm-directory.prisma",
+          "target": "DirectoryPartner",
+          "text": "\n  // BEGIN lite-erp:invoicing:DirectoryPartner\n  invoicingSupplierinvoiceSupplierIdRecords InvoicingSupplierinvoice[] @relation(\"InvoicingSupplierinvoice_supplierId\")\n  // END lite-erp:invoicing:DirectoryPartner\n"
+        },
+        {
+          "file": "user.prisma",
+          "target": "User",
+          "text": "\n  // BEGIN lite-erp:invoicing:User\n  invoicingSupplierinvoiceCreatedRecords InvoicingSupplierinvoice[] @relation(\"InvoicingSupplierinvoice_createBy\")\n  invoicingSupplierinvoicelineCreatedRecords InvoicingSupplierinvoiceline[] @relation(\"InvoicingSupplierinvoiceline_createBy\")\n  // END lite-erp:invoicing:User\n"
+        },
+        {
+          "file": "orm-purchase.prisma",
+          "target": "PurchaseOrderline",
+          "text": "\n  // BEGIN lite-erp:invoicing:PurchaseOrderline\n  invoicingSupplierinvoicelineOrderLineIdRecords InvoicingSupplierinvoiceline[] @relation(\"InvoicingSupplierinvoiceline_orderLineId\")\n  // END lite-erp:invoicing:PurchaseOrderline\n"
+        },
+        {
+          "file": "orm-product.prisma",
+          "target": "ProductProduct",
+          "text": "\n  // BEGIN lite-erp:invoicing:ProductProduct\n  invoicingSupplierinvoicelineProductIdRecords InvoicingSupplierinvoiceline[] @relation(\"InvoicingSupplierinvoiceline_productId\")\n  // END lite-erp:invoicing:ProductProduct\n"
+        },
+        {
+          "file": "orm-product.prisma",
+          "target": "ProductUom",
+          "text": "\n  // BEGIN lite-erp:invoicing:ProductUom\n  invoicingSupplierinvoicelineUomIdRecords InvoicingSupplierinvoiceline[] @relation(\"InvoicingSupplierinvoiceline_uomId\")\n  // END lite-erp:invoicing:ProductUom\n"
+        }
+      ]
     }
   }
 }

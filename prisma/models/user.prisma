@@ -87,4 +87,9 @@ model User {
   purchaseReceiptCreatedRecords PurchaseReceipt[] @relation("PurchaseReceipt_createBy")
   purchaseSupplierpriceCreatedRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_createBy")
   // END lite-erp:purchase:User
+
+  // BEGIN lite-erp:invoicing:User
+  invoicingSupplierinvoiceCreatedRecords InvoicingSupplierinvoice[] @relation("InvoicingSupplierinvoice_createBy")
+  invoicingSupplierinvoicelineCreatedRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_createBy")
+  // END lite-erp:invoicing:User
 }

@@ -1,0 +1,8 @@
+{
+  "generator": "lite-erp-orm-v1",
+  "module": "forms-invoicing",
+  "files": {
+    "InvoicingSupplierinvoice.form.ts": "8356f4a4769b24f2d0a9bb493f67bef831cfe15e2de5f5c097223bea81a4774b",
+    "InvoicingSupplierinvoiceline.form.ts": "0963b7dcda13f7d0e61cead2369471c9746dc9c333b080a99e0c9f7229385275"
+  }
+}

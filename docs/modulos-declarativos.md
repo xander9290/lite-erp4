@@ -608,3 +608,8 @@ inversa. No usar un campo ficticio para activar esos hooks. Verificado con un
 módulo que también publica modelos propios; instalar un módulo sin ningún modelo
 propio sigue fuera del alcance comprobado. No amplía los tipos de campos ni las
 acciones generadas de una extensión sin contrato persistente.
+
+Desde el 2026-12-20 también se admite una extensión **sólo de presentación**: una
+clase vacía con `views` o `insertions`, sin campos, Many2many ni métodos. No crea
+tabla compañera; su vista lee los valores del modelo base. Facturación la usa para
+agregar la pestaña Facturas a la orden de compra sin que Compras dependa de ella.
