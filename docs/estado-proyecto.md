@@ -180,7 +180,13 @@ prueba ni resultado informado de `test:purchase`, `test:purchase:integration`,
   prueba) y confirmó «listo, funciona», en general; no informó el resto de pruebas sugeridas.
   Fases 2 y 3 en un commit del 2026-12-20, sin push.
   [Contrato](../src/modules/purchase/README.md#desde-reabastecimiento-fase-3-2026-12-20).
-- **Siguiente paso:** fase 4, orden imprimible y búsqueda por código de empaque. Sin iniciar.
+- **Fase 4, impresión y escaneo (2026-12-20):** sin SQL. Orden imprimible desde la cabecera
+  (Consulta sin precios) y campo para escanear código de empaque/producto o SKU en Borrador.
+  El usuario confirmó «listo, funciona», en general, sin detallar qué pruebas ejecutó; el
+  agente no las ejecutó. En commit del 2026-12-20, sin push.
+  [Contrato](../src/modules/purchase/README.md#impresión-y-escaneo-fase-4-2026-12-20).
+- **Siguiente paso:** las cuatro fases de Compras están confirmadas; acordar lo siguiente (p. ej.
+  retirar columnas sin uso, datos fiscales o facturas de proveedor).
 
 **Ajustes pedidos por el usuario (2026-12-19):** términos de pago (nombre y días después de la
 factura) en Directorio → Configuración, relacionados con proveedor y cliente en lugar de los

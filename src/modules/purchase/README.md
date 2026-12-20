@@ -58,6 +58,24 @@ Confirmada por el usuario en desarrollo Mac el 2026-12-20. No necesita SQL.
 - Inventario no depende de Compras: `models/replenishment.ts` extiende la regla con métodos
   (`replenishmentSources`, `replenishmentCreate`) y `lib/replenishment.ts` hace el trabajo.
 
+## Impresión y escaneo (fase 4, 2026-12-20)
+
+Confirmada por el usuario en desarrollo Mac el 2026-12-20. No necesita SQL.
+
+- **Imprimir** (cabecera de la orden guardada) prepara la orden como la recibe el proveedor:
+  sucursal, folio, estado, proveedor (RFC, teléfono, correo), almacén de entrega, fechas,
+  referencia, términos de pago, productos con clave, empaque y total en UdM, importes,
+  condiciones de pago, notas y firmas. Imprime lo guardado: con cambios sin guardar se deshabilita.
+- Borrador, Por autorizar y Cancelada llevan la leyenda de documento sin validez como pedido.
+- El servidor lee la orden con el servicio (permisos y reglas) y los nombres con los permisos del
+  usuario. Quien no lee precios (Consulta) imprime sin precios, importes ni condiciones de pago.
+- `components/ui/print/PrintDocument` es reutilizable: pinta el documento bajo `<body>` y
+  `app/print.css` oculta el resto sólo al imprimir, en blanco y negro con cualquier apariencia.
+- **Escanear código o SKU** (Borrador, encima de los productos): Enter busca primero el código de
+  barras de un empaque activo, luego el código de barras o SKU del producto. Agrega una unidad de
+  ese empaque (o del producto) con la misma propuesta de precio que al elegirlo; si la línea ya
+  existe, suma uno. Los espacios impresos del código se ignoran. Guardar recalcula todo.
+
 ## Condiciones del proveedor
 
 Salen de sus [condiciones comerciales](../../../docs/ideas/condiciones-comerciales.md),
@@ -100,7 +118,7 @@ Empresa, porque el servidor lee esos catálogos con sus propios permisos.
 
 ## Fases siguientes, sin implementar
 
-1. Orden imprimible y búsqueda por código de empaque.
+Las cuatro fases acordadas están en código. Lo siguiente se decide con el usuario.
 
 Diferido: facturas de proveedor, cuentas por pagar, gastos de importación, otras monedas y
 comparación de cotizaciones.

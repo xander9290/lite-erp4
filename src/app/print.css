@@ -1,0 +1,20 @@
+/* PrintDocument: on screen it does not exist; on paper it is the only content. */
+[data-print-root] { display: none; }
+
+@media print {
+  @page { margin: 12mm; }
+  body:has(> [data-print-root]) > :not([data-print-root]) { display: none !important; }
+  body:has(> [data-print-root]) { background: #fff !important; }
+  [data-print-root] {
+    display: block;
+    color: #000;
+    background: #fff;
+    font-size: 11px;
+    line-height: 1.35;
+    print-color-adjust: exact;
+  }
+  [data-print-root] table { width: 100%; border-collapse: collapse; }
+  [data-print-root] th, [data-print-root] td { border-bottom: 1px solid #bbb; padding: 3px 4px; text-align: left; vertical-align: top; }
+  [data-print-root] th { border-bottom: 1.5px solid #000; font-weight: 600; }
+  [data-print-root] tr { break-inside: avoid; }
+}

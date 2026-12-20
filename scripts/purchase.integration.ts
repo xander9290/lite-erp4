@@ -310,7 +310,29 @@ try {
   const limited = await report(stocker);
   assert.deepEqual([bought(limited).coveredQuantity, bought(limited).create, limited.remainingQuantity, limited.incomplete], [null, null, "100.000000", ["Cubierto por compras"]]);
   await assert.rejects(reorder(stocker));
-  console.log("Compras: precios, órdenes, importes, recepción, reabastecimiento, autorización, permisos y guardas comprobados en un esquema temporal.");
+
+  // Printing: the saved order, with the supplier's data; Consulta gets it without prices.
+  const { orderDocument } = await import("../src/modules/purchase/lib/print");
+  const printed = await withActor(admin, () => orderDocument(prisma, admin, String(closed.id)));
+  assert.ok(printed?.prices && printed.totals);
+  assert.deepEqual([printed.name, printed.state, printed.supplier.name, printed.warehouse], [closed.name, "received", "Proveedor", "CEN · Central"]);
+  assert.ok(printed.lines.some(row => row.sku === "TOR" && row.unit === "Pieza" && row.packaging === "Caja"), JSON.stringify(printed.lines));
+  const plainPaper = await withActor(reader, () => orderDocument(prisma, reader, String(closed.id)));
+  assert.ok(plainPaper && !plainPaper.prices && plainPaper.totals === null && plainPaper.payments.length === 0);
+  assert.ok(plainPaper.lines.every(row => !("unitPrice" in row) && !("subtotal" in row)), "Consulta prints without prices");
+  assert.equal(await withActor(at(admin, b), () => orderDocument(prisma, at(admin, b), String(closed.id))), null, "other branches cannot print it");
+
+  // Scanning: the packaging barcode says how many come; the product's barcode or SKU, one unit.
+  const { scanCode } = await import("../src/modules/purchase/lib/scan");
+  await prisma.productPackaging.update({ where: { id: box.id }, data: { barcode: "7501000000012" } });
+  const scan = (code: string) => withActor(auxiliary, () => prisma.$transaction(tx => scanCode(tx, auxiliary, supplier.id, code)));
+  const boxed = await scan("750 1000 000012");
+  assert.deepEqual([boxed.productId, boxed.packagingId, boxed.packagingQuantity, boxed.uomId], [screw.id, box.id, "12.000000", unit.id], "printed spaces are ignored");
+  const single = await scan("TOR");
+  assert.deepEqual([single.productId, single.packagingId, single.unitPrice], [screw.id, null, "9.500000"], "the SKU finds the product with its supplier price");
+  await assert.rejects(scan("NO-EXISTE"), /No hay un producto/);
+  await assert.rejects(scan("NOC"), /no se puede comprar/);
+  console.log("Compras: precios, órdenes, importes, recepción, reabastecimiento, impresión, escaneo, autorización, permisos y guardas comprobados en un esquema temporal.");
 } finally {
   await prisma.$disconnect();
   await shared?.$disconnect();

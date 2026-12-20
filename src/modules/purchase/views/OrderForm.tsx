@@ -22,7 +22,9 @@ import { QuantityText, quantityCell, useUnitDecimals } from "@/modules/product/c
 import { computeLine, parseTaxes, sumLines, type LineAmounts } from "../lib/amounts";
 import { isPositive, pendingQuantity, type Progress } from "../lib/pending";
 import { purchaseLineQuote } from "../order-actions";
+import OrderPrint from "./OrderPrint";
 import ReceiveButton from "./ReceiveButton";
+import ScanInput from "./ScanInput";
 
 type Row = Record<string, unknown>;
 type CellProps = { fieldName: (name: string) => string; readOnly: boolean };
@@ -232,6 +234,7 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
         <ReceiveButton invisible={!open} />
         <FormButton action={actions.cerrarFaltantes} invisible={!partial} variant="secondary" confirm="¿Dejar de esperar lo que falta? La orden quedará como Recibida y ese pendiente ya no podrá recibirse." />
         <FormButton action={actions.cancelarConfirmada} invisible={!confirmed} variant="secondary" />
+        <OrderPrint />
         <FieldSelect name="state" widget="statebar" readOnly />
       </FormHeader>
       <div className="col-span-full min-w-0">
@@ -255,6 +258,7 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
       </FormGroup>
       <Notebook id="orderInfo" defaultPage="products" label="Contenido de la orden">
         <NotebookPage name="products" label="Productos">
+          {draft && <ScanInput />}
           <FieldOne2many
             name="lineIds"
             label=""
