@@ -42,6 +42,27 @@ declare module "@/lib/orm/environment" {
       uomId: string;
       withheldAmount: string;
     };
+    InvoicingCustomerpayment: {
+      allocatedTotal: string;
+      amount: string;
+      cancelReason: string | null;
+      companyId: string;
+      confirmedAt: string | null;
+      customerId: string;
+      method: "transfer" | "cash" | "check" | "card" | "other";
+      name: string;
+      notes: string | null;
+      paymentDate: string;
+      reference: string | null;
+      state: "draft" | "confirmed" | "cancelled";
+    };
+    InvoicingCustomerpaymentline: {
+      amount: string;
+      dueDate: string | null;
+      invoiceBalance: string;
+      invoiceId: string;
+      paymentId: string;
+    };
     InvoicingStamping: {
       environment: "test" | "production";
       fiscalRegime: string | null;

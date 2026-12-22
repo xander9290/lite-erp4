@@ -21,6 +21,10 @@ export const SalesOrderForm = defineModelFormReference<{
   "withheldTotal": string | null;
   "total": string | null;
   "confirmedAt": string | null;
+  "collectionState": "pending" | "partial" | "paid" | null;
+  "collectedAmount": string | null;
+  "invoiceBalance": string | null;
+  "firstDueDate": string | null;
   "creditReason": string;
   "cancelReason": string;
   "closeReason": string;

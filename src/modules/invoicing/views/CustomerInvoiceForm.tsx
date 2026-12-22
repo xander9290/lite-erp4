@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { useWatch } from "react-hook-form";
 import ModelForm, { ModelExtensions } from "@/components/modules/ModelForm";
 import FieldDate from "@/components/ui/form/FieldDate";
@@ -10,13 +11,14 @@ import FieldSelect from "@/components/ui/form/FieldSelect";
 import FieldText from "@/components/ui/form/FieldText";
 import FormButton from "@/components/ui/form/FormButton";
 import FormGroup from "@/components/ui/form/FormGroup";
+import { useFormNavigation } from "@/components/ui/form/FormNavigationProvider";
 import FormHeader from "@/components/ui/form/FormHeader";
 import Notebook from "@/components/ui/form/Notebook";
 import NotebookPage from "@/components/ui/form/NotebookPage";
 import { InvoicingCustomerinvoiceActions as actions } from "@/generated/orm/actions/invoicing/InvoicingCustomerinvoice.actions";
 import type { ModelClientConfig } from "@/lib/modules/config";
 import { quantityCell } from "@/modules/product/components/FieldQuantity";
-import { Money, OrderDefaults, show } from "./invoice-parts";
+import { Money, RelationDefaults, show } from "./invoice-parts";
 
 export default function CustomerInvoiceForm({ config, id }: { config: ModelClientConfig; id?: string }) {
   return (
@@ -41,16 +43,25 @@ function Totals({ draft }: { draft: boolean }) {
   );
 }
 
+/** Starts a collection of this customer; its invoices are chosen there. */
+function CollectButton() {
+  const customerId = useWatch({ name: "customerId" }) as string;
+  const router = useRouter(), returnTo = usePathname(), navigation = useFormNavigation();
+  const open = () => { void navigation.run(() => router.push(`/erp/invoicing/customerpayment/nuevo?${new URLSearchParams({ default_customerId: customerId, returnTo })}`)); };
+  return <button type="button" className="btn btn-sm btn-primary" onClick={open}>Registrar cobro</button>;
+}
+
 function InvoiceFields({ config }: { config: ModelClientConfig }) {
-  const [id, state, cancelReason] = useWatch({ name: ["id", "state", "cancelReason"] }) as string[];
+  const [id, state, cancelReason, paymentState] = useWatch({ name: ["id", "state", "cancelReason", "paymentState"] }) as string[];
   const draft = state === "draft", confirmed = state === "confirmed";
   const showAmounts = !config.fieldAccess?.total?.noRead;
   return (
     <>
-      <OrderDefaults />
+      <RelationDefaults name="orderId" />
       <FormHeader>
         <FormButton action={actions.traerEntregado} invisible={!draft} variant="secondary" />
         <FormButton action={actions.confirmar} invisible={!draft || !id} confirm="¿Confirmar la factura? Sus productos e importes quedarán fijos y el cliente deberá su total." />
+        {confirmed && paymentState !== "paid" && config.capabilities?.write && <CollectButton />}
         <FormButton action={actions.cancelar} invisible={!draft || !id} variant="secondary" />
         <FormButton action={actions.cancelarConfirmada} invisible={!confirmed} variant="secondary" />
         <FieldSelect name="state" widget="statebar" readOnly />

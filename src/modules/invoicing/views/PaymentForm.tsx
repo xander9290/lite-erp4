@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import { useWatch } from "react-hook-form";
 import ModelForm, { ModelExtensions } from "@/components/modules/ModelForm";
 import FieldDate from "@/components/ui/form/FieldDate";
@@ -13,26 +14,26 @@ import FormGroup from "@/components/ui/form/FormGroup";
 import FormHeader from "@/components/ui/form/FormHeader";
 import Notebook from "@/components/ui/form/Notebook";
 import NotebookPage from "@/components/ui/form/NotebookPage";
-import { InvoicingSupplierpaymentActions as actions } from "@/generated/orm/actions/invoicing/InvoicingSupplierpayment.actions";
 import type { ModelClientConfig } from "@/lib/modules/config";
-import { formatDecimal } from "@/lib/orm/decimal";
+import { RelationDefaults, show as money } from "./invoice-parts";
 
-export default function PaymentForm({ config, id }: { config: ModelClientConfig; id?: string }) {
+type ActionReference = ComponentProps<typeof FormButton>["action"];
+export type PaymentSide = Readonly<{
+  party: "supplierId" | "customerId"; document: "pago" | "cobro"; settled: string;
+  actions: Readonly<Record<"traerPendientes" | "confirmar" | "cancelar" | "cancelarConfirmado", ActionReference>>;
+}>;
+const show = (value: unknown) => money(value, "MXN");
+
+export default function PaymentForm({ config, id, side }: { config: ModelClientConfig; id?: string; side: PaymentSide }) {
   return (
     <ModelForm config={config} id={id} density="compact">
-      <PaymentFields config={config} />
+      <PaymentFields config={config} side={side} />
     </ModelForm>
   );
 }
 
-/** A value being typed ("12.") is shown as typed until it is a complete number. */
-const show = (value: unknown) => {
-  const text = String(value ?? "").trim() || "0";
-  return /^-?\d+(?:\.\d+)?$/.test(text) ? formatDecimal(text, 2, "MXN") : text;
-};
-
 /** The browser adds the rows for guidance; the server's sum is the one that counts. */
-function Allocation() {
+function Allocation({ document }: { document: string }) {
   const [amount, rows] = useWatch({ name: ["amount", "lineIds"] }) as [string, { amount?: string }[] | undefined];
   const cents = (value: unknown) => { const text = String(value ?? "").trim(); return /^\d+(?:\.\d{1,2})?$/.test(text) ? Math.round(Number(text) * 100) : null; };
   const parts = (rows ?? []).map(row => cents(row.amount));
@@ -42,7 +43,7 @@ function Allocation() {
   return (
     <div className="ml-auto w-full max-w-xs p-2">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums">
-        <dt>Importe del pago</dt><dd className="text-right">{show(amount)}</dd>
+        <dt>Importe del {document}</dt><dd className="text-right">{show(amount)}</dd>
         <dt>Aplicado</dt><dd className="text-right">{applied === null ? "—" : show((applied / 100).toFixed(2))}</dd>
         <dt className="border-t border-base-300 pt-1 font-semibold">Por aplicar</dt>
         <dd className={`border-t border-base-300 pt-1 text-right font-semibold ${left ? "text-warning" : ""}`}>{left === null ? "—" : show((left / 100).toFixed(2))}</dd>
@@ -52,16 +53,17 @@ function Allocation() {
   );
 }
 
-function PaymentFields({ config }: { config: ModelClientConfig }) {
+function PaymentFields({ config, side: { party, document, settled, actions } }: { config: ModelClientConfig; side: PaymentSide }) {
   const [state, cancelReason] = useWatch({ name: ["state", "cancelReason"] }) as string[];
   const id = useWatch({ name: "id" });
   const draft = state === "draft", confirmed = state === "confirmed";
   const showAmounts = !config.fieldAccess?.amount?.noRead;
   return (
     <>
+      <RelationDefaults name={party} />
       <FormHeader>
         <FormButton action={actions.traerPendientes} invisible={!draft} variant="secondary" />
-        <FormButton action={actions.confirmar} invisible={!draft || !id} confirm="¿Confirmar el pago? Se descontará del saldo de cada factura y quedará fijo." />
+        <FormButton action={actions.confirmar} invisible={!draft || !id} confirm={`¿Confirmar el ${document}? Se descontará del saldo de cada factura y quedará fijo.`} />
         <FormButton action={actions.cancelar} invisible={!draft || !id} variant="secondary" />
         <FormButton action={actions.cancelarConfirmado} invisible={!confirmed} variant="secondary" />
         <FieldSelect name="state" widget="statebar" readOnly />
@@ -69,8 +71,8 @@ function PaymentFields({ config }: { config: ModelClientConfig }) {
       <div className="col-span-full min-w-0">
         <FieldText name="name" widget="header" />
       </div>
-      <FormGroup id="general" legend="Datos del pago">
-        <FieldMany2One name="supplierId" readOnly={!draft} direction="inline" />
+      <FormGroup id="general" legend={`Datos del ${document}`}>
+        <FieldMany2One name={party} readOnly={!draft} direction="inline" />
         <FieldDate name="paymentDate" type="date" readOnly={!draft} direction="inline" />
         <FieldSelect name="method" readOnly={!draft} direction="inline" />
         <FieldText name="reference" readOnly={!draft} placeholder="Folio de transferencia, número de cheque…" direction="inline" />
@@ -82,17 +84,17 @@ function PaymentFields({ config }: { config: ModelClientConfig }) {
         <FieldDate name="confirmedAt" type="datetime" readOnly invisible={state === "draft"} direction="inline" />
         <FieldText name="cancelReason" readOnly invisible={!cancelReason} direction="inline" />
       </FormGroup>
-      <Notebook id="paymentInfo" defaultPage="invoices" label="Contenido del pago">
+      <Notebook id="paymentInfo" defaultPage="invoices" label={`Contenido del ${document}`}>
         <NotebookPage name="invoices" label="Facturas">
           <FieldOne2many
             name="lineIds"
             label=""
             aria-label="Facturas"
             addLabel="Agregar factura"
-            emptyText={draft ? "Usa «Traer facturas pendientes» o agrega las facturas que se pagan." : "El pago no tiene facturas."}
+            emptyText={draft ? `Usa «Traer facturas pendientes» o agrega las facturas que se ${settled}.` : `El ${document} no tiene facturas.`}
             readOnly={!draft}
             canCreate={draft}
-            footer={showAmounts && draft ? <Allocation /> : undefined}
+            footer={showAmounts && draft ? <Allocation document={document} /> : undefined}
           >
             <FieldOne2many.Column name="invoiceId" />
             <FieldOne2many.Column name="dueDate" width="14%" readOnly />
@@ -101,7 +103,7 @@ function PaymentFields({ config }: { config: ModelClientConfig }) {
           </FieldOne2many>
         </NotebookPage>
         <NotebookPage name="notes" label="Notas" className="p-1">
-          <FormGroup id="notes" legend="Notas del pago" fullWidth>
+          <FormGroup id="notes" legend={`Notas del ${document}`} fullWidth>
             <FieldText name="notes" widget="long" label="" aria-label="Notas" readOnly={state === "cancelled"} />
           </FormGroup>
         </NotebookPage>

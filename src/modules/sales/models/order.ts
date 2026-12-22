@@ -1,7 +1,7 @@
 import "server-only";
 import { action, Fields, Model, ModelValidationError, onchange, type ActionContext, type ActionParams, type ActionRecord, type DisplayRecord, type ModelContext, type ReactionContext } from "@/lib/orm";
 import { inventoryFolioPrefix } from "@/modules/inventory/lib/folios";
-import { needsAuthorization } from "../lib/credit";
+import { authorizationMessages, needsAuthorization } from "../lib/credit";
 import { closePending, deliverOrder } from "../lib/delivering";
 import { prepareOrder, proposedTerms, validateOrder } from "../lib/orders";
 
@@ -38,6 +38,13 @@ export class Order extends Model {
   withheldTotal = Fields.Decimal({ label: "Retenciones", precision: 18, scale: 2, required: true, default: "0", min: "0" });
   total = Fields.Decimal({ label: "Total · MXN", precision: 18, scale: 2, required: true, default: "0", tracking: true });
   confirmedAt = Fields.DateTime({ label: "Confirmado el", tracking: true });
+  // Totals of the order's confirmed invoices, written by Facturación; nobody types them.
+  collectionState = Fields.Selection([
+    { label: "Por cobrar", value: "pending" }, { label: "Cobro parcial", value: "partial" }, { label: "Cobrado", value: "paid" },
+  ], { label: "Cobro", required: true, default: "pending", list: false });
+  collectedAmount = Fields.Decimal({ label: "Cobrado · MXN", precision: 18, scale: 2, required: true, default: "0", min: "0", list: false });
+  invoiceBalance = Fields.Decimal({ label: "Facturado por cobrar", precision: 18, scale: 2, required: true, default: "0", min: "0", list: false });
+  firstDueDate = Fields.Date({ label: "Vence primero", list: false });
   creditReason = Fields.Text({ label: "Motivo de la autorización", maxLength: 500, tracking: true, list: false });
   cancelReason = Fields.Text({ label: "Motivo de cancelación", maxLength: 500, tracking: true, list: false });
   closeReason = Fields.Text({ label: "Motivo del cierre", maxLength: 500, tracking: true, list: false });
@@ -64,8 +71,9 @@ export class Order extends Model {
   async confirmar(record: ActionRecord<Order>, context: ActionContext) {
     if (!["draft", "submitted"].includes(record.state)) throw new ModelValidationError("El pedido ya fue confirmado o cancelado.");
     await validateOrder(record, context);
-    if (await needsAuthorization(record, context)) {
-      throw new ModelValidationError("El pedido supera el crédito disponible del cliente.", { paymentMode: "Vende de contado o solicita la autorización de un Administrador." });
+    const reason = await needsAuthorization(record, context);
+    if (reason) {
+      throw new ModelValidationError(authorizationMessages[reason], { paymentMode: "Vende de contado o solicita la autorización de un Administrador." });
     }
     return { state: "confirmed", confirmedAt: new Date().toISOString() };
   }

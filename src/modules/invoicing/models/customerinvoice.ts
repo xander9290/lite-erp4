@@ -2,6 +2,7 @@ import "server-only";
 import { action, Fields, Model, ModelValidationError, onchange, type ActionContext, type ActionParams, type ActionRecord, type DisplayRecord, type ModelContext, type ReactionContext } from "@/lib/orm";
 import { today } from "@/modules/sales/lib/dates";
 import { confirmCustomerInvoice, deliveredLines, prepareCustomerInvoice } from "../lib/customer-invoices";
+import { updateOrderBalance } from "../lib/order-balance";
 import { isPositive } from "../lib/quantities";
 
 const operators = ["admin", "auxiliar"];
@@ -29,7 +30,7 @@ export class CustomerInvoice extends Model {
   taxTotal = Fields.Decimal({ label: "Impuestos", precision: 18, scale: 2, required: true, default: "0", min: "0" });
   withheldTotal = Fields.Decimal({ label: "Retenciones", precision: 18, scale: 2, required: true, default: "0", min: "0" });
   total = Fields.Decimal({ label: "Total · MXN", precision: 18, scale: 2, required: true, default: "0", tracking: true });
-  // Only the confirmation of the invoice and, later, of its collections change these.
+  // Only the confirmation of the invoice and of its collections change these.
   paidAmount = Fields.Decimal({ label: "Cobrado", precision: 18, scale: 2, required: true, default: "0", min: "0", tracking: true });
   balance = Fields.Decimal({ label: "Saldo", precision: 18, scale: 2, required: true, default: "0", min: "0", tracking: true });
   paymentState = Fields.Selection([
@@ -59,6 +60,10 @@ export class CustomerInvoice extends Model {
   beforeSave(values: Record<string, unknown>, context: ModelContext) {
     if (values.uuid && !uuidPattern.test(String(values.uuid))) throw new ModelValidationError("Revisa el folio fiscal.", { uuid: "Usa el formato del SAT: 8-4-4-4-12 caracteres hexadecimales." });
     return prepareCustomerInvoice(values, context);
+  }
+  /** Confirming, cancelling and each collection change what the order still owes. */
+  async afterSave(record: Record<string, unknown>, context: ModelContext) {
+    if (record.state !== "draft") await updateOrderBalance(context.tx, String(record.orderId));
   }
   beforeRemove(): never { throw new ModelValidationError("Conserva la trazabilidad: cancela la factura."); }
 

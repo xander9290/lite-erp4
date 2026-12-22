@@ -242,6 +242,49 @@ try {
   const loser = loaded(await bills.read(auxiliary, spare[both[0].ok ? 1 : 0].id));
   assert.deepEqual((await bills.acted(auxiliary, loser, "traerEntregado")).lineIds.map(row => row.quantity), ["10.000000"], "cancelling frees its quantities");
 
+  // Collections: Auxiliar confirms, Administrador cancels; credit follows what is really owed.
+  const receipts = service("invoicing.customerpayment");
+  const { customerCredit, needsAuthorization } = await import("../src/modules/sales/lib/credit");
+  const credit = () => prisma.$transaction(tx => customerCredit(tx, customer.id));
+  const orderOf = async () => loaded(await sales.read(admin, sale.id));
+  const drafts = await prisma.invoicingCustomerinvoice.findMany({ where: { orderId: sale.id, state: "draft" }, select: { id: true } });
+  assert.equal((await orderOf()).total, "601.12");
+  assert.deepEqual([(await credit()).used, (await orderOf()).invoiceBalance], ["601.12", "0.00"], "a cancelled invoice owes nothing, the order still does");
+  const open: Saved[] = [];
+  for (const { id } of drafts) open.push(await bills.acted(auxiliary, loaded(await bills.read(auxiliary, id)), "confirmar"));
+  assert.deepEqual([(await credit()).used, (await orderOf()).invoiceBalance, (await orderOf()).firstDueDate], ["601.12", "601.12", "2027-01-20"], "invoicing does not count twice");
+  const receipt = (patch: object = {}) => ({ ...defaults("invoicing.customerpayment"), companyId: a.id, customerId: customer.id, paymentDate: "2026-12-22", amount: "0", ...patch });
+  assert.equal((await receipts.save(auxiliary, receipt({ customerId: supplier.id }))).ok, false, "only from customers");
+  const partialReceipt = await receipts.acted(auxiliary, await receipts.saved(auxiliary, receipt({ amount: "101.12" })), "traerPendientes");
+  assert.deepEqual([partialReceipt.name, partialReceipt.allocatedTotal], ["CB-000001", "101.12"]);
+  assert.equal((await credit()).used, "601.12", "a draft collects nothing");
+  assert.equal((await receipts.act(reader, partialReceipt, "confirmar")).ok, false);
+  const collected = await receipts.acted(auxiliary, partialReceipt, "confirmar");
+  let state = await orderOf();
+  assert.deepEqual([(await credit()).used, state.collectedAmount, state.invoiceBalance, state.collectionState], ["500.00", "101.12", "500.00", "partial"], "each collection releases credit");
+  assert.equal((await sales.save(admin, { ...state, collectedAmount: "601.12", collectionState: "paid" })).ok, false, "nobody types what was collected");
+  const touched = loaded(await bills.read(admin, String(collected.lineIds[0].invoiceId)));
+  assert.equal((await bills.act(admin, touched, "cancelarConfirmada", { reason: "x" })).ok, false, "an invoice with collections is not cancelled");
+  // The rest twice at once: only one is confirmed.
+  const halves = [await receipts.acted(auxiliary, await receipts.saved(auxiliary, receipt()), "traerPendientes"), await receipts.acted(auxiliary, await receipts.saved(auxiliary, receipt()), "traerPendientes")];
+  assert.equal(halves[0].amount, "500.00", "without an amount, everything pending");
+  const attempts = await Promise.all(halves.map(record => receipts.act(auxiliary, record, "confirmar")));
+  assert.equal(attempts.filter(result => result.ok).length, 1, JSON.stringify(attempts));
+  state = await orderOf();
+  assert.deepEqual([(await credit()).used, state.collectionState, state.firstDueDate], ["0.00", "paid", null]);
+  // Cancelling the collection owes again; an overdue invoice needs an authorization.
+  assert.equal((await receipts.act(auxiliary, collected, "cancelarConfirmado", { reason: "x" })).ok, false, "only Administrador");
+  await receipts.acted(admin, collected, "cancelarConfirmado", { reason: "Rebotado" });
+  assert.deepEqual([(await credit()).used, (await credit()).overdue], ["101.12", false]);
+  const next = { paymentMode: "credit", customerId: customer.id, total: "1" };
+  assert.equal(await prisma.$transaction(tx => needsAuthorization(next, { tx })), null);
+  await prisma.salesOrder.update({ where: { id: sale.id }, data: { firstDueDate: new Date("2026-01-01") } });
+  assert.equal(await prisma.$transaction(tx => needsAuthorization(next, { tx })), "overdue");
+  assert.equal(await prisma.$transaction(tx => needsAuthorization({ ...next, paymentMode: "cash" }, { tx })), null, "cash is always sold");
+  const secret = await receipts.read(reader, collected.id);
+  assert.ok(secret.ok && !JSON.stringify(secret.values).includes("101.12"), "amounts never reach Consulta");
+  assert.equal((await receipts.read(at(admin, b), collected.id)).ok, false);
+
   // Stamping: one configuration per parent company, only for Administrador; the token is never stored.
   const stamping = service("invoicing.stamping");
   const config = await stamping.saved(admin, { ...defaults("invoicing.stamping"), rfc: " aaa010101aaa ", fiscalRegime: "601", zipCode: "44100" });
@@ -251,7 +294,7 @@ try {
   assert.equal((await stamping.read(at(admin, b), config.id)).ok, true, "its branches share it");
   await assert.rejects(async () => { const result = await stamping.read(auxiliary, config.id); assert.ok(result.ok); }, "Auxiliar does not open it");
 
-  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación XML, pagos, saldos y cancelaciones comprobados; facturas de cliente y configuración de timbrado, en un esquema temporal.");
+  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación XML, pagos, saldos y cancelaciones comprobados; facturas de cliente, cobros, crédito y configuración de timbrado, en un esquema temporal.");
 } finally {
   await prisma.$disconnect();
   await shared?.$disconnect();

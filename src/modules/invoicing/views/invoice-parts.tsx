@@ -16,16 +16,16 @@ export function Money({ name }: { name: string }) {
   return <span className="block text-right tabular-nums">{show(value)}</span>;
 }
 
-/** Opened from an order (`default_orderId`): runs the order's reaction once to bring branch and contact. */
-export function OrderDefaults() {
+/** Opened with a relation already chosen (`default_orderId`…): runs its reaction once to bring branch and the rest. */
+export function RelationDefaults({ name }: { name: string }) {
   const { getValues, setValue } = useFormContext();
   useEffect(() => {
     // After the form's reaction engine subscribes (parent effects run after this one).
     const timer = setTimeout(() => {
-      const [id, orderId, companyId] = getValues(["id", "orderId", "companyId"]);
-      if (!id && orderId && !companyId) setValue("orderId", orderId, { shouldDirty: true });
+      const [id, value, companyId] = getValues(["id", name, "companyId"]);
+      if (!id && value && !companyId) setValue(name, value, { shouldDirty: true });
     }, 0);
     return () => clearTimeout(timer);
-  }, [getValues, setValue]);
+  }, [getValues, setValue, name]);
   return null;
 }

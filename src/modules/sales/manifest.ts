@@ -60,7 +60,7 @@ export default defineModule({
   ],
   // Consulta follows sales without seeing prices, as in Compras and Facturación.
   fieldPolicies: [
-    { group: "read", model: "order", fields: ["subtotal", "taxTotal", "withheldTotal", "total", "paymentTerms", "paymentDays", "creditReason"], noRead: true },
+    { group: "read", model: "order", fields: ["subtotal", "taxTotal", "withheldTotal", "total", "paymentTerms", "paymentDays", "creditReason", "collectedAmount", "invoiceBalance"], noRead: true },
     { group: "read", model: "orderline", fields: ["unitPrice", "discount", "taxDetail", "subtotal", "taxAmount", "withheldAmount", "total"], noRead: true },
   ],
   rules: [

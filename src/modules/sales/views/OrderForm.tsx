@@ -280,6 +280,7 @@ function CreditStatus({ draft }: { draft: boolean }) {
   return (
     <div className="text-sm">
       <p>Crédito disponible: <strong className="tabular-nums">{money(credit.available)}</strong> de {money(credit.creditLimit)}</p>
+      {mode === "credit" && credit.overdue && <p role="status" className="text-warning">Tiene facturas vencidas: necesita autorización de un Administrador.</p>}
       {exceeded && <p role="status" className="text-warning">El pedido lo supera: necesita autorización de un Administrador.</p>}
     </div>
   );
@@ -423,6 +424,9 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
         <FieldMany2One name="companyId" readOnly direction="inline" />
         <FieldDate name="confirmedAt" type="datetime" readOnly invisible={!agreed && !cancelled} direction="inline" />
         <FieldText name="creditReason" label="Crédito autorizado" readOnly invisible={!creditReason} direction="inline" />
+        <FieldSelect name="collectionState" readOnly invisible={!partial && !delivered} direction="inline" />
+        {showPrices && <FieldDecimal name="collectedAmount" readOnly invisible={!partial && !delivered} direction="inline" />}
+        {showPrices && <FieldDecimal name="invoiceBalance" readOnly invisible={!partial && !delivered} direction="inline" />}
         <FieldText name="closeReason" readOnly invisible={!closeReason} direction="inline" />
         <FieldText name="cancelReason" readOnly invisible={!cancelled} direction="inline" />
         {showPrices && open && <CreditStatus draft={draft} />}

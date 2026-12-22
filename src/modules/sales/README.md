@@ -30,12 +30,16 @@ Depende de Company, Directorio, Productos e Inventario; no de Compras.
 
 - Contado o Crédito. Se propone Crédito si el cliente tiene términos de más de 0 días y no está suspendido.
   El pedido copia nombre y días; el descuento habitual se propone en cada línea.
-- Al confirmar se compara el total con el límite menos los pedidos a crédito confirmados del cliente **en
+- Al confirmar se compara el total con el límite menos el crédito usado del cliente **en
   todas las sucursales**; sólo se publica la suma. Usar exactamente lo disponible está permitido.
 - Si lo supera: se vende de contado o se solicita autorización; Administrador la concede con motivo.
 - Suspendido, sin términos o sin días: sólo contado. No se autoriza desde el pedido; se cambia el contacto.
-- **Límite de esta fase:** sin cobros, un pedido a crédito ocupa el límite desde que se confirma, también ya
-  entregado. Sólo lo liberan cancelarlo o, en proporción, cerrar pendientes. Con las facturas de cliente se usará el saldo real y se detendrá también por facturas vencidas.
+- **Crédito usado (2026-12-21):** lo que deben sus pedidos a crédito desde que se confirman, facturado o no, más las
+  facturas sin cobrar de sus ventas de contado. Lo liberan los cobros, cancelar el pedido y, en proporción, cerrar
+  pendientes. Los centavos de redondeo desaparecen al cobrar todas las facturas del pedido entregado.
+- **Facturas vencidas:** si el cliente tiene alguna, en cualquier sucursal, sus ventas a crédito necesitan
+  autorización de un Administrador con motivo. De contado se le sigue vendiendo.
+- «Cobro», «Cobrado», «Facturado por cobrar» y «Vence primero» los escribe Facturación; nadie los captura.
 
 ## Entregas
 
@@ -74,5 +78,5 @@ necesita al menos Consulta en Company, Directorio, Productos e Inventario.
 
 ## Pendiente
 
-Fase 3, facturas de cliente y cobros en Facturación. Después: impresión,
+Timbrado con SW sapien, en Facturación. Después: impresión,
 escaneo, dirección de entrega, opciones de pago del cliente y devoluciones desde el pedido.

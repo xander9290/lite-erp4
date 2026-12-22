@@ -65,6 +65,7 @@ model CompanyCompany {
   invoicingSupplierinvoiceCompanyIdRecords InvoicingSupplierinvoice[] @relation("InvoicingSupplierinvoice_companyId")
   invoicingSupplierpaymentCompanyIdRecords InvoicingSupplierpayment[] @relation("InvoicingSupplierpayment_companyId")
   invoicingCustomerinvoiceCompanyIdRecords InvoicingCustomerinvoice[] @relation("InvoicingCustomerinvoice_companyId")
+  invoicingCustomerpaymentCompanyIdRecords InvoicingCustomerpayment[] @relation("InvoicingCustomerpayment_companyId")
   // END lite-erp:invoicing:CompanyCompany
 }
 

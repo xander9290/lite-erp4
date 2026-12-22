@@ -16,7 +16,7 @@ import NotebookPage from "@/components/ui/form/NotebookPage";
 import { InvoicingSupplierinvoiceActions as actions } from "@/generated/orm/actions/invoicing/InvoicingSupplierinvoice.actions";
 import type { ModelClientConfig } from "@/lib/modules/config";
 import { quantityCell } from "@/modules/product/components/FieldQuantity";
-import { Money, OrderDefaults, show } from "./invoice-parts";
+import { Money, RelationDefaults, show } from "./invoice-parts";
 import InvoiceXml from "./InvoiceXml";
 
 export default function InvoiceForm({ config, id }: { config: ModelClientConfig; id?: string }) {
@@ -50,7 +50,7 @@ function InvoiceFields({ config }: { config: ModelClientConfig }) {
   const showAmounts = !config.fieldAccess?.total?.noRead;
   return (
     <>
-      <OrderDefaults />
+      <RelationDefaults name="orderId" />
       <FormHeader>
         <FormButton action={actions.traerRecibido} invisible={!draft} variant="secondary" />
         <FormButton action={actions.confirmar} invisible={!draft || !id} confirm="¿Confirmar la factura? Sus productos e importes quedarán fijos y se calculará el vencimiento." />

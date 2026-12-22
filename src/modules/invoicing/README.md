@@ -115,7 +115,7 @@ reglas de la fase 1. El archivo no se conserva.
 
 **Estado:** confirmado por el usuario en desarrollo Mac («listo, funciona», en general); migración
 `20261222041914_invoicing_customer_invoices`. No asumir otras bases.
-Es el bloque 1 de la fase 3 de Ventas. El bloque 2 son los cobros.
+Es el bloque 1 de la fase 3 de Ventas. El bloque 2 son los [cobros](#cobros-de-clientes-2026-12-21).
 
 - **Desde el pedido.** Entregado parcial o Entregado muestra la pestaña **Facturas** con **Crear factura**.
   **Traer lo entregado** agrega lo entregado y no facturado, en UdM. La suma de facturas no canceladas
@@ -126,8 +126,24 @@ Es el bloque 1 de la fase 3 de Ventas. El bloque 2 son los cobros.
   es el total. Después sólo se editan las notas y el folio fiscal (UUID), único entre vigentes.
 - **Cancelar confirmada:** sólo Administrador, con motivo y sin cobros. Libera las cantidades y deja saldo cero.
 - **Cuentas por cobrar:** confirmadas no cobradas. Consulta no ve importes. Sólo la sucursal activa.
-- **Crédito:** sin cambios todavía. El pedido a crédito ocupa el límite hasta que existan los cobros.
 - **Límite:** una devolución registrada en Inventario no reduce lo facturable; hacen falta notas de crédito.
+
+## Cobros de clientes (2026-12-21)
+
+**Estado:** confirmado por el usuario en desarrollo Mac («listo, funciona», en general); migración
+`20261222044639_invoicing_customer_payments`. No asumir otras bases.
+
+- **Cobro (CB-):** cliente, fecha, forma de pago, referencia e importe, aplicado a una o varias facturas
+  confirmadas del cliente en la sucursal activa. «Registrar cobro» en la factura abre uno con el cliente elegido.
+- **Mismas reglas que los pagos a proveedores,** en un solo código (`lib/payments.ts`, `views/PaymentForm.tsx`):
+  «Traer facturas pendientes» reparte el importe de la que vence antes a la que vence después; nunca más que el
+  saldo; lo aplicado debe ser igual al importe. Sin anticipos ni saldos a favor.
+- **Confirmar:** Auxiliar o Administrador. **Cancelar confirmado:** sólo Administrador, con motivo; devuelve el saldo.
+- **Saldo del pedido.** Al confirmar o cancelar una factura, y con cada cobro, Facturación recalcula en el pedido lo
+  cobrado, lo facturado por cobrar, el primer vencimiento y si ya se cobró todo. Ventas ofrece
+  `sales/lib/collections.ts` para recibirlo y no conoce las facturas. Con eso mide el
+  [crédito](../sales/README.md).
+- Consulta ve los cobros sin importes. No se eliminan: se cancelan.
 
 ## Timbrado con SW sapien (2026-12-21)
 
@@ -148,5 +164,5 @@ Es el bloque 1 de la fase 3 de Ventas. El bloque 2 son los cobros.
 ### Pruebas
 
 `npm run test:invoicing:integration` usa un esquema temporal propio y lo borra al
-terminar. Cubre facturas de proveedor y de cliente, lectura del XML, pagos y la configuración de
+terminar. Cubre facturas de proveedor y de cliente, lectura del XML, pagos, cobros, crédito y la configuración de
 timbrado. `npm run test:invoicing` prueba el lector del CFDI y la conexión con SW sapien, sin base de datos ni red.

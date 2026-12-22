@@ -17,3 +17,10 @@ export const closedAmount = (lines: readonly Readonly<{ total: string; baseQuant
   const ordered = quantityUnits(line.baseQuantity);
   return ordered > 0n ? sum + cents(line.total) * quantityUnits(line.closedQuantity) / ordered : sum;
 }, 0n));
+
+type OrderDebt = Readonly<{ credit: boolean; total: string; collected: string; invoiceBalance: string; closed: Parameters<typeof closedAmount>[0] }>;
+/** A credit order owes all it agreed; a cash order, only its unpaid invoices. Rounding never makes an order negative. */
+export const creditUsed = (orders: readonly OrderDebt[]) => text(orders.reduce((sum, order) => {
+  const owed = order.credit ? cents(order.total) - cents(closedAmount(order.closed)) - cents(order.collected) : cents(order.invoiceBalance);
+  return sum + (owed > 0n ? owed : 0n);
+}, 0n));

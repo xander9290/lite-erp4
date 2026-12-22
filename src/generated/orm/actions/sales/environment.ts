@@ -21,12 +21,16 @@ declare module "@/lib/orm/environment" {
       attendedById: string | null;
       cancelReason: string | null;
       closeReason: string | null;
+      collectedAmount: string;
+      collectionState: "pending" | "partial" | "paid";
       companyId: string;
       confirmedAt: string | null;
       creditReason: string | null;
       customerId: string;
       customerReference: string | null;
       expectedDate: string | null;
+      firstDueDate: string | null;
+      invoiceBalance: string;
       name: string;
       notes: string | null;
       paymentDays: number | null;

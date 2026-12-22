@@ -106,6 +106,8 @@ model User {
   invoicingSupplierpaymentlineCreatedRecords InvoicingSupplierpaymentline[] @relation("InvoicingSupplierpaymentline_createBy")
   invoicingCustomerinvoiceCreatedRecords InvoicingCustomerinvoice[] @relation("InvoicingCustomerinvoice_createBy")
   invoicingCustomerinvoicelineCreatedRecords InvoicingCustomerinvoiceline[] @relation("InvoicingCustomerinvoiceline_createBy")
+  invoicingCustomerpaymentCreatedRecords InvoicingCustomerpayment[] @relation("InvoicingCustomerpayment_createBy")
+  invoicingCustomerpaymentlineCreatedRecords InvoicingCustomerpaymentline[] @relation("InvoicingCustomerpaymentline_createBy")
   invoicingStampingCreatedRecords InvoicingStamping[] @relation("InvoicingStamping_createBy")
   // END lite-erp:invoicing:User
 }

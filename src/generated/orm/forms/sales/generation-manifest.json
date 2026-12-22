@@ -2,7 +2,7 @@
   "generator": "lite-erp-orm-v1",
   "module": "forms-sales",
   "files": {
-    "SalesOrder.form.ts": "9930d8410e2197424407b64efd7d7a05921fa9c11950296860c22a4ca448b39f",
+    "SalesOrder.form.ts": "666dedc31ff5f73fc844c53f6a4e3cd0ba05378489d61fb1fcb1b0e24bbb43c5",
     "SalesOrderline.form.ts": "22df41f90423dbd8fa6896d1aef4f99b63d9bc4fa434b0e787f528ffb00eb166",
     "SalesDelivery.form.ts": "7731cab44973ac97e2b9f850703a84a9dd93a3ecf6cfbdca84fa3a51e5e4ba2e",
     "SalesPricelist.form.ts": "23291c403e9aadbaf683ae98f5b641411b65ffaff4a505042176ce2d4aa10688",

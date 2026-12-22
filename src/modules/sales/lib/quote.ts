@@ -32,8 +32,8 @@ export async function quoteLine(tx: Prisma.TransactionClient, actor: ModelActor,
 export async function creditSummary(tx: Prisma.TransactionClient, actor: ModelActor, customerId: string, orderId: string | null) {
   const { authorizeModel } = await import("@/lib/access/engine");
   await authorizeModel(tx, actor, "sales.order", "create");
-  const { creditLimit, used, available, suspended, paymentDays } = await customerCredit(tx, customerId, orderId ?? undefined);
-  return { creditLimit, used, available, suspended, hasCredit: paymentDays > 0 };
+  const { creditLimit, used, available, suspended, paymentDays, overdue } = await customerCredit(tx, customerId, orderId ?? undefined);
+  return { creditLimit, used, available, suspended, overdue, hasCredit: paymentDays > 0 };
 }
 
 /**

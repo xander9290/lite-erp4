@@ -1,6 +1,6 @@
 import "server-only";
 import { action, Fields, Model, ModelValidationError, type ActionContext, type ActionParams, type ActionRecord, type DisplayRecord, type ModelContext, onchange, type ReactionContext } from "@/lib/orm";
-import { cancelConfirmedPayment, confirmPayment, pendingInvoices, preparePayment } from "../lib/payments";
+import { supplierPayments } from "../lib/payments";
 
 const operators = ["admin", "auxiliar"];
 const reasonParams = { reason: Fields.Text({ label: "Motivo", required: true, maxLength: 500 }) };
@@ -39,14 +39,14 @@ export class SupplierPayment extends Model {
     return { ...values, reference: typeof values.reference === "string" ? values.reference.trim() || null : values.reference };
   }
 
-  beforeSave(values: Record<string, unknown>, context: ModelContext) { return preparePayment(values, context); }
+  beforeSave(values: Record<string, unknown>, context: ModelContext) { return supplierPayments.prepare(values, context); }
   beforeRemove(): never { throw new ModelValidationError("Conserva la trazabilidad: cancela el pago."); }
 
   @action({ label: "Traer facturas pendientes", groups: operators })
-  traerPendientes(record: ActionRecord<SupplierPayment>, context: ActionContext) { return pendingInvoices(record, context); }
+  traerPendientes(record: ActionRecord<SupplierPayment>, context: ActionContext) { return supplierPayments.pending(record, context); }
 
   @action({ label: "Confirmar", groups: ["admin"] })
-  confirmar(record: ActionRecord<SupplierPayment>, context: ActionContext) { return confirmPayment(record, context); }
+  confirmar(record: ActionRecord<SupplierPayment>, context: ActionContext) { return supplierPayments.confirm(record, context); }
 
   @action({ label: "Cancelar", groups: operators, params: reasonParams })
   cancelar(record: ActionRecord<SupplierPayment>, params: ActionParams<typeof reasonParams>) {
@@ -56,6 +56,6 @@ export class SupplierPayment extends Model {
 
   @action({ label: "Cancelar pago confirmado", groups: ["admin"], params: reasonParams })
   cancelarConfirmado(record: ActionRecord<SupplierPayment>, params: ActionParams<typeof reasonParams>, context: ActionContext) {
-    return cancelConfirmedPayment(record, context, params.reason);
+    return supplierPayments.cancelConfirmed(record, context, params.reason);
   }
 }

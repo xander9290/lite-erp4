@@ -114,12 +114,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   suspendido sólo compra de contado, sin autorización posible desde el pedido. Precio de
   venta por producto y matriz, sólo propone. No reserva stock; cada entrega (fase 2, 2026-12-21) crea un INV
   confirmado al AVCO, desde ubicaciones internas; pendiente sólo en el pedido, sin entregar de más; Administrador
-  cierra pendientes; lo entregado a crédito ocupa el límite hasta tener cobros. Ajustes (2026-12-21): catálogo de
+  cierra pendientes; el crédito usado es lo pedido a crédito menos lo cobrado
+  más facturas de contado sin cobrar; facturas vencidas exigen autorización de Administrador (2026-12-21). Ajustes (2026-12-21): catálogo de
   precios de venta (Público, Mayoreo; en pantalla nunca «lista de precios») compartido con uno predeterminado; precio fijo por unidad, lista y cantidad mínima, capturado en
   una tabla del producto; lista por cliente en el contacto, aportada por Ventas, que propone sin obligar; vigencia hoy + días del cliente; agente copiado del
   Vendedor del cliente y atendido por quien crea; almacén de salida con tipo Entrega; el renglón consulta
-  existencia de otros almacenes de la matriz (excepción aprobada: sólo sucursal, almacén y cantidad). Facturas/cobros
-  de cliente (fase 3) pendientes.
+  existencia de otros almacenes de la matriz (excepción aprobada: sólo sucursal, almacén y cantidad). Facturas y cobros
+  de cliente (fase 3) viven en Facturación; Ventas sólo recibe totales por `recordCollections`.
   [Contrato](src/modules/sales/README.md); activación en continuidad.
 
 - Facturación (2026-12-20): módulo `invoicing` aparte, dependiente de Compras y Ventas;
@@ -132,8 +133,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   sólo cambia por ellos; factura con pagos no se cancela. Fase 3 (2026-12-20): XML opcional sólo
   propone datos (sin guardar ni conservar archivo), rechaza tipo ≠ I, moneda ≠ MXN y emisor ajeno; no
   valida firma/SAT. Facturas de cliente FC- (2026-12-21): desde el pedido, sólo lo
-  entregado y a los precios del pedido; Auxiliar confirma, Administrador cancela; cobros y crédito por saldo
-  pendientes (bloque 2), con vencidos sujetos a autorización. PAC elegido por el usuario: SW sapien; configuración por
+  entregado y a los precios del pedido; Auxiliar confirma, Administrador cancela. Cobros CB- con las
+  mismas reglas de los pagos, sin anticipos; Auxiliar confirma, Administrador cancela. PAC elegido por el usuario: SW sapien; configuración por
   matriz y token sólo en variables del servidor, nunca en base ni pantalla; aún no timbra. Sin notas de crédito ni asientos. Extensiones sólo de
   presentación admitidas. [Contrato](src/modules/invoicing/README.md); activación en continuidad.
 

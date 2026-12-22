@@ -10,6 +10,8 @@ type Values = Readonly<Record<string, unknown>>;
 const changed = (a: unknown, b: unknown) => String(a ?? "") !== String(b ?? "");
 /** State, dates and reasons belong to the actions; nobody types them. */
 const actionFields = ["confirmedAt", "creditReason", "cancelReason", "closeReason"];
+/** Written by Facturación through `recordCollections`. */
+const collectionDefaults: Readonly<Record<string, unknown>> = { collectionState: "pending", collectedAmount: "0", invoiceBalance: "0", firstDueDate: null };
 const openStates = ["submitted", "confirmed", "partial"] as const;
 const agreedStates = ["confirmed", "partial", "delivered"];
 /** What may still change after the sale is agreed. */
@@ -72,6 +74,8 @@ export async function prepareOrder(values: Record<string, unknown>, context: Mod
   // The patch of an authorized action was built by the server from the saved document.
   if (context.action) return values;
   const previous = context.previous as Values | null;
+  if (!previous) values = { ...values, ...collectionDefaults };
+  else if (Object.keys(collectionDefaults).some(field => changed(values[field], previous[field]))) throw new ModelValidationError("Lo cobrado del pedido cambia sólo con sus facturas y cobros.");
   if (changed(values.state, previous?.state ?? "draft") || actionFields.some(field => changed(values[field], previous?.[field]))) {
     throw new ModelValidationError("El estado del pedido cambia sólo con sus acciones.");
   }

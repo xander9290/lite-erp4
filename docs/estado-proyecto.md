@@ -9,8 +9,8 @@ Este archivo contiene sólo el estado vigente y el punto de retoma. El
 y las verificaciones anteriores; consultarlo sólo cuando la tarea lo requiera.
 
 **Punto de retoma (2026-12-21):** Compras (cuatro fases), Facturación de proveedor (tres
-fases) y Ventas fases 1 (con sus dos ajustes), 2 y 3 bloque 1, confirmadas por el usuario en desarrollo
-Mac. Sigue el bloque 2 de la fase 3, cobros; el push queda a cargo del usuario. Pendientes, en orden:
+fases) y Ventas fases 1 (con sus dos ajustes), 2 y 3, confirmadas por el usuario en desarrollo
+Mac. Sigue el timbrado con SW sapien; el push queda a cargo del usuario. Pendientes, en orden:
 
 1. **Ventas, en curso.** El usuario aprobó el plan el 2026-12-21. **Fase 1 en código:**
    cotización/pedido, precios de venta y control de crédito, en el módulo nuevo `sales`; el
@@ -35,8 +35,11 @@ Mac. Sigue el bloque 2 de la fase 3, cobros; el push queda a cargo del usuario. 
    configuración de SW sapien con prueba de conexión (no timbra). Migración
    `20261222041914_invoicing_customer_invoices`. El agente comprobó tipos y lint. **Sin resultado informado:**
    `test:invoicing`, `test:invoicing:integration` y la prueba de conexión con un token real de SW. [Contrato](../src/modules/invoicing/README.md#facturas-de-cliente-2026-12-21).
-   Sigue: **bloque 2**, cobros; el crédito usado será saldo de facturas más lo pedido a crédito sin facturar, y un
-   cliente con facturas vencidas necesitará autorización. Después, timbrado con SW sapien. Descuentos por precio de venta, después y opcionales.
+   **Bloque 2, cobros (2026-12-21), confirmado por el usuario de forma general («funciona»):** cobros CB-, crédito por lo que se debe y autorización
+   por facturas vencidas. Pagos a proveedores comparte ahora su código. Migración
+   `20261222044639_invoicing_customer_payments` (llena el saldo de pedidos ya facturados). El agente comprobó tipos y
+   lint. **Sin resultado informado:** pruebas unitarias y de integración de Ventas y Facturación.
+   Sigue: timbrado con SW sapien. Descuentos por precio de venta, después y opcionales.
 2. **Datos fiscales:** los del emisor se capturan por matriz en Timbrado; faltan los del cliente (régimen, uso de
    CFDI), necesarios para timbrar. Con el `vat` existente ya podría comprobarse el
    receptor del XML de proveedor (hoy no se comprueba).
@@ -44,7 +47,7 @@ Mac. Sigue el bloque 2 de la fase 3, cobros; el push queda a cargo del usuario. 
    ([detalle](ideas/condiciones-comerciales.md#pendiente-retirar-datos-sin-uso)).
 4. **Windows:** aplicar allá `20261219210000_purchase_receiving`,
    `20261220215110_sync_invoicing`, `20261220230000_invoicing_supplier_payments` y las cuatro de
-   Ventas y `20261222041914_invoicing_customer_invoices` con `orm:sync` (a cargo del usuario; no asumir su estado).
+   Ventas y `20261222041914_invoicing_customer_invoices`, `20261222044639_invoicing_customer_payments` con `orm:sync` (a cargo del usuario; no asumir su estado).
 
 Diferido en Facturación: notas de crédito, anticipos y saldos a favor, descuento por pronto
 pago de las opciones de la orden, conciliación bancaria, conservar el XML, validar firma/SAT,

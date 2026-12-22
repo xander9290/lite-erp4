@@ -15,6 +15,13 @@ enum SalesOrderPaymentModeEnum {
   @@map("sales_order_payment_mode")
 }
 
+enum SalesOrderCollectionStateEnum {
+  pending
+  partial
+  paid
+  @@map("sales_order_collection_state")
+}
+
 model SalesOrder {
   id String @id @default(cuid())
   name String @unique
@@ -42,6 +49,10 @@ model SalesOrder {
   withheldTotal Decimal @default("0.00") @map("withheld_total") @db.Decimal(18, 2)
   total Decimal @default("0.00") @db.Decimal(18, 2)
   confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  collectionState SalesOrderCollectionStateEnum @default(pending) @map("collection_state")
+  collectedAmount Decimal @default("0.00") @map("collected_amount") @db.Decimal(18, 2)
+  invoiceBalance Decimal @default("0.00") @map("invoice_balance") @db.Decimal(18, 2)
+  firstDueDate DateTime? @map("first_due_date") @db.Date
   creditReason String? @map("credit_reason") @db.VarChar(500)
   cancelReason String? @map("cancel_reason") @db.VarChar(500)
   closeReason String? @map("close_reason") @db.VarChar(500)
