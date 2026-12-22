@@ -139,6 +139,7 @@ model DirectoryPartner {
 
   // BEGIN lite-erp:sales:DirectoryPartner
   salesOrderCustomerIdRecords SalesOrder[] @relation("SalesOrder_customerId")
+  salesDirectoryPartnerRecordIdRecords SalesDirectoryPartner? @relation("SalesDirectoryPartner_recordId")
   // END lite-erp:sales:DirectoryPartner
 }
 

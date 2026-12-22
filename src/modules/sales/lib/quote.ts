@@ -5,11 +5,10 @@ import { AccessError } from "@/lib/auth/policy";
 import { actorCompany } from "@/lib/company/context";
 import { customerConditions } from "@/modules/directory/lib/commercial-terms";
 import { customerCredit } from "./credit";
-import { priceLists } from "./prices";
 import { productTerms } from "./terms";
 
 export type QuoteRequest = { customerId: string | null; productId: string; packagingId: string | null };
-export type LineQuote = { uomId: string; packagingQuantity: string; taxDetail: string; unitPrice: string | null; discount: string };
+export type LineQuote = { uomId: string; packagingQuantity: string; taxDetail: string; discount: string };
 
 /** Values proposed when a product or packaging is chosen. Reads with the actor's own permissions; saving recalculates. */
 export async function quoteLine(tx: Prisma.TransactionClient, actor: ModelActor, { customerId, productId, packagingId }: QuoteRequest): Promise<LineQuote> {
@@ -23,10 +22,8 @@ export async function quoteLine(tx: Prisma.TransactionClient, actor: ModelActor,
     ProductPackaging: reader("product.packaging"), ProductTax: reader("product.tax"),
   } as unknown as ModelContext["env"];
   const terms = await productTerms(productId, packagingId, { env, tx });
-  const [prices] = await priceLists(tx, actor, [{ productId, packagingId }]);
   return {
     uomId: terms.product.uomId, packagingQuantity: terms.packagingQuantity, taxDetail: JSON.stringify(terms.taxes),
-    unitPrice: prices[0]?.price ?? null,
     discount: customerId ? (await customerConditions(tx, customerId)).discount : "0.00",
   };
 }

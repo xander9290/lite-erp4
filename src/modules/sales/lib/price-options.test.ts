@@ -1,17 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { priceOptions } from "./price-options";
+import { priceChoices, type PriceRow } from "./price-options";
 
-const unit = (name: string, price: string, isDefault = false) => ({ name, price, isDefault, packagingId: null });
-const rows = [unit("Mayoreo", "90"), unit("Público", "100", true), { name: "público", price: "1100", isDefault: true, packagingId: "box" }, { name: "Otro", price: "5", isDefault: true, packagingId: "bag" }];
+const row = (name: string, minQuantity: string, price: string): PriceRow => ({ pricelistId: name, name, isDefault: name === "Público", minQuantity, price });
+const rows = [row("Mayoreo", "50", "80"), row("Público", "1", "100"), row("Mayoreo", "10", "90")];
+const proposal = (list: string | null, quantity: string, contents = "1") => priceChoices(rows, list, quantity, contents)?.proposal;
 
-test("unit prices: the default goes first", () => {
-  assert.deepEqual(priceOptions(rows, null, "1").map(option => [option.name, option.price, option.isDefault]), [["Público", "100", true], ["Mayoreo", "90", false]]);
+test("the customer's list is proposed by quantity; below its minimum, the default one", () => {
+  assert.equal(proposal(null, "100"), "100.000000");
+  assert.equal(proposal("Mayoreo", "9"), "100.000000");
+  assert.equal(proposal("Mayoreo", "10"), "90.000000");
+  assert.equal(proposal("Mayoreo", "50.0"), "80.000000");
+  assert.equal(proposal("Otra", "1"), "100.000000");
 });
-test("a packaging uses its own price and completes the missing names from the unit", () => {
-  assert.deepEqual(priceOptions(rows, "box", "12").map(option => [option.name, option.price, option.isDefault, option.calculated]), [["público", "1100", true, false], ["Mayoreo", "1080.000000", false, true]]);
+test("a packaging counts its units and multiplies the unit price", () => {
+  assert.equal(proposal("Mayoreo", "1", "12"), "1080.000000");
 });
-test("without a default the first name is proposed; without prices, nothing", () => {
-  assert.equal(priceOptions([unit("B", "2"), unit("A", "1")], null, "1").find(option => option.isDefault)?.name, "A");
-  assert.deepEqual(priceOptions([], null, "1"), []);
+test("every list is offered, also the ones not reached yet", () => {
+  assert.deepEqual(priceChoices(rows, null, "1", "1")?.choices, [
+    { pricelistId: "Público", name: "Público", from: "1", price: "100.000000" }, { pricelistId: "Mayoreo", name: "Mayoreo", from: "10", price: null },
+  ]);
+});
+test("nothing is proposed without a price or with an incomplete quantity", () => {
+  assert.equal(priceChoices([rows[0]], null, "100", "1")?.proposal, null);
+  for (const quantity of ["", "0", "x"]) assert.equal(priceChoices(rows, null, quantity, "1"), null);
 });

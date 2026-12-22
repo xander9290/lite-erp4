@@ -112,8 +112,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   autoriza crédito excedido y cancela confirmados; Consulta sin precios. Contado o crédito:
   el límite cuenta pedidos a crédito confirmados del cliente en todas las sucursales;
   suspendido sólo compra de contado, sin autorización posible desde el pedido. Precio de
-  venta por producto/empaque y matriz, sólo propone. No reserva ni mueve stock. Ajustes (2026-12-21): precios con
-  nombre y un predeterminado, capturados en el producto; vigencia hoy + días del cliente; agente copiado del
+  venta por producto y matriz, sólo propone. No reserva ni mueve stock. Ajustes (2026-12-21): catálogo de
+  precios de venta (Público, Mayoreo; en pantalla nunca «lista de precios») compartido con uno predeterminado; precio fijo por unidad, lista y cantidad mínima, capturado en
+  una tabla del producto; lista por cliente en el contacto, aportada por Ventas, que propone sin obligar; vigencia hoy + días del cliente; agente copiado del
   Vendedor del cliente y atendido por quien crea; almacén de salida con tipo Entrega; el renglón consulta
   existencia de otros almacenes de la matriz (excepción aprobada: sólo sucursal, almacén y cantidad). Entregas
   (fase 2) y facturas/cobros de cliente (fase 3) pendientes.

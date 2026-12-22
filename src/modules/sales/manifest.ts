@@ -4,6 +4,7 @@ import { Order } from "./models/order";
 import { OrderLine } from "./models/orderline";
 import { SalesPartner } from "./models/partner-guard";
 import { SalesProduct } from "./models/product-guard";
+import { PriceList } from "./models/pricelist";
 import { SalePrice } from "./models/saleprice";
 
 const orderForm = () => import("./views/OrderForm"), orderList = () => import("./views/OrderList");
@@ -28,24 +29,25 @@ export default defineModule({
       },
     },
     orderline: OrderLine,
+    pricelist: PriceList,
     saleprice: {
       model: SalePrice,
-      list: { fields: ["productId", "packagingId", "name", "price", "isDefault", "active"] },
+      list: { fields: ["productId", "pricelistId", "minQuantity", "price", "active"] },
       views: { form: () => import("./views/SalePriceForm") },
     },
   },
   extends: {
     // Its prices are captured in the product itself, in the page «Venta».
     "product.product": { model: SalesProduct, insertions: { form: () => import("./views/ProductPrices") } },
-    "directory.partner": SalesPartner,
+    "directory.partner": { model: SalesPartner, insertions: { form: () => import("./views/PartnerPriceList"), modal: () => import("./views/PartnerPriceListModal") } },
   },
   groups: { admin: "Administrador", auxiliar: "Auxiliar", read: "Consulta" },
   access: [
     { group: "admin", models: ["order"], perms: "cru" },
     { group: "auxiliar", models: ["order"], perms: "cru" },
-    { group: "admin", models: ["orderline", "saleprice"], perms: "crud" },
+    { group: "admin", models: ["orderline", "saleprice", "pricelist"], perms: "crud" },
     { group: "auxiliar", models: ["orderline"], perms: "crud" },
-    { group: "auxiliar", models: ["saleprice"], perms: "r" },
+    { group: "auxiliar", models: ["saleprice", "pricelist"], perms: "r" },
     { group: "read", models: ["order", "orderline"], perms: "r" },
   ],
   // Consulta follows sales without seeing prices, as in Compras and Facturación.
@@ -62,6 +64,7 @@ export default defineModule({
       "Pedidos de venta": { model: "order", screen: "orders" },
       Cotizaciones: { model: "order", screen: "quotes" },
     },
-    Configuración: { "Precios de venta": "saleprice" },
+    // The amounts (saleprice) are captured in each product, so they have no menu of their own.
+    Configuración: { "Precios de venta": "pricelist" },
   },
 });

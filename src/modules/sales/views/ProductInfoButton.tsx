@@ -7,17 +7,17 @@ import { formatDecimal } from "@/lib/orm/decimal";
 import { QuantityText } from "@/modules/product/components/FieldQuantity";
 import { saleProductInfo } from "../order-actions";
 
-type Request = { warehouseId: string; productId: string; packagingId: string | null };
+type Request = { warehouseId: string; productId: string };
 type Data = Awaited<ReturnType<typeof saleProductInfo>>;
 
 function InfoDialog({ request, showPrices, onClose }: { request: Request; showPrices: boolean; onClose: () => void }) {
-  const { warehouseId, productId, packagingId } = request;
+  const { warehouseId, productId } = request;
   const [loaded, setLoaded] = useState<{ data: Data } | null>(null);
   useEffect(() => {
     let current = true;
-    void saleProductInfo({ warehouseId, productId, packagingId }).catch(() => null).then(data => { if (current) setLoaded({ data }); });
+    void saleProductInfo({ warehouseId, productId }).catch(() => null).then(data => { if (current) setLoaded({ data }); });
     return () => { current = false; };
-  }, [warehouseId, productId, packagingId]);
+  }, [warehouseId, productId]);
   const data = loaded?.data;
   return (
     <Modal open title={data?.product ?? "Información del producto"} size="lg" onClose={onClose}
@@ -40,12 +40,12 @@ function InfoDialog({ request, showPrices, onClose }: { request: Request; showPr
           </section>
           {showPrices && data.prices && (
             <section>
-              <h3 className="mb-1 font-semibold">Precios de venta · MXN sin impuestos</h3>
+              <h3 className="mb-1 font-semibold">Precios de venta · MXN por unidad, sin impuestos</h3>
               {data.prices.length ? (
                 <dl className="grid max-w-sm grid-cols-2 gap-x-4 gap-y-1 tabular-nums">
                   {data.prices.map(price => (
-                    <div key={price.name} className="contents">
-                      <dt>{price.name}{price.isDefault && <span className="text-base-content/70"> · predeterminado</span>}</dt>
+                    <div key={`${price.pricelistId}:${price.minQuantity}`} className="contents">
+                      <dt>{price.name} <span className="text-base-content/70">desde <QuantityText value={price.minQuantity} uomId={data.uomId} /></span></dt>
                       <dd className="text-right">{formatDecimal(price.price, 2)}</dd>
                     </div>
                   ))}

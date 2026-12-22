@@ -8,9 +8,9 @@ Este archivo contiene sólo el estado vigente y el punto de retoma. El
 [historial separado](estado-proyecto-historial/README.md) conserva los detalles
 y las verificaciones anteriores; consultarlo sólo cuando la tarea lo requiera.
 
-**Punto de retoma (2026-12-20):** Compras (cuatro fases) y Facturación de proveedor (tres
-fases) confirmadas por el usuario y enviadas con push. Ventas fase 1 tiene commit local en la
-rama `development`; el push queda a cargo del usuario. Pendientes, en orden:
+**Punto de retoma (2026-12-21):** Compras (cuatro fases), Facturación de proveedor (tres
+fases) y Ventas fase 1 con sus dos ajustes, confirmadas por el usuario en desarrollo Mac. Sigue
+Ventas fase 2; el push queda a cargo del usuario. Pendientes, en orden:
 
 1. **Ventas, en curso.** El usuario aprobó el plan el 2026-12-21. **Fase 1 en código:**
    cotización/pedido, precios de venta y control de crédito, en el módulo nuevo `sales`; el
@@ -18,20 +18,24 @@ rama `development`; el push queda a cargo del usuario. Pendientes, en orden:
    día: precios con nombre capturados en el producto y elegidos en la línea, vigencia por
    términos del cliente, agente, atendido por, almacén de salida según tipos de clase Entrega
    y modal de existencias/precios. El usuario confirmó de forma general en desarrollo Mac que
-   funciona («funciona bien») y `test:sales` pasó antes de los ajustes. **Sin resultado
-   informado:** `test:sales:integration`, `test:purchase` y TypeScript; el agente no los
-   ejecutó. Migraciones: `20261222015125_sync_sales` y `20261222020955_sales_named_prices`.
+   funciona («funciona bien») y `test:sales` pasó antes de los ajustes. Migraciones:
+   `20261222015125_sync_sales` y `20261222020955_sales_named_prices`.
    [Contrato](../src/modules/sales/README.md).
+   **Segundo ajuste (2026-12-21):** precios de venta con nombre (`pricelist`), precio fijo por
+   cantidad mínima en una tabla del producto, precio de venta asignado al cliente y visible en el
+   pedido. Migración `20261222023857_sales_price_lists`. El usuario confirmó en el navegador que
+   funciona; el agente comprobó TypeScript y lint. **Sin resultado informado:** `test:sales` tras
+   los ajustes, `test:sales:integration` y `test:purchase`; el agente no los ejecutó.
    Siguen: (2) entrega desde el pedido mediante Inventario, con lo pendiente en el pedido;
    (3) facturas de cliente y cobros en Facturación, que sustituirán los pedidos confirmados
-   como medida del crédito usado. Listas de precios, después y opcionales.
+   como medida del crédito usado. Descuentos por precio de venta, después y opcionales.
 2. **Datos fiscales de la sucursal:** el modelo Company ya tiene `vat`; faltan razón social y
    régimen, para las facturas de cliente. Con el `vat` existente ya podría comprobarse el
    receptor del XML de proveedor (hoy no se comprueba). Se necesita para la fase 3 de Ventas.
-3. **Retirar tablas y columnas sin uso** de Compras/condiciones, con aprobación SQL aparte
+3. **Retirar tablas y columnas sin uso** de Compras/condiciones y de precios de venta, con aprobación SQL aparte
    ([detalle](ideas/condiciones-comerciales.md#pendiente-retirar-datos-sin-uso)).
 4. **Windows:** aplicar allá `20261219210000_purchase_receiving`,
-   `20261220215110_sync_invoicing`, `20261220230000_invoicing_supplier_payments` y las dos de
+   `20261220215110_sync_invoicing`, `20261220230000_invoicing_supplier_payments` y las tres de
    Ventas con `orm:sync` (a cargo del usuario; no asumir su estado).
 
 Diferido en Facturación: notas de crédito, anticipos y saldos a favor, descuento por pronto

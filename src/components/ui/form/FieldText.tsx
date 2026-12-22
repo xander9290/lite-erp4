@@ -20,7 +20,7 @@ export type FieldTextProps<TFieldValues extends FieldValues = FieldValues> = Edi
 
 export default function FieldText<TFieldValues extends FieldValues = FieldValues>(props: FieldTextProps<TFieldValues>) {
   const { invisible, ...controlProps } = props;
-  return <FieldVisibility name={props.name} invisible={invisible} anchor={props.widget !== "header"}>
+  return <FieldVisibility name={props.name} invisible={invisible} anchor={props.mode === "display" || props.widget !== "header"}>
     {controlProps.mode === "display" ? <ReadFieldValue {...controlProps} kind="text" /> : <EditableText {...controlProps} />}
   </FieldVisibility>;
 }

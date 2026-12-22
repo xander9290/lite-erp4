@@ -31,7 +31,7 @@ try {
   await database.query(sql);
   const { modelService, withActor, getModuleModel } = await import("../src/lib/modules/registry");
   const { creditSummary, quoteLine, warehouseAvailability } = await import("../src/modules/sales/lib/quote");
-  const { priceLists } = await import("../src/modules/sales/lib/prices"), { orderDefaults, productInfo } = await import("../src/modules/sales/lib/product-info");
+  const { orderPrices, productPriceTable, savePriceTable } = await import("../src/modules/sales/lib/prices"), { priceChoices } = await import("../src/modules/sales/lib/price-options"), { orderDefaults, productInfo } = await import("../src/modules/sales/lib/product-info");
   const { addDays, today } = await import("../src/modules/sales/lib/dates");
   shared = (await import("../src/lib/prisma")).prisma;
   const root = await prisma.companyCompany.create({ data: { name: "Matriz", code: "MAT" } });
@@ -66,7 +66,7 @@ try {
   await deliveryType(warehouse); await deliveryType(north);
   const closed = await prisma.inventoryWarehouse.create({ data: { name: "Sin entregas", code: "SIN", companyId: a.id } });
 
-  const orders = modelService("sales.order"), prices = modelService("sales.saleprice");
+  const orders = modelService("sales.order");
   const defaults = (name: string) => ({ ...getModuleModel(`sales.${name}`)!.entry.contract.createDefaults() }) as Record<string, unknown>;
   type Saved = Record<string, unknown> & { id: string; revision: string; lineIds: Record<string, unknown>[] };
   const save = (who: typeof admin, values: Record<string, unknown>) => withActor(who, () => orders.save(prisma, who, values));
@@ -77,34 +77,76 @@ try {
   const line = (patch: object = {}) => { const row = defaults("orderline"); delete row.orderId; return { ...row, productId: screw.id, packagingId: null, uomId: unit.id, quantity: "10", unitPrice: "100", ...patch }; };
   const draft = (patch: object = {}) => ({ ...defaults("order"), customerId: customer.id, companyId: a.id, warehouseId: warehouse.id, paymentMode: "credit", lineIds: [line()], ...patch });
 
-  // Prices: named, one default per product and packaging inside a parent company; only Administrador changes them.
-  const price = { ...defaults("saleprice"), productId: screw.id, packagingId: null, price: "100" };
-  const listPrice = (who: typeof admin, patch: object = {}) => withActor(who, () => prices.save(prisma, who, { ...price, ...patch })).catch(() => ({ ok: false as const }));
-  assert.equal((await listPrice(auxiliary)).ok, false, "Auxiliar only consults prices");
-  assert.equal((await listPrice(admin)).ok, true);
-  assert.equal((await listPrice(admin)).ok, false, "a name is unique, also without packaging");
-  assert.equal((await listPrice(admin, { name: " público " })).ok, false, "case and spaces do not make another name");
-  assert.equal((await listPrice(admin, { name: "Mayoreo", price: "90" })).ok, true);
-  const stored = () => prisma.salesSaleprice.findMany({ where: { productId: screw.id, packagingId: null, isDefault: true }, select: { name: true } });
-  assert.deepEqual(await stored(), [{ name: "Público" }], "the first price is the default");
-  assert.equal((await listPrice(admin, { productId: blocked.id })).ok, false);
+  // Lists: always one active default; only Administrador changes lists and prices.
   const read = <T,>(run: (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => Promise<T>) => prisma.$transaction(run, { isolationLevel: "RepeatableRead" });
+  const lists = modelService("sales.pricelist");
+  const list = (who: typeof admin, patch: object) => withActor(who, () => lists.save(prisma, who, { ...defaults("pricelist"), ...patch })).catch(() => ({ ok: false as const, values: undefined }));
+  const listed = async (patch: object) => { const result = await list(admin, patch); assert.ok(result.ok, JSON.stringify(result)); return result.values as Saved; };
+  assert.equal((await list(auxiliary, { name: "Público" })).ok, false, "Auxiliar only consults lists");
+  const publicList = await listed({ name: "Público" });
+  assert.equal(publicList.isDefault, true, "the first list is the default");
+  const wholesale = await listed({ name: "Mayoreo" });
+  assert.equal(wholesale.isDefault, false);
+  assert.equal((await list(admin, { name: " mayoreo " })).ok, false, "case and spaces do not make another list");
+  assert.equal((await list(admin, { ...publicList, active: false })).ok, false, "the default stays active");
+  const offer = await listed({ name: "Promoción", isDefault: true });
+  assert.deepEqual(await prisma.salesPricelist.findMany({ where: { isDefault: true }, select: { name: true } }), [{ name: "Promoción" }], "a new default replaces the previous one");
+  const current = await withActor(admin, () => lists.read(prisma, admin, publicList.id));
+  assert.ok(current.ok && current.values);
+  await listed({ ...current.values, isDefault: true });
+  await prisma.salesPricelist.update({ where: { id: offer.id }, data: { active: false } });
+
+  // Prices of a product: the whole table at once, all or nothing.
+  const row = (pricelist: { id: string }, minQuantity: string, amount: string) => ({ pricelistId: pricelist.id, minQuantity, price: amount });
+  type Rows = Parameters<typeof savePriceTable>[3];
+  const table = (who: typeof admin) => read(tx => productPriceTable(tx, who, screw.id));
+  const store = async (who: typeof admin, rows: Rows, shown?: Rows, productId = screw.id) => {
+    const seen = shown ?? (await table(admin)).prices.map(({ pricelistId, minQuantity, price }) => ({ pricelistId, minQuantity, price }));
+    return withActor(who, () => prisma.$transaction(tx => savePriceTable(tx, who, productId, seen, rows), { isolationLevel: "Serializable", timeout: 15000 }));
+  };
+  const steps = [row(publicList, "1", "100"), row(wholesale, "10", "90"), row(wholesale, "50", "80")];
+  await store(admin, steps);
+  const written = await prisma.salesSaleprice.findMany({ orderBy: { id: "asc" }, select: { id: true, updatedAt: true } });
+  assert.equal(written.length, 3);
+  await store(admin, steps);
+  assert.deepEqual(await prisma.salesSaleprice.findMany({ orderBy: { id: "asc" }, select: { id: true, updatedAt: true } }), written, "unchanged prices are not written again");
+  await assert.rejects(store(auxiliary, [row(publicList, "1", "1")]), "Auxiliar does not change prices");
+  await assert.rejects(store(admin, [], []), /Otra persona/, "somebody else's change is not overwritten");
+  await assert.rejects(store(admin, [...steps, row(wholesale, "10.0", "70")]), /mismo precio de venta/);
+  await assert.rejects(store(admin, [...steps, row(offer, "1", "70")]), "an inactive list is not assigned");
+  await assert.rejects(store(admin, [row(publicList, "1", "5")], [], blocked.id), "a product that is not sold has no prices");
+  assert.equal((await table(admin)).prices.length, 3, "a rejected table changes nothing");
+  assert.deepEqual([(await table(admin)).canWrite, (await table(auxiliary)).canWrite], [true, false]);
+  await assert.rejects(table(reader), "Consulta has no access to prices");
+
+  // The customer's list: one more commercial condition, changed only by Administrador.
+  const directoryAux = await actor("dir_aux", "auxiliar", false, ["product.read", "company.read", "directory.auxiliar", "inventory.read"]);
+  const assign = async (who: typeof admin, salePriceListId: string | null) => {
+    const contacts = modelService("directory.partner"), contact = await withActor(who, () => contacts.read(prisma, who, customer.id));
+    assert.ok(contact.ok && contact.values, JSON.stringify(contact));
+    return withActor(who, () => contacts.save(prisma, who, { ...contact.values, salePriceListId }));
+  };
+  const refusedList = await assign(directoryAux, wholesale.id);
+  assert.ok(!refusedList.ok && refusedList.fieldErrors?.["salePriceListId" as never], JSON.stringify(refusedList));
+  const assigned = await assign(admin, wholesale.id);
+  assert.ok(assigned.ok, JSON.stringify(assigned));
+
+  const proposedFor = async (who: typeof admin, customerId: string | null, quantity: string, contents = "1") => {
+    const offered = await read(tx => orderPrices(tx, who, customerId, [screw.id]));
+    return priceChoices(offered.products[screw.id], offered.customerListId, quantity, contents)?.proposal ?? null;
+  };
+  assert.equal(await proposedFor(auxiliary, walkIn.id, "100"), "100.000000", "without a list, the default one");
+  assert.deepEqual([await proposedFor(auxiliary, customer.id, "1"), await proposedFor(auxiliary, customer.id, "10"), await proposedFor(auxiliary, customer.id, "50")], ["100.000000", "90.000000", "80.000000"]);
+  assert.equal(await proposedFor(auxiliary, customer.id, "1", "12"), "1080.000000", "a packaging counts its units");
+  assert.equal(await proposedFor(at(auxiliary, b), null, "1"), "100.000000", "branches of one parent share prices");
+  assert.equal(await proposedFor(at(admin, c), null, "1"), null, "another parent company never sees them");
+  await assert.rejects(proposedFor(reader, null, "1"), "Consulta has no access to prices");
+  const shownList = async (customerId: string) => (await read(tx => orderPrices(tx, auxiliary, customerId, []))).list;
+  assert.deepEqual([await shownList(customer.id), await shownList(walkIn.id)], [{ name: "Mayoreo", assigned: true }, { name: "Público", assigned: false }]);
   const quote = (who: typeof admin, packagingId: string | null, customerId: string | null = customer.id) => read(tx => quoteLine(tx, who, { customerId, productId: screw.id, packagingId }));
   const single = await quote(auxiliary, null), boxed = await quote(auxiliary, box.id);
-  assert.deepEqual([single.unitPrice, single.discount, boxed.unitPrice, boxed.packagingQuantity], ["100.000000", "10.00", "1200.000000", "12.000000"]);
+  assert.deepEqual([single.discount, single.packagingQuantity, boxed.packagingQuantity], ["10.00", "1.000000", "12.000000"]);
   assert.equal((await quote(auxiliary, null, null)).discount, "0.00");
-  assert.equal((await quote(at(auxiliary, b), null)).unitPrice, "100.000000", "branches of one parent share prices");
-  assert.equal((await quote(at(admin, c), null)).unitPrice, null, "another parent company never sees them");
-  await assert.rejects(quote(reader, null), "Consulta has no access to prices");
-
-  const offered = async (packagingId: string | null) => (await read(tx => priceLists(tx, auxiliary, [{ productId: screw.id, packagingId }])))[0].map(option => [option.name, option.price, option.isDefault]);
-  assert.deepEqual(await offered(null), [["Público", "100.000000", true], ["Mayoreo", "90.000000", false]]);
-  assert.deepEqual(await offered(box.id), [["Público", "1200.000000", true], ["Mayoreo", "1080.000000", false]]);
-  assert.equal((await listPrice(admin, { name: "Promoción", price: "80", isDefault: true })).ok, true);
-  assert.deepEqual(await stored(), [{ name: "Promoción" }], "a new default replaces the previous one");
-  assert.equal((await quote(auxiliary, null)).unitPrice, "80.000000");
-  await prisma.salesSaleprice.deleteMany({ where: { name: "Promoción" } });
-  await prisma.salesSaleprice.updateMany({ where: { name: "Público" }, data: { isDefault: true } });
 
   // A new quotation: who attends, and only the warehouses that deliver sales.
   const proposed = await read(tx => orderDefaults(tx, auxiliary));
@@ -208,10 +250,10 @@ try {
   const far = await prisma.inventoryWarehouse.create({ data: { name: "Ajeno", code: "AJE", companyId: c.id } });
   const alien = await prisma.inventoryLocation.create({ data: { name: "Ajena", type: "internal", companyId: c.id, warehouseId: far.id } });
   await prisma.inventoryStock.createMany({ data: [[rack.id, b.id, "3"], [alien.id, c.id, "50"]].map(([locationId, companyId, quantity]) => ({ productId: screw.id, locationId, companyId, quantity, forecast: quantity })) });
-  const info = (who: typeof admin, warehouseId = warehouse.id) => read(tx => productInfo(tx, who, { warehouseId, productId: screw.id, packagingId: null }));
+  const info = (who: typeof admin, warehouseId = warehouse.id) => read(tx => productInfo(tx, who, { warehouseId, productId: screw.id }));
   const seen = await info(auxiliary);
   const promised = await prisma.salesOrderline.aggregate({ where: { productId: screw.id, order: { warehouseId: warehouse.id, state: "confirmed" } }, _sum: { baseQuantity: true } });
-  assert.deepEqual([seen.quantity, seen.committed, seen.prices?.length], ["7.000000", promised._sum.baseQuantity!.toFixed(6), 2]);
+  assert.deepEqual([seen.quantity, seen.committed, seen.prices?.length], ["7.000000", promised._sum.baseQuantity!.toFixed(6), 3]);
   assert.deepEqual(seen.elsewhere, [{ id: north.id, warehouse: "Norte", branch: "Sucursal B", quantity: "3.000000" }]);
   assert.equal((await info(reader)).prices, null, "Consulta sees stock without prices");
   await assert.rejects(info(auxiliary, north.id), "the warehouse of the line belongs to the active branch");
@@ -226,7 +268,7 @@ try {
   const kept = await edit(products, screw.id, { active: false }), profile = await edit(partners, customer.id, { isCustomer: false });
   assert.ok(!kept.ok && kept.fieldErrors?.active, JSON.stringify(kept));
   assert.ok(!profile.ok && profile.fieldErrors?.isCustomer, JSON.stringify(profile));
-  console.log("Ventas: precios con nombre, pedidos, agente, almacén, importes, crédito, autorización, existencias, permisos y guardas comprobados en un esquema temporal.");
+  console.log("Ventas: listas de precios, lista del cliente, pedidos, agente, almacén, importes, crédito, autorización, existencias, permisos y guardas comprobados en un esquema temporal.");
 } finally {
   await prisma.$disconnect();
   await shared?.$disconnect();

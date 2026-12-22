@@ -1,36 +1,40 @@
 import "server-only";
-import { Fields, Model, ModelValidationError, type ModelContext } from "@/lib/orm";
+import { displayName, Fields, Model, ModelValidationError, type ModelContext } from "@/lib/orm";
 
-/** Named price of a product (Público, Mayoreo…), shared by the branches of one parent company. It only proposes. */
+/** Fixed price per unit of a product in one list, from a minimum quantity. Shared by the branches of one parent company; it only proposes. */
 export class SalePrice extends Model {
   matrixId = Fields.Text({ label: "Clave matriz", required: true, default: "pending", invisible: true, list: false });
   productId = Fields.Many2one("ProductProduct", { label: "Producto", required: true, onDelete: "Restrict", tracking: true, candidateDomain: d => d.all(d.eq("active", true), d.eq("canSell", true)) });
-  packagingId = Fields.Many2one("ProductPackaging", { label: "Empaque", onDelete: "Restrict", tracking: true, domain: d => d.eq("productId", d.draft("productId")), candidateDomain: d => d.eq("active", true) });
-  name = Fields.Text({ label: "Nombre del precio", required: true, maxLength: 60, default: "Público", tracking: true });
-  price = Fields.Decimal({ label: "Precio sin impuestos · MXN", precision: 24, scale: 6, required: true, min: "0", tracking: true });
-  isDefault = Fields.Boolean({ label: "Predeterminado", default: false, tracking: true });
+  // Optional only for the database: beforeSave requires it.
+  pricelistId = Fields.Many2one("SalesPricelist", { label: "Precio de venta", onDelete: "Restrict", tracking: true, candidateDomain: d => d.eq("active", true) });
+  minQuantity = Fields.Decimal({ label: "Cantidad mínima", precision: 24, scale: 6, required: true, default: "1", min: "0.000001", tracking: true });
+  price = Fields.Decimal({ label: "Precio fijo", precision: 24, scale: 6, required: true, min: "0", tracking: true });
   active = Fields.Boolean({ label: "Activo", default: true, tracking: true });
+  // Unused since the price lists (2026-12-21); kept until their columns are retired.
+  packagingId = Fields.Many2one("ProductPackaging", { label: "Empaque", onDelete: "Restrict", invisible: true, list: false });
+  name = Fields.Text({ label: "Nombre anterior", required: true, maxLength: 60, default: "Público", invisible: true, list: false });
+  isDefault = Fields.Boolean({ label: "Predeterminado anterior", default: false, invisible: true, list: false });
 
-  normalize(values: Readonly<Record<string, unknown>>) {
-    return { ...values, name: typeof values.name === "string" ? values.name.trim().replace(/\s+/g, " ") : values.name };
-  }
+  @displayName("pricelist.name")
+  priceLabel(record: Readonly<{ pricelist: Readonly<{ name: string }> | null }>): string { return record.pricelist?.name ?? "Precio de venta"; }
 
   async beforeSave(values: Record<string, unknown>, context: ModelContext) {
     if (!context.company) throw new ModelValidationError("Selecciona la sucursal activa.");
     const matrixId = context.company.parentId;
+    if (!values.pricelistId) throw new ModelValidationError("Revisa el precio de venta.", { pricelistId: "Selecciona un precio de venta." });
+    if (values.active && values.packagingId) throw new ModelValidationError("Los precios son por unidad.", { active: "Este precio era de un empaque y ya no se usa; captura el precio por unidad." });
     if (context.previous?.productId !== values.productId) {
       const product = await context.env.ProductProduct.read(String(values.productId), ["active", "canSell"]);
       if (!product?.active || !product.canSell) throw new ModelValidationError("Revisa el producto.", { productId: "Selecciona un producto activo que se pueda vender." });
     }
-    // A UNIQUE index would not compare the missing packaging; Serializable covers concurrent saves.
-    const siblings = { matrixId, productId: String(values.productId), packagingId: values.packagingId ? String(values.packagingId) : null, ...(context.id ? { id: { not: context.id } } : {}) };
-    if (await context.tx.salesSaleprice.findFirst({ where: { ...siblings, name: { equals: String(values.name), mode: "insensitive" } }, select: { id: true } })) {
-      throw new ModelValidationError("Ya existe un precio con ese nombre para este producto y empaque.", { name: "Usa otro nombre o edita el precio existente." });
+    if (context.previous?.pricelistId !== values.pricelistId) {
+      const list = await context.env.SalesPricelist.read(String(values.pricelistId), ["active"]);
+      if (!list?.active) throw new ModelValidationError("Revisa el precio de venta.", { pricelistId: "Selecciona un precio de venta activo." });
     }
-    // One active default per product and packaging: the first price takes it and a new one replaces it.
-    const others = { ...siblings, isDefault: true };
-    const isDefault = values.active === true && (values.isDefault === true || !await context.tx.salesSaleprice.findFirst({ where: { ...others, active: true }, select: { id: true } }));
-    if (isDefault) await context.tx.salesSaleprice.updateMany({ where: others, data: { isDefault: false } });
-    return { ...values, matrixId, isDefault };
+    // Serializable covers two people saving the same price at once.
+    if (!values.packagingId && await context.tx.salesSaleprice.findFirst({
+      where: { matrixId, productId: String(values.productId), pricelistId: String(values.pricelistId), minQuantity: String(values.minQuantity), packagingId: null, ...(context.id ? { id: { not: context.id } } : {}) }, select: { id: true },
+    })) throw new ModelValidationError("Ese precio ya existe.", { minQuantity: "Este producto ya tiene ese precio de venta desde esa cantidad." });
+    return { ...values, matrixId };
   }
 }

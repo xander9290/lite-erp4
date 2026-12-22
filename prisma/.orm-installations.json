@@ -210,12 +210,12 @@
     },
     "sales": {
       "file": "orm-sales.prisma",
-      "hash": "510abce2feeae01a89e4da17ed3be2013905560b6fd68a07a027876f00a88575",
+      "hash": "37421777a583d8d6f40802ecba5099ca57228922cd5651e10d1abc58fe22b178",
       "inverses": [
         {
           "file": "orm-directory.prisma",
           "target": "DirectoryPartner",
-          "text": "\n  // BEGIN lite-erp:sales:DirectoryPartner\n  salesOrderCustomerIdRecords SalesOrder[] @relation(\"SalesOrder_customerId\")\n  // END lite-erp:sales:DirectoryPartner\n"
+          "text": "\n  // BEGIN lite-erp:sales:DirectoryPartner\n  salesOrderCustomerIdRecords SalesOrder[] @relation(\"SalesOrder_customerId\")\n  salesDirectoryPartnerRecordIdRecords SalesDirectoryPartner? @relation(\"SalesDirectoryPartner_recordId\")\n  // END lite-erp:sales:DirectoryPartner\n"
         },
         {
           "file": "orm-company.prisma",
@@ -230,7 +230,7 @@
         {
           "file": "user.prisma",
           "target": "User",
-          "text": "\n  // BEGIN lite-erp:sales:User\n  salesOrderSalesAgentIdRecords SalesOrder[] @relation(\"SalesOrder_salesAgentId\")\n  salesOrderAttendedByIdRecords SalesOrder[] @relation(\"SalesOrder_attendedById\")\n  salesOrderCreatedRecords SalesOrder[] @relation(\"SalesOrder_createBy\")\n  salesOrderlineCreatedRecords SalesOrderline[] @relation(\"SalesOrderline_createBy\")\n  salesSalepriceCreatedRecords SalesSaleprice[] @relation(\"SalesSaleprice_createBy\")\n  // END lite-erp:sales:User\n"
+          "text": "\n  // BEGIN lite-erp:sales:User\n  salesOrderSalesAgentIdRecords SalesOrder[] @relation(\"SalesOrder_salesAgentId\")\n  salesOrderAttendedByIdRecords SalesOrder[] @relation(\"SalesOrder_attendedById\")\n  salesOrderCreatedRecords SalesOrder[] @relation(\"SalesOrder_createBy\")\n  salesOrderlineCreatedRecords SalesOrderline[] @relation(\"SalesOrderline_createBy\")\n  salesPricelistCreatedRecords SalesPricelist[] @relation(\"SalesPricelist_createBy\")\n  salesSalepriceCreatedRecords SalesSaleprice[] @relation(\"SalesSaleprice_createBy\")\n  salesDirectoryPartnerCreatedRecords SalesDirectoryPartner[] @relation(\"SalesDirectoryPartner_createBy\")\n  // END lite-erp:sales:User\n"
         },
         {
           "file": "orm-product.prisma",

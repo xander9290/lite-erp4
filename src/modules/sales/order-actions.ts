@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/access";
 import { ModelValidationError } from "@/lib/orm/context";
 import { prisma } from "@/lib/prisma";
-import { priceLists, productPriceList } from "./lib/prices";
+import { orderPrices, productPriceTable, savePriceTable } from "./lib/prices";
 import { orderDefaults, productInfo } from "./lib/product-info";
 import { creditSummary, quoteLine, warehouseAvailability } from "./lib/quote";
 
@@ -49,14 +49,14 @@ export async function saleOrderDefaults() {
   } catch { return null; }
 }
 
-const pricesSchema = z.array(z.strictObject({ productId: id, packagingId: id.nullable() })).max(50);
+const pricesSchema = z.strictObject({ customerId: id.nullable(), productIds: z.array(id).max(50) });
 
-/** Prices offered for each line, in the order received; null when prices cannot be read. */
-export async function salePriceLists(input: unknown) {
+/** Prices of the products of an order and the customer's list; null when prices cannot be read. */
+export async function saleOrderPrices(input: unknown) {
   try {
     const actor = await requireUser();
-    const lines = pricesSchema.parse(input);
-    return await prisma.$transaction(tx => priceLists(tx, actor, lines), { isolationLevel: "RepeatableRead" });
+    const { customerId, productIds } = pricesSchema.parse(input);
+    return await prisma.$transaction(tx => orderPrices(tx, actor, customerId, productIds), { isolationLevel: "RepeatableRead" });
   } catch { return null; }
 }
 
@@ -65,11 +65,27 @@ export async function saleProductPrices(productId: unknown) {
   try {
     const actor = await requireUser();
     const product = id.parse(productId);
-    return await prisma.$transaction(tx => productPriceList(tx, actor, product), { isolationLevel: "RepeatableRead" });
+    return await prisma.$transaction(tx => productPriceTable(tx, actor, product), { isolationLevel: "RepeatableRead" });
   } catch { return null; }
 }
 
-const infoSchema = z.strictObject({ warehouseId: id, productId: id, packagingId: id.nullable() });
+const decimal = z.string().trim().min(1).max(40);
+const rowsSchema = z.array(z.strictObject({ pricelistId: id, minQuantity: decimal, price: decimal })).max(200);
+const tableSchema = z.strictObject({ productId: id, shown: rowsSchema, rows: rowsSchema });
+
+/** Replaces the prices of a product, all or nothing. */
+export async function saveSaleProductPrices(input: unknown) {
+  try {
+    const actor = await requireUser();
+    const { productId, shown, rows } = tableSchema.parse(input);
+    await prisma.$transaction(tx => savePriceTable(tx, actor, productId, shown, rows), { isolationLevel: "Serializable", timeout: 15000 });
+    return { ok: true as const };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof ModelValidationError ? Object.values(error.fieldErrors ?? {})[0] ?? error.message : "No se pudieron guardar los precios. No se cambió ninguno; intenta de nuevo." };
+  }
+}
+
+const infoSchema = z.strictObject({ warehouseId: id, productId: id });
 
 /** Stock and prices of the product of a line. */
 export async function saleProductInfo(input: unknown) {

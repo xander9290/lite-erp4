@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { ChevronDown } from "lucide-react";
 import ModelForm, { ModelExtensions } from "@/components/modules/ModelForm";
@@ -12,6 +12,7 @@ import FieldMany2One from "@/components/ui/form/FieldMany2One";
 import FieldOne2many, { type One2manyCellContext } from "@/components/ui/form/FieldOne2many";
 import FieldSelect from "@/components/ui/form/FieldSelect";
 import FieldText from "@/components/ui/form/FieldText";
+import { fieldDirectionClassName, fieldInputClassName, fieldLabelClassName } from "@/components/ui/form/field.styles";
 import FormButton from "@/components/ui/form/FormButton";
 import FormGroup from "@/components/ui/form/FormGroup";
 import FormHeader from "@/components/ui/form/FormHeader";
@@ -19,19 +20,19 @@ import Notebook from "@/components/ui/form/Notebook";
 import NotebookPage from "@/components/ui/form/NotebookPage";
 import { SalesOrderActions as actions } from "@/generated/orm/actions/sales/SalesOrder.actions";
 import type { ModelClientConfig } from "@/lib/modules/config";
-import { compareDecimals, formatDecimal, formatSignificant } from "@/lib/orm/decimal";
+import { compareDecimals, formatDecimal, formatSignificant, normalizeDecimal } from "@/lib/orm/decimal";
 import { QuantityText, useUnitDecimals } from "@/modules/product/components/FieldQuantity";
 import { computeLine, parseTaxes, sumLines, type LineAmounts } from "@/modules/product/lib/amounts";
-import type { PriceOption } from "../lib/price-options";
-import { saleAvailability, saleCustomerCredit, saleLineQuote, saleOrderDefaults, salePriceLists } from "../order-actions";
+import { priceChoices } from "../lib/price-options";
+import { saleAvailability, saleCustomerCredit, saleLineQuote, saleOrderDefaults, saleOrderPrices } from "../order-actions";
 import ProductInfoButton from "./ProductInfoButton";
 
 type Row = Record<string, unknown>;
 type CellProps = { fieldName: (name: string) => string; readOnly: boolean };
 type Available = Record<string, string> | null;
-type PriceLists = Readonly<Record<string, readonly PriceOption[]>> | null;
+type Prices = Awaited<ReturnType<typeof saleOrderPrices>>;
 type Defaults = NonNullable<Awaited<ReturnType<typeof saleOrderDefaults>>>;
-const priceKey = (row: Row | undefined) => `${row?.productId ?? ""}:${row?.packagingId ?? ""}`;
+const samePrice = (a: unknown, b: string | null) => { try { return b !== null && compareDecimals(normalizeDecimal(String(a), { precision: 24, scale: 6 }), b) === 0; } catch { return false; } };
 const money = (value: string) => formatDecimal(value || "0", 2, "MXN");
 
 export default function OrderForm({ config, id }: { config: ModelClientConfig; id?: string }) {
@@ -58,18 +59,19 @@ function previewLine(row: Row | undefined, applyTaxes: boolean): LineAmounts | n
 /** Quantity does not need a price to be shown. */
 const previewQuantity = (row: Row | undefined) => previewLine(row && { ...row, unitPrice: row.unitPrice || "0" }, false)?.baseQuantity;
 
-/** Product and packaging share one lookup: unit, contents, taxes, sale price and the customer's discount. */
+/** Product and packaging share one lookup: unit, contents, taxes and the customer's discount. PriceCell proposes the price. */
 function useLineQuote(fieldName: CellProps["fieldName"]) {
   const { getValues, setValue, clearErrors } = useFormContext();
   const [error, setError] = useState<string | null>(null);
   const set = (field: string, value: unknown) => setValue(fieldName(field), value, { shouldDirty: true });
   async function quote(productId: string | null, packagingId: string | null) {
     setError(null);
+    set("uomId", null);
     set("unitPrice", "");
     set("taxDetail", "");
     set("packagingQuantity", "1");
     set("discount", "0");
-    if (!productId) return set("uomId", null);
+    if (!productId) return;
     const customerId = (getValues("customerId") as string | null) || null;
     const result = await saleLineQuote({ customerId, productId, packagingId }).catch(() => ({ ok: false as const, error: "Sin conexión. Vuelve a seleccionar el producto." }));
     // The row may have changed, moved or been removed while waiting.
@@ -79,7 +81,6 @@ function useLineQuote(fieldName: CellProps["fieldName"]) {
     set("packagingQuantity", result.data.packagingQuantity);
     set("taxDetail", result.data.taxDetail);
     // What was typed while waiting wins.
-    if (result.data.unitPrice && !getValues(fieldName("unitPrice"))) set("unitPrice", result.data.unitPrice);
     if (Number(getValues(fieldName("discount")) || 0) === 0) set("discount", result.data.discount);
     clearErrors([fieldName("uomId"), fieldName("unitPrice")]);
   }
@@ -88,7 +89,7 @@ function useLineQuote(fieldName: CellProps["fieldName"]) {
 
 function ProductCell({ fieldName, readOnly, showPrices, onProduct }: CellProps & { showPrices: boolean; onProduct: () => void }) {
   const { error, quote, set } = useLineQuote(fieldName);
-  const [warehouseId, productId, packagingId] = useWatch({ name: ["warehouseId", fieldName("productId"), fieldName("packagingId")] }) as (string | null | undefined)[];
+  const [warehouseId, productId] = useWatch({ name: ["warehouseId", fieldName("productId")] }) as (string | null | undefined)[];
   return (
     <div className="flex min-w-0 items-start gap-1">
       <div className="min-w-0 flex-1">
@@ -106,7 +107,7 @@ function ProductCell({ fieldName, readOnly, showPrices, onProduct }: CellProps &
         />
         {error && <span role="alert" className="text-xs text-error">{error}</span>}
       </div>
-      {warehouseId && productId && <ProductInfoButton warehouseId={warehouseId} productId={productId} packagingId={packagingId || null} showPrices={showPrices} />}
+      {warehouseId && productId && <ProductInfoButton warehouseId={warehouseId} productId={productId} showPrices={showPrices} />}
     </div>
   );
 }
@@ -135,26 +136,49 @@ function QuantityCell({ cellProps, fieldName }: Pick<One2manyCellContext, "cellP
   return <FieldDecimal {...cellProps} decimals={packagingId ? 0 : unit} />;
 }
 
-/** The price can be typed; the arrow chooses one of the product's named prices. */
-function PriceCell({ cellProps, name, prices, draft }: Pick<One2manyCellContext, "cellProps"> & { name: string; prices: PriceLists; draft: boolean }) {
-  const { setValue } = useFormContext();
+/**
+ * The price can be typed; the arrow chooses one of the lists. While it is still the proposed one it
+ * follows the quantity; a price chosen or typed by hand stays, and so do the lines when the customer changes.
+ */
+function PriceCell({ cellProps, name, prices, draft }: Pick<One2manyCellContext, "cellProps"> & { name: string; prices: Prices; draft: boolean }) {
+  const { getValues, setValue, clearErrors } = useFormContext();
   const row = useWatch({ name }) as Row | undefined;
-  const options = draft ? prices?.[priceKey(row)] ?? [] : [];
-  const same = (price: string) => { try { return compareDecimals(price, String(row?.unitPrice)) === 0; } catch { return false; } };
-  const chosen = options.findIndex(option => same(option.price));
+  const rows = draft && row?.productId ? prices?.products[String(row.productId)] : undefined;
+  const offer = rows ? priceChoices(rows, prices!.customerListId, String(row?.quantity ?? ""), String(row?.packagingQuantity || "1")) : null;
+  const proposal = offer ? offer.proposal : undefined, uomId = row?.uomId;
+  const key = `${row?.productId ?? ""}:${row?.packagingId ?? ""}:${prices?.customerListId ?? ""}`;
+  const last = useRef<{ key: string; proposal: string | null } | null>(null);
+  useEffect(() => {
+    if (proposal === undefined) return;
+    const before = last.current, current = getValues(`${name}.unitPrice`);
+    last.current = { key, proposal };
+    const follows = !current ? proposal !== null : before?.key === key && before.proposal !== proposal && samePrice(current, before.proposal);
+    if (!follows) return;
+    setValue(`${name}.unitPrice`, proposal ?? "", { shouldDirty: true });
+    clearErrors(`${name}.unitPrice`);
+    // `uomId` changes when a product or packaging is chosen again, which also clears the price.
+  }, [key, proposal, uomId, name, getValues, setValue, clearErrors]);
+  const choices = offer?.choices ?? [];
+  // Two lists may charge the same: show the customer's first.
+  const match = (id: string | null | undefined) => choices.find(choice => (id === undefined || choice.pricelistId === id) && samePrice(row?.unitPrice, choice.price));
+  const chosen = match(prices?.customerListId ?? null) ?? match(undefined);
   return (
     <div className="flex min-w-0 items-start">
       <div className="min-w-0 flex-1"><FieldDecimal {...cellProps} /></div>
-      {options.length > 0 && (
-        <div className="relative grid h-8 w-5 shrink-0 place-items-center rounded focus-within:outline-2 focus-within:outline-primary" title={options[chosen]?.name ?? "Precios del producto"}>
+      {choices.length > 0 && (
+        <div className="relative grid h-8 w-5 shrink-0 place-items-center rounded focus-within:outline-2 focus-within:outline-primary" title={chosen?.name ?? "Precios de venta"}>
           <ChevronDown className="size-4" aria-hidden="true" />
-          <select className="absolute inset-0 cursor-pointer opacity-0" aria-label="Precios del producto" autoComplete="off" value={chosen}
+          <select className="absolute inset-0 cursor-pointer opacity-0" aria-label="Precios de venta del producto" autoComplete="off" value={chosen?.pricelistId ?? ""}
             onChange={event => {
-              const option = options[Number(event.currentTarget.value)];
-              if (option) setValue(`${name}.unitPrice`, option.price, { shouldDirty: true, shouldValidate: true });
+              const choice = choices.find(item => item.pricelistId === event.currentTarget.value);
+              if (choice?.price) setValue(`${name}.unitPrice`, choice.price, { shouldDirty: true, shouldValidate: true });
             }}>
-            {chosen < 0 && <option value={-1} disabled>Elige un precio</option>}
-            {options.map((option, index) => <option key={option.name} value={index}>{option.name} · {money(option.price)}</option>)}
+            {!chosen && <option value="" disabled>Elige un precio</option>}
+            {choices.map(choice => (
+              <option key={choice.pricelistId} value={choice.pricelistId} disabled={choice.price === null}>
+                {choice.name}{choice.pricelistId === prices?.customerListId ? " (cliente)" : ""} · {choice.price === null ? `desde ${formatSignificant(choice.from, 0)} unidades` : money(choice.price)}
+              </option>
+            ))}
           </select>
         </div>
       )}
@@ -261,21 +285,32 @@ function useAvailability(): Available {
   return loaded?.key === key ? loaded.stock : null;
 }
 
-/** Named prices of the draft's products, asked once for all the lines. */
-function usePrices(enabled: boolean): PriceLists {
+/** The customer's list and, while drafting, the prices of the products, asked once for all the lines. */
+function usePrices(enabled: boolean, draft: boolean): Prices {
+  const customerId = (useWatch({ name: "customerId" }) as string | null | undefined) || null;
   const rows = (useWatch({ name: "lineIds" }) ?? []) as Row[];
-  const key = enabled ? [...new Set(rows.filter(row => row.productId).map(priceKey))].sort().join(",") : "";
-  const [loaded, setLoaded] = useState<{ key: string; lists: PriceLists } | null>(null);
+  const products = enabled && draft ? [...new Set(rows.flatMap(row => row.productId ? [String(row.productId)] : []))].sort().join(",") : "";
+  const [prices, setPrices] = useState<Prices>(null);
   useEffect(() => {
-    if (!key) return;
+    if (!enabled || (!customerId && !products)) return;
     let current = true;
-    const keys = key.split(",");
-    const lines = keys.map(item => { const [productId, packagingId] = item.split(":"); return { productId, packagingId: packagingId || null }; });
-    void salePriceLists(lines).catch(() => null).then(lists => { if (current) setLoaded({ key, lists: lists && Object.fromEntries(keys.map((item, index) => [item, lists[index]])) }); });
+    void saleOrderPrices({ customerId, productIds: products ? products.split(",") : [] }).catch(() => null).then(result => { if (current) setPrices(result); });
     return () => { current = false; };
-  }, [key]);
-  // While a new line loads, the others keep their list.
-  return key ? loaded?.lists ?? null : null;
+  }, [enabled, customerId, products]);
+  // While a new product loads, the other lines keep their prices.
+  return enabled && (customerId || products) ? prices : null;
+}
+
+/** Informative: it belongs to the contact and is not stored in the order. */
+function CustomerPriceList({ prices }: { prices: Prices }) {
+  const id = useId(), customerId = useWatch({ name: "customerId" }), list = prices?.list;
+  if (!customerId || !list) return null;
+  return (
+    <div className={fieldDirectionClassName("inline", "Precio de venta")}>
+      <label htmlFor={id} className={fieldLabelClassName("inline")}>Precio de venta</label>
+      <input id={id} type="text" readOnly autoComplete="off" className={fieldInputClassName} value={list.assigned ? list.name : `${list.name} (predeterminado)`} />
+    </div>
+  );
 }
 
 /** A new quotation shows who attends and, when the branch has only one, the warehouse. Nothing counts as typed. */
@@ -334,7 +369,7 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
   const draft = state === "draft", submitted = state === "submitted", confirmed = state === "confirmed", cancelled = state === "cancelled";
   const open = draft || submitted;
   const showPrices = !config.fieldAccess?.total?.noRead;
-  const prices = usePrices(draft && showPrices);
+  const prices = usePrices(showPrices, draft);
   useOrderDefaults();
   return (
     <>
@@ -362,6 +397,7 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
       </FormGroup>
       <FormGroup id="information" legend="Condiciones y seguimiento">
         {showPrices && <FieldText name="paymentTerms" readOnly placeholder="Se copian al guardar" direction="inline" />}
+        <CustomerPriceList prices={prices} />
         <FieldMany2One name="salesAgentId" readOnly placeholder="Sin agente asignado" direction="inline" />
         <FieldMany2One name="attendedById" readOnly direction="inline" />
         <FieldMany2One name="companyId" readOnly direction="inline" />

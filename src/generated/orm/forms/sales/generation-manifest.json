@@ -4,6 +4,8 @@
   "files": {
     "SalesOrder.form.ts": "5b3c6dbc45b8dbd47755c58fe0c259e8266f6dba0d77e7adcb207c6bb9d320d8",
     "SalesOrderline.form.ts": "90f4634f18268c716d6632a3d07ecacfed26c70b37edca7c9ede125326296667",
-    "SalesSaleprice.form.ts": "2bbbe62ccc48819d8fc7b2da18cd7a0a5fb8ca55c4483a091adb6ebc490af6cd"
+    "SalesPricelist.form.ts": "23291c403e9aadbaf683ae98f5b641411b65ffaff4a505042176ce2d4aa10688",
+    "SalesSaleprice.form.ts": "3891df7d93a3d513f4353c347c1f00a013fd791ca20602ac51080f6c46dba877",
+    "SalesDirectoryPartner.form.ts": "16500e45373aff77497033eea872dfe34e2f8b42dc0c8ca0d9b0e272049260c1"
   }
 }

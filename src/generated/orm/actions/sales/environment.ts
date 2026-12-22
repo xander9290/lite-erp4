@@ -45,13 +45,20 @@ declare module "@/lib/orm/environment" {
       uomId: string;
       withheldAmount: string;
     };
+    SalesPricelist: {
+      active: boolean;
+      isDefault: boolean;
+      name: string;
+    };
     SalesSaleprice: {
       active: boolean;
       isDefault: boolean;
       matrixId: string;
+      minQuantity: string;
       name: string;
       packagingId: string | null;
       price: string;
+      pricelistId: string | null;
       productId: string;
     };
   }

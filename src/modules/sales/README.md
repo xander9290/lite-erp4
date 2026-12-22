@@ -39,10 +39,19 @@ Depende de Company, Directorio, Productos e Inventario; no de Compras.
 
 ## Precios de venta
 
-Varios por producto y empaque, cada uno con nombre (Público, Mayoreo…) y un solo predeterminado; compartidos
-por la matriz. Sólo Administrador los cambia, desde el producto (pestaña Venta) o en Configuración. La línea
-propone el predeterminado y ofrece los demás en un desplegable; también se puede escribir otro. Si el empaque no
-tiene un precio con ese nombre, se calcula con el de la unidad. Listas por cliente o volumen: diferidas.
+- **Precios de venta** (Público, Mayoreo…; `pricelist`): catálogo de nombres compartido como los contactos, con uno solo
+  predeterminado, siempre activo. En pantalla no se usa «lista de precios» (decisión del usuario, 2026-12-21); aquí «lista»
+  es ese nombre. Los importes (`saleprice`) no tienen menú: se capturan en el producto. Los importes sí son de cada matriz. Sólo Administrador cambia listas y precios.
+- **Precio fijo** por unidad, en MXN sin impuestos, por lista y desde una cantidad mínima. Se capturan juntos en
+  el producto (pestaña Venta), en una tabla que se guarda completa; si otra persona los cambió, se rechaza. El
+  de un empaque es el de la unidad por su contenido, y su cantidad cuenta en unidades.
+- **Lista del cliente:** Ventas la agrega al contacto (`salePriceListId`), con los permisos de su descuento.
+  El pedido la muestra en Condiciones, de sólo lectura; es la vigente del contacto, no una copia guardada.
+- La línea propone la lista del cliente según la cantidad; sin precio ahí, la predeterminada; si tampoco, queda
+  vacío. El desplegable ofrece las demás. Mientras sea el propuesto, el precio sigue a la cantidad; el elegido o
+  escrito se conserva, y cambiar de cliente no modifica renglones ya capturados.
+- Los precios anteriores de un empaque se conservan inactivos. `packagingId`, `name` e `isDefault` de
+  `SalePrice` ya no se usan; retirar sus columnas requiere aprobación SQL aparte.
 
 Consulta ve pedidos sin precios ni crédito y no accede a la lista de precios. Además del grupo de Ventas se
 necesita al menos Consulta en Company, Directorio, Productos e Inventario.

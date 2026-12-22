@@ -4,9 +4,11 @@ import { defineModelFormReference } from "@/lib/modules/form-reference";
 export const SalesSalepriceForm = defineModelFormReference<{
   "matrixId": string;
   "productId": string | null;
+  "pricelistId": string | null;
+  "minQuantity": string | null;
+  "price": string | null;
+  "active": boolean;
   "packagingId": string | null;
   "name": string;
-  "price": string | null;
   "isDefault": boolean;
-  "active": boolean;
 }>("sales.saleprice");

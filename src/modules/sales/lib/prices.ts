@@ -1,47 +1,95 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import type { ModelActor } from "@/lib/orm";
+import { ModelValidationError, type ModelActor, type ModelContext } from "@/lib/orm";
 import { AccessError } from "@/lib/auth/policy";
-import { priceOptions, type PriceOption, type PriceRow } from "./price-options";
+import { compareDecimals, normalizeDecimal } from "@/lib/orm/decimal";
+import { sortPrices, type PriceRow } from "./price-options";
 
-export type PriceRequest = Readonly<{ productId: string; packagingId: string | null }>;
+type Tx = Prisma.TransactionClient;
+type Stored = { id: string; productId: string; pricelistId: string; minQuantity: string; price: string; active: boolean };
+export type PriceInput = Readonly<{ pricelistId: string; minQuantity: string; price: string }>;
 
-/**
- * Active prices of each product and packaging, in the order they are offered. Reads with the actor's
- * own permissions; the record rule limits them to the parent company of the active branch.
- */
-export async function priceLists(tx: Prisma.TransactionClient, actor: ModelActor, requests: readonly PriceRequest[]): Promise<PriceOption[][]> {
-  if (!requests.length) return [];
+/** Reads with the actor's own permissions; the record rule limits them to the parent company of the active branch. */
+async function storedPrices(tx: Tx, actor: ModelActor, productIds: readonly string[]): Promise<Stored[]> {
   const { modelService } = await import("@/lib/modules/registry");
-  const products = [...new Set(requests.map(request => request.productId))];
-  const ids = [...new Set(requests.flatMap(request => request.packagingId ? [request.packagingId] : []))];
-  const rows = await modelService("sales.saleprice").environment(tx, actor).search(
-    d => d.all(d.in("productId", products), d.eq("active", true)), { fields: ["productId", "name", "packagingId", "price", "isDefault"], limit: 500 },
-  ) as unknown as readonly (PriceRow & { productId: string })[];
-  const packagings = new Map((ids.length ? await modelService("product.packaging").environment(tx, actor).readMany(ids, ["productId", "quantity"]) : []).map(row => [row.id, row]));
-  return requests.map(({ productId, packagingId }) => {
-    const packaging = packagingId ? packagings.get(packagingId) : undefined;
-    if (packagingId && packaging?.productId !== productId) return [];
-    return priceOptions(rows.filter(row => row.productId === productId), packagingId, String(packaging?.quantity ?? "1"));
-  });
+  const reader = modelService("sales.saleprice").environment(tx, actor), rows: Stored[] = [], size = 500;
+  for (let page: Stored[] = [], offset = 0; productIds.length && (!offset || page.length === size); offset += size) {
+    page = await reader.search(d => d.all(d.in("productId", [...productIds]), d.eq("packagingId", null)),
+      { fields: ["productId", "pricelistId", "minQuantity", "price", "active"], limit: size, offset, order: "id" }) as unknown as Stored[];
+    rows.push(...page);
+  }
+  return rows.filter(row => row.pricelistId);
 }
 
-/** Every price captured for a product, with what the actor may do with them. */
-export async function productPriceList(tx: Prisma.TransactionClient, actor: ModelActor, productId: string) {
+async function priceListNames(tx: Tx, actor: ModelActor) {
   const { modelService } = await import("@/lib/modules/registry");
+  return await modelService("sales.pricelist").environment(tx, actor).search(d => d.eq("active", true), { fields: ["name", "isDefault"], limit: 500 }) as unknown as { id: string; name: string; isDefault: boolean }[];
+}
+
+/** Active prices of each product in active lists. */
+export async function productPrices(tx: Tx, actor: ModelActor, productIds: readonly string[]): Promise<Record<string, PriceRow[]>> {
+  const ids = [...new Set(productIds)], lists = new Map((await priceListNames(tx, actor)).map(list => [list.id, list]));
+  const rows = (await storedPrices(tx, actor, ids)).filter(row => row.active && lists.has(row.pricelistId));
+  return Object.fromEntries(ids.map(id => [id, sortPrices(rows.filter(row => row.productId === id).map(({ pricelistId, minQuantity, price }) => ({ pricelistId, minQuantity, price, ...pick(lists.get(pricelistId)!) })))]));
+}
+const pick = ({ name, isDefault }: { name: string; isDefault: boolean }) => ({ name, isDefault });
+
+/** List assigned to a customer; the caller authorizes the sale first. An inactive list does not count. */
+export async function customerPriceList(tx: Tx, customerId: string | null): Promise<string | null> {
+  if (!customerId) return null;
+  const link = await tx.salesDirectoryPartner.findUnique({ where: { recordId: customerId }, select: { salePriceList: { select: { id: true, active: true } } } });
+  return link?.salePriceList?.active ? link.salePriceList.id : null;
+}
+
+/** Everything an order needs to propose and offer prices; `list` is the one shown for its customer. */
+export async function orderPrices(tx: Tx, actor: ModelActor, customerId: string | null, productIds: readonly string[]) {
   const { authorizeModel } = await import("@/lib/access/engine");
-  const allowed = async (operation: "create" | "write") => {
-    try { await authorizeModel(tx, actor, "sales.saleprice", operation); return true; }
-    catch (error) { if (error instanceof AccessError && error.code === "DENIED") return false; throw error; }
-  };
-  const rows = await modelService("sales.saleprice").environment(tx, actor).search(
-    d => d.eq("productId", productId), { fields: ["name", "packagingId", "price", "isDefault", "active"], limit: 500 },
-  ) as unknown as readonly (PriceRow & { id: string; active: boolean })[];
-  const ids = [...new Set(rows.flatMap(row => row.packagingId ? [row.packagingId] : []))];
-  const packagings = new Map((ids.length ? await modelService("product.packaging").environment(tx, actor).readMany(ids, ["name"]) : []).map(row => [row.id, String(row.name)]));
-  return {
-    canCreate: await allowed("create"), canWrite: await allowed("write"),
-    prices: rows.map(({ id, name, packagingId, price, isDefault, active }) => ({ id, name, price, isDefault, active, packaging: packagingId ? packagings.get(packagingId) ?? "Empaque" : null }))
-      .sort((a, b) => (a.packaging ?? "").localeCompare(b.packaging ?? "", "es") || Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name, "es")),
-  };
+  await authorizeModel(tx, actor, "sales.order", "create");
+  const customerListId = await customerPriceList(tx, customerId), lists = await priceListNames(tx, actor);
+  const list = lists.find(item => item.id === customerListId) ?? lists.find(item => item.isDefault);
+  return { customerListId, list: list ? { name: list.name, assigned: list.id === customerListId } : null, products: await productPrices(tx, actor, productIds) };
+}
+
+/** Prices of one product for its own form, with what the actor may do with them. */
+export async function productPriceTable(tx: Tx, actor: ModelActor, productId: string) {
+  const { authorizeModel } = await import("@/lib/access/engine");
+  let canWrite = true;
+  try { for (const operation of ["create", "write", "unlink"] as const) await authorizeModel(tx, actor, "sales.saleprice", operation); }
+  catch (error) { if (!(error instanceof AccessError && error.code === "DENIED")) throw error; canWrite = false; }
+  return { canWrite, prices: (await productPrices(tx, actor, [productId]))[productId] };
+}
+
+const decimal = (value: string) => normalizeDecimal(value, { precision: 24, scale: 6 });
+const step = (row: Pick<PriceInput, "pricelistId" | "minQuantity">) => `${row.pricelistId}:${decimal(row.minQuantity)}`;
+
+/**
+ * Replaces the whole table. A price is identified by its list and minimum quantity, so only real
+ * changes are written, each through the service of the model with its permissions and history.
+ * `shown` is what the person saw: if somebody changed it meanwhile, nothing is saved.
+ */
+export async function savePriceTable(tx: Tx, actor: ModelActor, productId: string, shown: readonly PriceInput[], wanted: readonly PriceInput[]) {
+  const { modelService } = await import("@/lib/modules/registry");
+  const print = (rows: readonly PriceInput[]) => rows.map(row => `${step(row)}:${decimal(row.price)}`).sort().join("|");
+  if (print((await productPrices(tx, actor, [productId]))[productId]) !== print(shown)) throw new ModelValidationError("Otra persona cambió estos precios. Cierra la ventana y vuelve a abrirla.");
+  const next = new Map(wanted.map(row => [step(row), row]));
+  if (next.size !== wanted.length) throw new ModelValidationError("Hay dos renglones con el mismo precio de venta y cantidad mínima.");
+  const service = modelService("sales.saleprice").environment(tx, actor), lists = new Set((await priceListNames(tx, actor)).map(list => list.id));
+  for (const row of await storedPrices(tx, actor, [productId])) {
+    const target = next.get(step(row));
+    next.delete(step(row));
+    if (target) { if (!row.active || compareDecimals(decimal(row.price), decimal(target.price)) !== 0) await service.write(row.id, { price: decimal(target.price), active: true }); }
+    // Prices of an inactive list are not shown, so they are not removed either.
+    else if (row.active && lists.has(row.pricelistId)) await service.unlink(row.id);
+  }
+  for (const row of next.values()) await service.create({ productId, pricelistId: row.pricelistId, minQuantity: decimal(row.minQuantity), price: decimal(row.price) });
+}
+
+/** The customer's list is one more commercial condition: whoever cannot change the discount cannot change it. */
+export async function protectPriceList(values: Readonly<Record<string, unknown>>, context: ModelContext) {
+  const next = values.salePriceListId ?? null;
+  if (next === (context.previous?.salePriceListId ?? null)) return;
+  const { readActorElementPolicies } = await import("@/lib/access/engine");
+  if ((await readActorElementPolicies(context.tx, context.actor)).fieldAccess["directory.partner"]?.customerDiscount?.noWrite) {
+    throw new ModelValidationError("Sólo un Administrador cambia las condiciones del cliente.", { salePriceListId: "Pide a un Administrador que asigne el precio de venta." });
+  }
 }

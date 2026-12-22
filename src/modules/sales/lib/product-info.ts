@@ -3,8 +3,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { ModelActor, ModelContext } from "@/lib/orm";
 import { AccessError } from "@/lib/auth/policy";
 import { actorCompany } from "@/lib/company/context";
-import type { PriceOption } from "./price-options";
-import { priceLists } from "./prices";
+import type { PriceRow } from "./price-options";
+import { productPrices } from "./prices";
 import { warehouseAvailability } from "./quote";
 import { deliveryWarehouses } from "./warehouses";
 
@@ -21,15 +21,15 @@ async function committed(tx: Prisma.TransactionClient, companyId: string, wareho
  * (2026-12-21): only warehouse, branch and internal quantity, inside the same parent company and
  * for whoever can already read stock. Never costs, locations or movements.
  */
-export async function productInfo(tx: Prisma.TransactionClient, actor: ModelActor, { warehouseId, productId, packagingId }: { warehouseId: string; productId: string; packagingId: string | null }) {
+export async function productInfo(tx: Prisma.TransactionClient, actor: ModelActor, { warehouseId, productId }: { warehouseId: string; productId: string }) {
   const { modelService } = await import("@/lib/modules/registry");
   const company = await actorCompany(tx, actor);
   const warehouse = await modelService("inventory.warehouse").environment(tx, actor).read(warehouseId, ["name", "companyId"]);
   const product = await modelService("product.product").environment(tx, actor).read(productId, ["name", "sku", "type", "uomId"]);
   if (!company || !product || warehouse?.companyId !== company.id) throw new AccessError("DENIED");
   const stock = await warehouseAvailability(tx, actor, warehouseId, [productId]);
-  let prices: PriceOption[] | null = null;
-  try { [prices] = await priceLists(tx, actor, [{ productId, packagingId }]); } catch (error) { if (!denied(error)) throw error; }
+  let prices: PriceRow[] | null = null;
+  try { prices = (await productPrices(tx, actor, [productId]))[productId]; } catch (error) { if (!denied(error)) throw error; }
   const goods = product.type === "goods";
   const rows = goods && stock ? await tx.inventoryStock.findMany({
     where: { productId, quantity: { gt: 0 }, location: { type: "internal", warehouseId: { not: warehouseId }, warehouse: { active: true, company: { parentId: company.parentId } } } },
