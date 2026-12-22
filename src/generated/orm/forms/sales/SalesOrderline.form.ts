@@ -17,4 +17,6 @@ export const SalesOrderlineForm = defineModelFormReference<{
   "taxAmount": string | null;
   "withheldAmount": string | null;
   "total": string | null;
+  "deliveredQuantity": string | null;
+  "closedQuantity": string | null;
 }>("sales.orderline");

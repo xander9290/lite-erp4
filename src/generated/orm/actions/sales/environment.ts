@@ -4,10 +4,23 @@ export {};
 
 declare module "@/lib/orm/environment" {
   interface ModelEnvironmentRegistry {
+    SalesDelivery: {
+      companyId: string;
+      deliveredAt: string;
+      name: string;
+      operationId: string | null;
+      orderId: string;
+      orderLineId: string;
+      productId: string;
+      quantity: string;
+      reference: string | null;
+      uomId: string;
+    };
     SalesOrder: {
       applyTaxes: boolean;
       attendedById: string | null;
       cancelReason: string | null;
+      closeReason: string | null;
       companyId: string;
       confirmedAt: string | null;
       creditReason: string | null;
@@ -20,7 +33,7 @@ declare module "@/lib/orm/environment" {
       paymentMode: "cash" | "credit";
       paymentTerms: string | null;
       salesAgentId: string | null;
-      state: "draft" | "submitted" | "confirmed" | "cancelled";
+      state: "draft" | "submitted" | "confirmed" | "partial" | "delivered" | "cancelled";
       subtotal: string;
       taxTotal: string;
       total: string;
@@ -30,6 +43,8 @@ declare module "@/lib/orm/environment" {
     };
     SalesOrderline: {
       baseQuantity: string;
+      closedQuantity: string;
+      deliveredQuantity: string;
       discount: string;
       orderId: string;
       packagingId: string | null;

@@ -258,6 +258,57 @@ try {
   assert.equal((await info(reader)).prices, null, "Consulta sees stock without prices");
   await assert.rejects(info(auxiliary, north.id), "the warehouse of the line belongs to the active branch");
 
+  // Deliveries: from the usual location first, partial, never more than pending or than the stock.
+  const store2 = await place("internal", "Bodega"), clients = await prisma.inventoryLocation.create({ data: { name: "Clientes", type: "customer", companyId: a.id } });
+  await prisma.inventoryStock.create({ data: { productId: screw.id, locationId: store2.id, companyId: a.id, quantity: "4", forecast: "4" } });
+  await prisma.inventoryValuation.create({ data: { matrixId: root.id, productId: screw.id, quantity: "19", value: "950", averageCost: "50" } });
+  const stockist = await actor("sell_stock", "auxiliar", false, ["product.read", "company.read", "directory.read", "inventory.auxiliar"]);
+  const sold = await acted(stockist, await saved(stockist, draft({ paymentMode: "cash", lineIds: [line({ quantity: "20" }), line({ productId: freight.id, quantity: "1", unitPrice: "50" })] })), "confirmar");
+  const items = (record: Saved, quantities: Record<string, string>) => ({ items: JSON.stringify(Object.entries(quantities).map(([productId, quantity]) => ({ lineId: record.lineIds.find(row => row.productId === productId)!.id, quantity }))), document: "Guía 7" });
+  const deliver = (who: typeof admin, record: Saved, quantities: Record<string, string>) => act(who, record, "entregar", items(record, quantities)).catch(() => ({ ok: false as const, values: undefined }));
+  assert.equal((await deliver(stockist, sold, { [screw.id]: "1" })).ok, false, "the delivery type needs a customer location");
+  await prisma.inventoryOperationtype.updateMany({ where: { warehouseId: warehouse.id, type: "delivery" }, data: { sourceLocationId: shelf.id, destinationLocationId: clients.id } });
+  assert.equal((await deliver(auxiliary, sold, { [screw.id]: "1" })).ok, false, "delivering needs Inventory permissions");
+  for (const quantity of ["0", "-1", "0.5", "21", "12"]) assert.equal((await deliver(stockist, sold, { [screw.id]: quantity })).ok, false, `rejected quantity ${quantity}`);
+  assert.equal(await prisma.inventoryMovement.count(), 0, "a rejected delivery changes nothing");
+  assert.equal((await act(admin, sold, "cerrarPendientes", { reason: "x" })).ok, false, "nothing was delivered yet");
+  const sent = await deliver(stockist, sold, { [screw.id]: "9", [freight.id]: "1" });
+  assert.ok(sent.ok, JSON.stringify(sent));
+  const partly = sent.values as Saved;
+  assert.deepEqual([partly.state, ...partly.lineIds.map(row => row.deliveredQuantity)].sort(), ["partial", "9.000000", "1.000000"].sort());
+  const moves = await prisma.inventoryMovement.findMany({ orderBy: { posting: "asc" }, include: { operation: true } });
+  assert.deepEqual(moves.map(move => [move.sourceLocationId, move.destinationLocationId, move.type, move.quantity.toFixed(0), move.value.toFixed(0)]), [[shelf.id, clients.id, "delivery", "7", "350"], [store2.id, clients.id, "delivery", "2", "100"]]);
+  assert.deepEqual([moves[0].operation.state, moves[0].operation.reference, moves[0].operation.sourceLocationId, moves[0].operationId === moves[1].operationId], ["confirmed", `${sold.name} · Guía 7`, null, true]);
+  assert.deepEqual(await stock(stockist), { [screw.id]: "2.000000" }, "Recepción is never delivered");
+  const cost = await prisma.inventoryValuation.findFirstOrThrow({ where: { productId: screw.id } });
+  assert.deepEqual([cost.quantity.toFixed(0), cost.value.toFixed(0), cost.averageCost.toFixed(0)], ["10", "500", "50"]);
+  const history = await prisma.salesDelivery.findMany({ where: { orderId: sold.id } });
+  assert.deepEqual(history.map(row => [row.productId === freight.id, row.operationId === null, row.quantity.toFixed(0)]).sort(), [[false, false, "9"], [true, true, "1"]]);
+  const deliveries = modelService("sales.delivery");
+  assert.equal((await withActor(reader, () => deliveries.read(prisma, reader, history[0].id))).ok, true, "Consulta follows deliveries");
+  assert.equal((await withActor(at(admin, b), () => deliveries.read(prisma, at(admin, b), history[0].id))).ok, false, "other branches do not");
+  assert.equal((await act(admin, partly, "cancelarConfirmado", { reason: "x" })).ok, false, "a delivered order is not cancelled");
+  assert.equal((await save(admin, { ...partly, lineIds: partly.lineIds.map(row => ({ ...row, deliveredQuantity: "0" })) }).then(result => result.ok ? (result.values as Saved).lineIds[0].deliveredQuantity : null).catch(() => null)) === "0.000000", false, "nobody types what was delivered");
+  // Two people deliver the last pieces at once: only one leaves the warehouse.
+  const latestSold = async () => { const result = await withActor(admin, () => orders.read(prisma, admin, sold.id)); assert.ok(result.ok && result.values); return result.values as Saved; };
+  const now = await latestSold(), both = await Promise.all([deliver(stockist, now, { [screw.id]: "2" }), deliver(admin, now, { [screw.id]: "2" })]);
+  assert.equal(both.filter(result => result.ok).length, 1, JSON.stringify(both));
+  assert.deepEqual(await stock(stockist), { [screw.id]: "0.000000" });
+  const waitingRest = await latestSold();
+  assert.equal((await act(stockist, waitingRest, "cerrarPendientes", { reason: "x" })).ok, false, "only Administrador closes what is pending");
+  const finished = await acted(admin, waitingRest, "cerrarPendientes", { reason: "El cliente ya no lo quiere" });
+  assert.deepEqual([finished.state, finished.lineIds.find(row => row.productId === screw.id)!.closedQuantity], ["delivered", "9.000000"]);
+  assert.equal((await deliver(admin, finished, { [screw.id]: "1" })).ok, false);
+  // Delivered credit is still owed; what was closed without delivering is released.
+  const debt = Number((await summary(admin)).used);
+  await prisma.directoryPartner.update({ where: { id: customer.id }, data: { customerCreditLimit: "100000" } });
+  await prisma.inventoryStock.updateMany({ where: { locationId: shelf.id }, data: { quantity: "5", forecast: "5" } });
+  const owed = await acted(stockist, await saved(stockist, draft()), "confirmar"), half = await deliver(stockist, owed, { [screw.id]: "5" });
+  assert.ok(half.ok, JSON.stringify(half));
+  assert.equal(Number((await summary(admin)).used) - debt, 1160);
+  await acted(admin, half.values as Saved, "cerrarPendientes", { reason: "Sin existencias" });
+  assert.equal(Number((await summary(admin)).used) - debt, 580);
+
   // Catalogues keep what a sale in progress needs.
   const products = modelService("product.product"), partners = modelService("directory.partner");
   const edit = async (service: typeof products, id: string, patch: object) => {
@@ -268,7 +319,7 @@ try {
   const kept = await edit(products, screw.id, { active: false }), profile = await edit(partners, customer.id, { isCustomer: false });
   assert.ok(!kept.ok && kept.fieldErrors?.active, JSON.stringify(kept));
   assert.ok(!profile.ok && profile.fieldErrors?.isCustomer, JSON.stringify(profile));
-  console.log("Ventas: listas de precios, lista del cliente, pedidos, agente, almacén, importes, crédito, autorización, existencias, permisos y guardas comprobados en un esquema temporal.");
+  console.log("Ventas: listas de precios, lista del cliente, pedidos, agente, almacén, importes, crédito, autorización, existencias, entregas, permisos y guardas comprobados en un esquema temporal.");
 } finally {
   await prisma.$disconnect();
   await shared?.$disconnect();

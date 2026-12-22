@@ -1,10 +1,12 @@
 import "server-only";
 import { Fields, Model, ModelValidationError, type ModelContext } from "@/lib/orm";
 import type { RemoveContext } from "@/lib/orm/context";
+import { exceedsOrder } from "../lib/pending";
 import { prepareLine } from "../lib/terms";
 
 const captured = ["productId", "packagingId", "uomId", "quantity", "unitPrice", "discount"];
-const derived = ["packagingName", "packagingQuantity", "baseQuantity", "taxDetail", "subtotal", "taxAmount", "withheldAmount", "total"];
+const derived = ["packagingName", "packagingQuantity", "baseQuantity", "taxDetail", "subtotal", "taxAmount", "withheldAmount", "total", "deliveredQuantity", "closedQuantity"];
+const progressFields: Readonly<Record<string, "deliveredQuantity" | "closedQuantity">> = { entregar: "deliveredQuantity", cerrarPendientes: "closedQuantity" };
 
 /** Quantity and price are per packaging, or per unit without one. Derived values are copies, not live links. */
 export class OrderLine extends Model {
@@ -23,6 +25,9 @@ export class OrderLine extends Model {
   taxAmount = Fields.Decimal({ label: "Impuestos de la línea", precision: 18, scale: 2, required: true, default: "0", min: "0", list: false });
   withheldAmount = Fields.Decimal({ label: "Retenciones de la línea", precision: 18, scale: 2, required: true, default: "0", min: "0", list: false });
   total = Fields.Decimal({ label: "Total de la línea", precision: 18, scale: 2, required: true, default: "0", list: false });
+  // Both in UdM. Only the order's actions move them; what is left is the single pending balance.
+  deliveredQuantity = Fields.Decimal({ label: "Entregado", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true });
+  closedQuantity = Fields.Decimal({ label: "Cerrado sin entregar", precision: 24, scale: 6, required: true, default: "0", min: "0", tracking: true, list: false });
 
   async beforeSave(values: Record<string, unknown>, context: ModelContext) {
     const owner = await context.env.SalesOrder.read(String(values.orderId), ["state", "applyTaxes"]);
@@ -30,7 +35,11 @@ export class OrderLine extends Model {
     // Order actions freeze the lines exactly as they were saved and shown.
     if (context.action || owner.state !== "draft") {
       if (!context.previous || captured.some(field => String(values[field] ?? "") !== String(context.previous?.[field] ?? ""))) throw new ModelValidationError("El pedido ya no está en Cotización; sus productos no se modifican.");
-      return { ...values, ...Object.fromEntries(derived.map(field => [field, context.previous?.[field]])) };
+      const next: Record<string, unknown> = { ...values, ...Object.fromEntries(derived.map(field => [field, context.previous?.[field]])) };
+      const progress = context.action ? progressFields[context.action] : undefined;
+      if (progress) next[progress] = values[progress];
+      if (exceedsOrder(next)) throw new ModelValidationError("No se puede entregar más de lo pedido.");
+      return next;
     }
     return prepareLine(values, owner.applyTaxes === true, context.previous, context);
   }

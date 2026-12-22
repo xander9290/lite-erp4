@@ -2,9 +2,10 @@
   "generator": "lite-erp-orm-v1",
   "module": "actions-sales",
   "files": {
-    "environment.ts": "a0a450554233e87fe44f51df7812f344eb7823cdcd0c3f0113f93b5143a13dd2",
-    "SalesOrder.actions.ts": "8072c53abacb890653e310aa512f6937dfbed12099f6f9207e9c87067e083208",
+    "environment.ts": "38f2cdbc6dbdf4b302bded296368c73817bc080a292a661c1e5f5dc1bbb3860d",
+    "SalesOrder.actions.ts": "38ed64743460ee05944e3ddafdfbd6a0684970d3363131131551bf7550163de5",
     "SalesOrderline.actions.ts": "1ce76740d8f34c46784f7157ebc835ce99a2df2d987fdcc67b1104d904f0f41d",
+    "SalesDelivery.actions.ts": "ef351db6c6174aaeb5f93f07ef96a764b726490c1a6af421ef84626406725b0a",
     "SalesPricelist.actions.ts": "ab4767332a526b5b2606fd2578f105e171a1aec671d139c6d312795abde9b480",
     "SalesSaleprice.actions.ts": "28d6d99595376ac8b3890ee21f6901544eedefd1ad38dca916be13b82d8d17b8",
     "SalesDirectoryPartner.actions.ts": "99e5274ffbc37ab237faeaea1d57dc8d3ed2f235a56f0746a64e9c8de9004c39"

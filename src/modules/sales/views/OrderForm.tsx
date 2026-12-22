@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { ChevronDown } from "lucide-react";
-import ModelForm, { ModelExtensions } from "@/components/modules/ModelForm";
+import ModelForm, { ModelChildCollections, ModelExtensions } from "@/components/modules/ModelForm";
 import Modal from "@/components/ui/alerts/Modal";
 import FieldBoolean from "@/components/ui/form/FieldBoolean";
 import FieldDate from "@/components/ui/form/FieldDate";
@@ -21,10 +21,13 @@ import NotebookPage from "@/components/ui/form/NotebookPage";
 import { SalesOrderActions as actions } from "@/generated/orm/actions/sales/SalesOrder.actions";
 import type { ModelClientConfig } from "@/lib/modules/config";
 import { compareDecimals, formatDecimal, formatSignificant, normalizeDecimal } from "@/lib/orm/decimal";
-import { QuantityText, useUnitDecimals } from "@/modules/product/components/FieldQuantity";
+import { quantityCell, QuantityText, useUnitDecimals } from "@/modules/product/components/FieldQuantity";
 import { computeLine, parseTaxes, sumLines, type LineAmounts } from "@/modules/product/lib/amounts";
+import { isPositive } from "@/modules/product/lib/quantities";
+import { pendingQuantity, type Progress } from "../lib/pending";
 import { priceChoices } from "../lib/price-options";
 import { saleAvailability, saleCustomerCredit, saleLineQuote, saleOrderDefaults, saleOrderPrices } from "../order-actions";
+import DeliverButton from "./DeliverButton";
 import ProductInfoButton from "./ProductInfoButton";
 
 type Row = Record<string, unknown>;
@@ -194,12 +197,25 @@ function AmountCell({ name, field, draft }: { name: string; field: "baseQuantity
   return <span className="block text-right tabular-nums">{typeof value !== "string" ? "—" : field === "baseQuantity" ? formatSignificant(value, unit) : formatDecimal(value, 2)}</span>;
 }
 
+/** What is still to be delivered; a closed remainder is no longer pending, but stays visible. */
+function PendingCell({ name }: { name: string }) {
+  const row = useWatch({ name }) as (Progress & Row) | undefined;
+  if (!row) return null;
+  const pending = pendingQuantity(row);
+  return (
+    <span className="block text-right tabular-nums">
+      <span className={isPositive(pending) ? "font-semibold text-warning" : ""}><QuantityText value={pending} uomId={row.uomId} /></span>
+      {isPositive(row.closedQuantity) && <span className="block text-xs text-base-content/70">Cerrado: <QuantityText value={row.closedQuantity} uomId={row.uomId} /></span>}
+    </span>
+  );
+}
+
 /** Informative: nothing is reserved. Services and hidden stock show a dash. */
 function AvailableCell({ name, available, draft }: { name: string; available: Available; draft: boolean }) {
   const row = useWatch({ name }) as Row | undefined;
   const stock = available?.[String(row?.productId ?? "")];
   if (stock === undefined) return <span className="block text-right">—</span>;
-  const wanted = draft ? previewQuantity(row) : row?.baseQuantity;
+  const wanted = draft ? previewQuantity(row) : row && pendingQuantity(row);
   const short = typeof wanted === "string" && compareDecimals(wanted, stock) > 0;
   return (
     <span className={`block text-right tabular-nums ${short ? "font-semibold text-warning" : ""}`} title={short ? "No alcanza en este almacén" : undefined}>
@@ -269,12 +285,13 @@ function CreditStatus({ draft }: { draft: boolean }) {
   );
 }
 
-/** Asked again when the warehouse or the products change. */
+/** Asked again when the warehouse or the products change, and after each delivery. */
 function useAvailability(): Available {
   const warehouseId = useWatch({ name: "warehouseId" }) as string | null | undefined;
   const rows = (useWatch({ name: "lineIds" }) ?? []) as Row[];
   const products = [...new Set(rows.flatMap(row => row.productId ? [String(row.productId)] : []))].sort().join(",");
-  const key = warehouseId && products ? `${warehouseId}:${products}` : "";
+  const delivered = rows.map(row => String(row.deliveredQuantity ?? "")).join(",");
+  const key = warehouseId && products ? `${warehouseId}:${products}:${delivered}` : "";
   const [loaded, setLoaded] = useState<{ key: string; stock: Available } | null>(null);
   useEffect(() => {
     if (!warehouseId || !products) return;
@@ -362,12 +379,13 @@ function WarehouseDialog({ onClose }: { onClose: () => void }) {
 }
 
 function OrderFields({ config }: { config: ModelClientConfig }) {
-  const [state, creditReason] = useWatch({ name: ["state", "creditReason"] });
+  const [state, creditReason, closeReason] = useWatch({ name: ["state", "creditReason", "closeReason"] });
   const { getValues, setValue } = useFormContext();
   const [askWarehouse, setAskWarehouse] = useState(false);
   const available = useAvailability();
   const draft = state === "draft", submitted = state === "submitted", confirmed = state === "confirmed", cancelled = state === "cancelled";
-  const open = draft || submitted;
+  const partial = state === "partial", delivered = state === "delivered";
+  const open = draft || submitted, agreed = confirmed || partial || delivered;
   const showPrices = !config.fieldAccess?.total?.noRead;
   const prices = usePrices(showPrices, draft);
   useOrderDefaults();
@@ -379,6 +397,8 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
         <FormButton action={actions.autorizarCredito} invisible={!submitted} variant="secondary" />
         <FormButton action={actions.volverACotizacion} invisible={!submitted} variant="secondary" />
         <FormButton action={actions.cancelar} invisible={!open} variant="secondary" />
+        <DeliverButton invisible={!confirmed && !partial} />
+        <FormButton action={actions.cerrarPendientes} invisible={!partial} variant="secondary" confirm="¿Dejar de entregar lo que falta? El pedido quedará como Entregado y ese pendiente ya no podrá entregarse." />
         <FormButton action={actions.cancelarConfirmado} invisible={!confirmed} variant="secondary" />
         <FieldSelect name="state" widget="statebar" readOnly />
       </FormHeader>
@@ -391,8 +411,8 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
         {/* Los términos mostrados son de la otra forma de venta: el servidor copia los suyos al guardar. */}
         <FieldSelect name="paymentMode" readOnly={!draft} onChange={() => { setValue("paymentTerms", null); setValue("paymentDays", null); }} direction="inline" />
         <FieldDate name="validUntil" type="date" readOnly={!draft} direction="inline" />
-        <FieldDate name="expectedDate" type="date" readOnly={!draft && !confirmed} direction="inline" />
-        <FieldText name="customerReference" label="Referencia" readOnly={!draft && !confirmed} placeholder="Pedido u orden del cliente" direction="inline" />
+        <FieldDate name="expectedDate" type="date" readOnly={!draft && !agreed} direction="inline" />
+        <FieldText name="customerReference" label="Referencia" readOnly={!draft && !agreed} placeholder="Pedido u orden del cliente" direction="inline" />
         <FieldBoolean name="applyTaxes" readOnly={!draft} direction="inline" />
       </FormGroup>
       <FormGroup id="information" legend="Condiciones y seguimiento">
@@ -401,8 +421,9 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
         <FieldMany2One name="salesAgentId" readOnly placeholder="Sin agente asignado" direction="inline" />
         <FieldMany2One name="attendedById" readOnly direction="inline" />
         <FieldMany2One name="companyId" readOnly direction="inline" />
-        <FieldDate name="confirmedAt" type="datetime" readOnly invisible={!confirmed && !cancelled} direction="inline" />
+        <FieldDate name="confirmedAt" type="datetime" readOnly invisible={!agreed && !cancelled} direction="inline" />
         <FieldText name="creditReason" label="Crédito autorizado" readOnly invisible={!creditReason} direction="inline" />
+        <FieldText name="closeReason" readOnly invisible={!closeReason} direction="inline" />
         <FieldText name="cancelReason" readOnly invisible={!cancelled} direction="inline" />
         {showPrices && open && <CreditStatus draft={draft} />}
       </FormGroup>
@@ -422,17 +443,24 @@ function OrderFields({ config }: { config: ModelClientConfig }) {
             <FieldOne2many.Column name="packagingId" width="10%" render={({ fieldName, readOnly }) => <PackagingCell fieldName={fieldName as CellProps["fieldName"]} readOnly={readOnly || !draft} />} />
             <FieldOne2many.Column name="quantity" width="8%" align="right" render={({ cellProps, fieldName }) => <QuantityCell cellProps={cellProps} fieldName={fieldName} />} />
             <FieldOne2many.Column name="baseQuantity" width="8%" align="right" render={({ index }) => <AmountCell name={`lineIds.${index}`} field="baseQuantity" draft={draft} />} />
-            <FieldOne2many.Column name="packagingQuantity" label="Disponible" width="8%" align="right" readOnly invisible={cancelled} render={({ index }) => <AvailableCell name={`lineIds.${index}`} available={available} draft={draft} />} />
+            <FieldOne2many.Column name="packagingQuantity" label="Disponible" width="8%" align="right" readOnly invisible={cancelled || delivered} render={({ index }) => <AvailableCell name={`lineIds.${index}`} available={available} draft={draft} />} />
             <FieldOne2many.Column name="uomId" width="9%" readOnly />
             <FieldOne2many.Column name="unitPrice" width="10%" align="right" invisible={!showPrices} render={({ cellProps, index }) => <PriceCell cellProps={cellProps} name={`lineIds.${index}`} prices={prices} draft={draft} />} />
             <FieldOne2many.Column name="discount" width="6%" align="right" invisible={!showPrices} />
-            <FieldOne2many.Column name="taxDetail" width="10%" invisible={!showPrices} render={({ fieldName }) => <TaxCell name={fieldName("taxDetail")} />} />
+            <FieldOne2many.Column name="taxDetail" width="10%" invisible={!showPrices || agreed} render={({ fieldName }) => <TaxCell name={fieldName("taxDetail")} />} />
             <FieldOne2many.Column name="subtotal" width="9%" align="right" invisible={!showPrices} render={({ index }) => <AmountCell name={`lineIds.${index}`} field="subtotal" draft={draft} />} />
+            <FieldOne2many.Column name="deliveredQuantity" width="8%" align="right" readOnly invisible={!agreed} render={quantityCell} />
+            <FieldOne2many.Column name="closedQuantity" label="Pendiente" width="8%" align="right" readOnly invisible={!agreed} render={({ index }) => <PendingCell name={`lineIds.${index}`} />} />
           </FieldOne2many>
         </NotebookPage>
+        {(partial || delivered) && (
+          <NotebookPage name="deliveries" label="Entregas">
+            <ModelChildCollections name="deliveryIds" frame={false} create={false} />
+          </NotebookPage>
+        )}
         <NotebookPage name="notes" label="Notas" className="p-1">
           <FormGroup id="notes" legend="Notas del pedido" fullWidth>
-            <FieldText name="notes" widget="long" label="" aria-label="Notas" readOnly={!draft && !confirmed} />
+            <FieldText name="notes" widget="long" label="" aria-label="Notas" readOnly={!draft && !agreed} />
           </FormGroup>
         </NotebookPage>
       </Notebook>

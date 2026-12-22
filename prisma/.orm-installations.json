@@ -210,7 +210,7 @@
     },
     "sales": {
       "file": "orm-sales.prisma",
-      "hash": "37421777a583d8d6f40802ecba5099ca57228922cd5651e10d1abc58fe22b178",
+      "hash": "f6dfbf932ca0cd092845e7cdee5166ce3bf3bccd3f154c07d65d6896947d27ff",
       "inverses": [
         {
           "file": "orm-directory.prisma",
@@ -220,7 +220,7 @@
         {
           "file": "orm-company.prisma",
           "target": "CompanyCompany",
-          "text": "\n  // BEGIN lite-erp:sales:CompanyCompany\n  salesOrderCompanyIdRecords SalesOrder[] @relation(\"SalesOrder_companyId\")\n  // END lite-erp:sales:CompanyCompany\n"
+          "text": "\n  // BEGIN lite-erp:sales:CompanyCompany\n  salesOrderCompanyIdRecords SalesOrder[] @relation(\"SalesOrder_companyId\")\n  salesDeliveryCompanyIdRecords SalesDelivery[] @relation(\"SalesDelivery_companyId\")\n  // END lite-erp:sales:CompanyCompany\n"
         },
         {
           "file": "orm-inventory.prisma",
@@ -230,12 +230,12 @@
         {
           "file": "user.prisma",
           "target": "User",
-          "text": "\n  // BEGIN lite-erp:sales:User\n  salesOrderSalesAgentIdRecords SalesOrder[] @relation(\"SalesOrder_salesAgentId\")\n  salesOrderAttendedByIdRecords SalesOrder[] @relation(\"SalesOrder_attendedById\")\n  salesOrderCreatedRecords SalesOrder[] @relation(\"SalesOrder_createBy\")\n  salesOrderlineCreatedRecords SalesOrderline[] @relation(\"SalesOrderline_createBy\")\n  salesPricelistCreatedRecords SalesPricelist[] @relation(\"SalesPricelist_createBy\")\n  salesSalepriceCreatedRecords SalesSaleprice[] @relation(\"SalesSaleprice_createBy\")\n  salesDirectoryPartnerCreatedRecords SalesDirectoryPartner[] @relation(\"SalesDirectoryPartner_createBy\")\n  // END lite-erp:sales:User\n"
+          "text": "\n  // BEGIN lite-erp:sales:User\n  salesOrderSalesAgentIdRecords SalesOrder[] @relation(\"SalesOrder_salesAgentId\")\n  salesOrderAttendedByIdRecords SalesOrder[] @relation(\"SalesOrder_attendedById\")\n  salesOrderCreatedRecords SalesOrder[] @relation(\"SalesOrder_createBy\")\n  salesOrderlineCreatedRecords SalesOrderline[] @relation(\"SalesOrderline_createBy\")\n  salesDeliveryCreatedRecords SalesDelivery[] @relation(\"SalesDelivery_createBy\")\n  salesPricelistCreatedRecords SalesPricelist[] @relation(\"SalesPricelist_createBy\")\n  salesSalepriceCreatedRecords SalesSaleprice[] @relation(\"SalesSaleprice_createBy\")\n  salesDirectoryPartnerCreatedRecords SalesDirectoryPartner[] @relation(\"SalesDirectoryPartner_createBy\")\n  // END lite-erp:sales:User\n"
         },
         {
           "file": "orm-product.prisma",
           "target": "ProductProduct",
-          "text": "\n  // BEGIN lite-erp:sales:ProductProduct\n  salesOrderlineProductIdRecords SalesOrderline[] @relation(\"SalesOrderline_productId\")\n  salesSalepriceProductIdRecords SalesSaleprice[] @relation(\"SalesSaleprice_productId\")\n  // END lite-erp:sales:ProductProduct\n"
+          "text": "\n  // BEGIN lite-erp:sales:ProductProduct\n  salesOrderlineProductIdRecords SalesOrderline[] @relation(\"SalesOrderline_productId\")\n  salesDeliveryProductIdRecords SalesDelivery[] @relation(\"SalesDelivery_productId\")\n  salesSalepriceProductIdRecords SalesSaleprice[] @relation(\"SalesSaleprice_productId\")\n  // END lite-erp:sales:ProductProduct\n"
         },
         {
           "file": "orm-product.prisma",
@@ -245,7 +245,12 @@
         {
           "file": "orm-product.prisma",
           "target": "ProductUom",
-          "text": "\n  // BEGIN lite-erp:sales:ProductUom\n  salesOrderlineUomIdRecords SalesOrderline[] @relation(\"SalesOrderline_uomId\")\n  // END lite-erp:sales:ProductUom\n"
+          "text": "\n  // BEGIN lite-erp:sales:ProductUom\n  salesOrderlineUomIdRecords SalesOrderline[] @relation(\"SalesOrderline_uomId\")\n  salesDeliveryUomIdRecords SalesDelivery[] @relation(\"SalesDelivery_uomId\")\n  // END lite-erp:sales:ProductUom\n"
+        },
+        {
+          "file": "orm-inventory.prisma",
+          "target": "InventoryOperation",
+          "text": "\n  // BEGIN lite-erp:sales:InventoryOperation\n  salesDeliveryOperationIdRecords SalesDelivery[] @relation(\"SalesDelivery_operationId\")\n  // END lite-erp:sales:InventoryOperation\n"
         }
       ]
     }

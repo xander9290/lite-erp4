@@ -100,6 +100,7 @@ model User {
   salesOrderAttendedByIdRecords SalesOrder[] @relation("SalesOrder_attendedById")
   salesOrderCreatedRecords SalesOrder[] @relation("SalesOrder_createBy")
   salesOrderlineCreatedRecords SalesOrderline[] @relation("SalesOrderline_createBy")
+  salesDeliveryCreatedRecords SalesDelivery[] @relation("SalesDelivery_createBy")
   salesPricelistCreatedRecords SalesPricelist[] @relation("SalesPricelist_createBy")
   salesSalepriceCreatedRecords SalesSaleprice[] @relation("SalesSaleprice_createBy")
   salesDirectoryPartnerCreatedRecords SalesDirectoryPartner[] @relation("SalesDirectoryPartner_createBy")

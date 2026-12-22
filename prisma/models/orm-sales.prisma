@@ -3,6 +3,8 @@ enum SalesOrderStateEnum {
   draft
   submitted
   confirmed
+  partial
+  delivered
   cancelled
   @@map("sales_order_state")
 }
@@ -42,6 +44,7 @@ model SalesOrder {
   confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
   creditReason String? @map("credit_reason") @db.VarChar(500)
   cancelReason String? @map("cancel_reason") @db.VarChar(500)
+  closeReason String? @map("close_reason") @db.VarChar(500)
   createBy String? @map("create_by")
   createByUser User? @relation("SalesOrder_createBy", fields: [createBy], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -54,6 +57,7 @@ model SalesOrder {
   @@index([createBy])
   @@map("sales_order")
   salesOrderlineOrderIdRecords SalesOrderline[] @relation("SalesOrderline_orderId")
+  salesDeliveryOrderIdRecords SalesDelivery[] @relation("SalesDelivery_orderId")
 }
 
 model SalesOrderline {
@@ -77,6 +81,8 @@ model SalesOrderline {
   taxAmount Decimal @default("0.00") @map("tax_amount") @db.Decimal(18, 2)
   withheldAmount Decimal @default("0.00") @map("withheld_amount") @db.Decimal(18, 2)
   total Decimal @default("0.00") @db.Decimal(18, 2)
+  deliveredQuantity Decimal @default("0.000000") @map("delivered_quantity") @db.Decimal(24, 6)
+  closedQuantity Decimal @default("0.000000") @map("closed_quantity") @db.Decimal(24, 6)
   createBy String? @map("create_by")
   createByUser User? @relation("SalesOrderline_createBy", fields: [createBy], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -87,6 +93,39 @@ model SalesOrderline {
   @@index([uomId])
   @@index([createBy])
   @@map("sales_orderline")
+  salesDeliveryOrderLineIdRecords SalesDelivery[] @relation("SalesDelivery_orderLineId")
+}
+
+model SalesDelivery {
+  id String @id @default(cuid())
+  name String @db.VarChar(120)
+  orderId String @map("order_id")
+  order SalesOrder @relation("SalesDelivery_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  orderLineId String @map("order_line_id")
+  orderLine SalesOrderline @relation("SalesDelivery_orderLineId", fields: [orderLineId], references: [id], onDelete: Restrict)
+  companyId String @map("company_id")
+  company CompanyCompany @relation("SalesDelivery_companyId", fields: [companyId], references: [id], onDelete: Restrict)
+  operationId String? @map("operation_id")
+  operation InventoryOperation? @relation("SalesDelivery_operationId", fields: [operationId], references: [id], onDelete: Restrict)
+  deliveredAt DateTime @map("delivered_at") @db.Timestamptz(3)
+  productId String @map("product_id")
+  product ProductProduct @relation("SalesDelivery_productId", fields: [productId], references: [id], onDelete: Restrict)
+  quantity Decimal @db.Decimal(24, 6)
+  uomId String @map("uom_id")
+  uom ProductUom @relation("SalesDelivery_uomId", fields: [uomId], references: [id], onDelete: Restrict)
+  reference String? @db.VarChar(60)
+  createBy String? @map("create_by")
+  createByUser User? @relation("SalesDelivery_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([orderId])
+  @@index([orderLineId])
+  @@index([companyId])
+  @@index([operationId])
+  @@index([productId])
+  @@index([uomId])
+  @@index([createBy])
+  @@map("sales_delivery")
 }
 
 model SalesPricelist {

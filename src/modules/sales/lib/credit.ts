@@ -2,20 +2,21 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { ModelValidationError, type ModelContext } from "@/lib/orm";
 import { customerConditions } from "@/modules/directory/lib/commercial-terms";
-import { creditAvailable, exceedsCredit } from "./credit-values";
+import { closedAmount, creditAvailable, exceedsCredit } from "./credit-values";
 
 type Values = Readonly<Record<string, unknown>>;
 
 /**
  * Credit belongs to the contact, so orders of every branch count; only the sum is published.
- * Until customer invoices exist, a confirmed credit order uses the limit until it is cancelled.
+ * Until customer invoices exist, a credit order uses the limit from its confirmation, also after
+ * its delivery; what was cancelled or closed without delivering is released.
  */
 export async function customerCredit(tx: Prisma.TransactionClient, customerId: string, exceptOrderId?: string) {
   const conditions = await customerConditions(tx, customerId);
-  const { _sum } = await tx.salesOrder.aggregate({
-    where: { customerId, state: "confirmed", paymentMode: "credit", ...(exceptOrderId ? { id: { not: exceptOrderId } } : {}) }, _sum: { total: true },
-  });
-  const used = _sum.total?.toFixed(2) ?? "0.00";
+  const where: Prisma.SalesOrderWhereInput = { customerId, state: { in: ["confirmed", "partial", "delivered"] }, paymentMode: "credit", ...(exceptOrderId ? { id: { not: exceptOrderId } } : {}) };
+  const { _sum } = await tx.salesOrder.aggregate({ where, _sum: { total: true } });
+  const closed = await tx.salesOrderline.findMany({ where: { closedQuantity: { gt: 0 }, order: where }, select: { total: true, baseQuantity: true, closedQuantity: true } });
+  const used = creditAvailable(_sum.total?.toFixed(2) ?? "0.00", closedAmount(closed.map(line => ({ total: line.total.toFixed(2), baseQuantity: line.baseQuantity.toFixed(6), closedQuantity: line.closedQuantity.toFixed(6) }))));
   return { ...conditions, used, available: creditAvailable(conditions.creditLimit, used) };
 }
 

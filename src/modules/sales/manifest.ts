@@ -1,5 +1,6 @@
 import "server-only";
 import { defineModule } from "@/lib/modules/define";
+import { Delivery } from "./models/delivery";
 import { Order } from "./models/order";
 import { OrderLine } from "./models/orderline";
 import { SalesPartner } from "./models/partner-guard";
@@ -9,7 +10,7 @@ import { SalePrice } from "./models/saleprice";
 
 const orderForm = () => import("./views/OrderForm"), orderList = () => import("./views/OrderList");
 
-/** Pedidos de venta. La entrega será de Inventario y la factura, de Facturación. */
+/** Pedidos de venta. La salida la registra Inventario; la factura será de Facturación. */
 export default defineModule({
   id: "sales",
   name: "Ventas",
@@ -26,9 +27,15 @@ export default defineModule({
         orders: { label: "Pedidos de venta", view: "list", views: { list: orderList, form: orderForm } },
         // Still being negotiated, or waiting for an authorization.
         quotes: { label: "Cotizaciones", view: "list", domain: d => d.in("state", ["draft", "submitted"]), views: { list: orderList, form: orderForm } },
+        pending: { label: "Por entregar", view: "list", domain: d => d.in("state", ["confirmed", "partial"]), views: { list: orderList, form: orderForm } },
       },
     },
     orderline: OrderLine,
+    delivery: {
+      model: Delivery,
+      list: { fields: ["name", "deliveredAt", "productId", "quantity", "uomId", "reference"] },
+      views: { form: () => import("./views/DeliveryForm") },
+    },
     pricelist: PriceList,
     saleprice: {
       model: SalePrice,
@@ -49,6 +56,7 @@ export default defineModule({
     { group: "auxiliar", models: ["orderline"], perms: "crud" },
     { group: "auxiliar", models: ["saleprice", "pricelist"], perms: "r" },
     { group: "read", models: ["order", "orderline"], perms: "r" },
+    ...["admin", "auxiliar", "read"].map(group => ({ group, models: ["delivery"], perms: "r" as const })),
   ],
   // Consulta follows sales without seeing prices, as in Compras and Facturación.
   fieldPolicies: [
@@ -56,13 +64,14 @@ export default defineModule({
     { group: "read", model: "orderline", fields: ["unitPrice", "discount", "taxDetail", "subtotal", "taxAmount", "withheldAmount", "total"], noRead: true },
   ],
   rules: [
-    { id: "order-company", label: "Pedidos de la sucursal activa", models: ["order"], bypassAdmin: false, domain: d => d.eq("companyId", d.company.id) },
+    { id: "order-company", label: "Pedidos y entregas de la sucursal activa", models: ["order", "delivery"], bypassAdmin: false, domain: d => d.eq("companyId", d.company.id) },
     { id: "price-matrix", label: "Precios de la matriz de la sucursal activa", models: ["saleprice"], bypassAdmin: false, domain: d => d.eq("matrixId", d.company.parentId) },
   ],
   menu: {
     Ventas: {
       "Pedidos de venta": { model: "order", screen: "orders" },
       Cotizaciones: { model: "order", screen: "quotes" },
+      "Por entregar": { model: "order", screen: "pending" },
     },
     // The amounts (saleprice) are captured in each product, so they have no menu of their own.
     Configuración: { "Precios de venta": "pricelist" },

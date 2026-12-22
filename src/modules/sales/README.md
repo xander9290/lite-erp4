@@ -1,12 +1,12 @@
 # Ventas
 
-Fase 1 en código desde el 2026-12-21; activación y pruebas por máquina en
+Fases 1 (pedido) y 2 (entregas) confirmadas por el usuario en desarrollo Mac el 2026-12-21; activación y pruebas por máquina en
 [continuidad](../../../docs/estado-proyecto.md). Lo básico pero esencial: Odoo es referencia, no modelo.
 Depende de Company, Directorio, Productos e Inventario; no de Compras.
 
 ## Pedido de venta
 
-- Un solo documento: Cotización → (Por autorizar) → Confirmado, o Cancelado. Auxiliar prepara, confirma y
+- Un solo documento: Cotización → (Por autorizar) → Confirmado → (Entregado parcial) → Entregado, o Cancelado. Auxiliar prepara, confirma y
   cancela sin confirmar; sólo Administrador autoriza crédito y cancela confirmados. Siempre con motivo.
 - Pertenece a la sucursal activa, incluidos superusuarios. Folio sucursal/almacén/PV-.
 - Línea: producto activo con «Se puede vender», empaque opcional, cantidad, precio sin impuestos y
@@ -17,14 +17,14 @@ Depende de Company, Directorio, Productos e Inventario; no de Compras.
   Ambos los escribe el servidor; son de sólo lectura.
 - Almacén de salida: activo, de la sucursal y con un tipo de operación activo de clase Entrega. Si hay uno se
   propone; si hay varios queda vacío y se pide al capturar el producto. Es uno por pedido.
-- El botón de información del renglón muestra existencia interna sin descontar pedidos, lo pedido en
+- El botón de información del renglón muestra existencia interna sin descontar pedidos, lo pendiente de entregar en
   confirmados del almacén, precios y existencia en otros almacenes de la matriz. Esto último es una excepción
   aprobada al aislamiento por sucursal: sólo sucursal, almacén y cantidad, para quien ya consulta existencias.
 - Vigencia: se propone hoy más los días de los términos del cliente, u hoy si no tiene; puede cambiarse. Una cotización vencida no se confirma hasta actualizarla.
-- Confirmado sólo admite cambiar entrega prevista, referencia y notas. Sólo MXN.
-- No reserva, mueve ni pronostica existencias. «Disponible» es el stock interno del almacén, informativo;
+- Desde Confirmado sólo admite cambiar entrega prevista, referencia y notas. Sólo MXN.
+- No reserva ni pronostica existencias; sólo las entregas las mueven. «Disponible» es el stock interno del almacén, informativo;
   muestra un guion para servicios o si la persona no puede consultar Inventario completo.
-- Un producto o cliente en pedidos por autorizar o confirmados conserva sus datos esenciales.
+- Un producto o cliente en pedidos por autorizar, confirmados o entregados en parte conserva sus datos esenciales.
 
 ## Crédito
 
@@ -34,8 +34,24 @@ Depende de Company, Directorio, Productos e Inventario; no de Compras.
   todas las sucursales**; sólo se publica la suma. Usar exactamente lo disponible está permitido.
 - Si lo supera: se vende de contado o se solicita autorización; Administrador la concede con motivo.
 - Suspendido, sin términos o sin días: sólo contado. No se autoriza desde el pedido; se cambia el contacto.
-- **Límite de esta fase:** sin entregas ni cobros, un pedido a crédito confirmado ocupa el límite hasta
-  cancelarse. Con las facturas de cliente se usará el saldo real y se detendrá también por facturas vencidas.
+- **Límite de esta fase:** sin cobros, un pedido a crédito ocupa el límite desde que se confirma, también ya
+  entregado. Sólo lo liberan cancelarlo o, en proporción, cerrar pendientes. Con las facturas de cliente se usará el saldo real y se detendrá también por facturas vencidas.
+
+## Entregas
+
+- «Entregar» propone lo pendiente que alcanza en el almacén, en UdM; se corrigen las diferencias. Guía o quién
+  recibió es opcional. Auxiliar y Administrador, en las entregas que hagan falta; también en ventas de contado.
+- Cada entrega crea un INV confirmado e inmutable, al costo promedio. Sale primero del origen predeterminado del
+  tipo de operación y luego de las demás ubicaciones internas del almacén, por nombre; nunca de Recepción ni
+  Cuarentena. Con varios orígenes, cada movimiento guarda el suyo y el documento queda sin origen único.
+- El pendiente vive sólo en el pedido (pedido − entregado − cerrado). No se entrega de más ni sin existencias.
+- Los servicios se entregan en la misma acción y no crean INV.
+- «Cerrar pendientes»: sólo Administrador, con motivo, si ya se entregó algo. Con entregas no se cancela.
+- `Delivery` guarda qué salió de cada línea y en qué INV, para la futura factura. Nadie lo edita.
+- El almacén necesita un tipo de operación de clase Entrega con destino de tipo Cliente; si hay varios, se usa el
+  primero por código. Quien entrega mercancía necesita también Auxiliar o Administrador en Inventario.
+- La devolución del cliente se registra en Inventario sobre el movimiento original; no reabre el pedido.
+- `inventory/lib/sale-deliveries.ts` registra la salida: Inventario no depende de Ventas.
 
 ## Precios de venta
 
@@ -58,5 +74,5 @@ necesita al menos Consulta en Company, Directorio, Productos e Inventario.
 
 ## Pendiente
 
-Fase 2, entregas mediante Inventario; fase 3, facturas de cliente y cobros en Facturación. Después: impresión,
+Fase 3, facturas de cliente y cobros en Facturación. Después: impresión,
 escaneo, dirección de entrega, opciones de pago del cliente y devoluciones desde el pedido.

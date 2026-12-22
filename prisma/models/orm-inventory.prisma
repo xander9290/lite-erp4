@@ -636,6 +636,10 @@ model InventoryOperation {
   // BEGIN lite-erp:purchase:InventoryOperation
   purchaseReceiptOperationIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_operationId")
   // END lite-erp:purchase:InventoryOperation
+
+  // BEGIN lite-erp:sales:InventoryOperation
+  salesDeliveryOperationIdRecords SalesDelivery[] @relation("SalesDelivery_operationId")
+  // END lite-erp:sales:InventoryOperation
 }
 
 model InventoryOperationline {

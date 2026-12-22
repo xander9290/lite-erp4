@@ -1,19 +1,13 @@
-import { normalizeDecimal } from "@/lib/orm/decimal";
+import { isPositive, quantityText as text, quantityUnits as units, remainingQuantity } from "@/modules/product/lib/quantities";
 
 /** Browser-safe. An order line is pending until it is received or its shortage is closed. */
 export type Progress = Readonly<{ baseQuantity?: unknown; receivedQuantity?: unknown; closedQuantity?: unknown }>;
 
-const units = (value: unknown) => BigInt(normalizeDecimal(String(value || "0"), { precision: 24, scale: 6 }).replace(".", ""));
-function text(value: bigint): string {
-  const digits = value.toString().padStart(7, "0");
-  return `${digits.slice(0, -6)}.${digits.slice(-6)}`;
-}
 const remaining = (line: Progress) => units(line.baseQuantity) - units(line.receivedQuantity) - units(line.closedQuantity);
 
 export const exceedsOrder = (line: Progress) => remaining(line) < 0n;
-export function pendingQuantity(line: Progress): string { const value = remaining(line); return text(value > 0n ? value : 0n); }
-export const addQuantity = (left: unknown, right: unknown) => text(units(left) + units(right));
-export const isPositive = (value: unknown) => units(value) > 0n;
+export const pendingQuantity = (line: Progress) => remainingQuantity(line.baseQuantity, line.receivedQuantity, line.closedQuantity);
+export { addQuantity, isPositive } from "@/modules/product/lib/quantities";
 export const progressState = (lines: readonly Progress[]) => lines.every(line => !isPositive(pendingQuantity(line))) ? "received" as const : "partial" as const;
 
 /** Orders waiting for authorization or goods cover replenishment; drafts and closed orders do not. */

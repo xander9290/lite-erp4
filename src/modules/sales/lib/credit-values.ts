@@ -1,4 +1,5 @@
 import { normalizeDecimal } from "@/lib/orm/decimal";
+import { quantityUnits } from "@/modules/product/lib/quantities";
 
 const cents = (value: string) => BigInt(normalizeDecimal(value, { precision: 38, scale: 2 }).replace(".", ""));
 function text(value: bigint) {
@@ -10,3 +11,9 @@ function text(value: bigint) {
 export const creditAvailable = (limit: string, used: string) => text(cents(limit) - cents(used));
 /** Using exactly what is left is allowed. */
 export const exceedsCredit = (total: string, limit: string, used: string) => cents(total) > cents(limit) - cents(used);
+
+/** Part of the line totals that was closed without delivering: it is not owed. Rounded down, never forgiving more. */
+export const closedAmount = (lines: readonly Readonly<{ total: string; baseQuantity: string; closedQuantity: string }>[]) => text(lines.reduce((sum, line) => {
+  const ordered = quantityUnits(line.baseQuantity);
+  return ordered > 0n ? sum + cents(line.total) * quantityUnits(line.closedQuantity) / ordered : sum;
+}, 0n));

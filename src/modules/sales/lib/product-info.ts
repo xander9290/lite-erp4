@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { ModelActor, ModelContext } from "@/lib/orm";
 import { AccessError } from "@/lib/auth/policy";
 import { actorCompany } from "@/lib/company/context";
+import { remainingQuantity } from "@/modules/product/lib/quantities";
 import type { PriceRow } from "./price-options";
 import { productPrices } from "./prices";
 import { warehouseAvailability } from "./quote";
@@ -12,8 +13,8 @@ const denied = (error: unknown) => error instanceof AccessError && error.code ==
 
 /** Quantity promised in confirmed orders of the active branch that has not left the warehouse yet. */
 async function committed(tx: Prisma.TransactionClient, companyId: string, warehouseId: string, productId: string) {
-  const { _sum } = await tx.salesOrderline.aggregate({ where: { productId, order: { companyId, warehouseId, state: "confirmed" } }, _sum: { baseQuantity: true } });
-  return _sum.baseQuantity?.toFixed(6) ?? "0.000000";
+  const { _sum } = await tx.salesOrderline.aggregate({ where: { productId, order: { companyId, warehouseId, state: { in: ["confirmed", "partial"] } } }, _sum: { baseQuantity: true, deliveredQuantity: true, closedQuantity: true } });
+  return remainingQuantity(_sum.baseQuantity?.toFixed(6), _sum.deliveredQuantity?.toFixed(6), _sum.closedQuantity?.toFixed(6));
 }
 
 /**

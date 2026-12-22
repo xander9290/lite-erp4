@@ -9,8 +9,9 @@ import { deliversSales } from "./warehouses";
 type Values = Readonly<Record<string, unknown>>;
 const changed = (a: unknown, b: unknown) => String(a ?? "") !== String(b ?? "");
 /** State, dates and reasons belong to the actions; nobody types them. */
-const actionFields = ["confirmedAt", "creditReason", "cancelReason"];
-const openStates = ["submitted", "confirmed"] as const;
+const actionFields = ["confirmedAt", "creditReason", "cancelReason", "closeReason"];
+const openStates = ["submitted", "confirmed", "partial"] as const;
+const agreedStates = ["confirmed", "partial", "delivered"];
 /** What may still change after the sale is agreed. */
 const followUpFields = ["expectedDate", "customerReference", "notes"];
 
@@ -75,7 +76,7 @@ export async function prepareOrder(values: Record<string, unknown>, context: Mod
     throw new ModelValidationError("El estado del pedido cambia sólo con sus acciones.");
   }
   if (previous && previous.state !== "draft") {
-    const editable = previous.state === "confirmed" ? followUpFields : [];
+    const editable = agreedStates.includes(String(previous.state)) ? followUpFields : [];
     if (Object.keys(values).some(field => field !== "lineIds" && !editable.includes(field) && changed(values[field], previous[field]))) {
       throw new ModelValidationError("El pedido ya no está en Cotización; sus condiciones no se modifican.");
     }

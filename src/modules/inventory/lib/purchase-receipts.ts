@@ -1,12 +1,12 @@
 import "server-only";
 import { ModelValidationError, type ActionContext } from "@/lib/orm";
-import { AccessError } from "@/lib/auth/policy";
 import { recordActivity } from "@/lib/orm/activity.server";
 import { assignSequences } from "@/lib/orm/sequence.server";
 import { assertStep, MILLION, quantity, receive } from "./arithmetic";
 import { document } from "./documents";
 import { inventoryFolioPrefix } from "./folios";
 import { adjustStock, lockValuations, postMovement, saveValuations } from "./ledger";
+import { authorizePosting } from "./posting";
 import { receivingLocation } from "./receiving";
 
 export type PurchaseArrival = Readonly<{ warehouseId: string; reference: string; costReason: string; lines: readonly Readonly<{ productId: string; uomId: string; quantity: string; unitCost: string }>[] }>;
@@ -28,10 +28,7 @@ async function receiptType(warehouseId: string, context: ActionContext) {
  */
 export async function receivePurchase({ warehouseId, reference, costReason, lines }: PurchaseArrival, context: ActionContext) {
   if (!context.company) throw new ModelValidationError("Selecciona una sucursal activa.");
-  const { authorizeModel, readActorElementPolicies } = await import("@/lib/access/engine");
-  for (const model of ["inventory.operation", "inventory.operationline"]) for (const permission of ["create", "write"] as const) await authorizeModel(context.tx, context.actor, model, permission);
-  const policies = await readActorElementPolicies(context.tx, context.actor);
-  for (const model of ["inventory.operation", "inventory.operationline"]) if (Object.values(policies.fieldAccess[model] ?? {}).some(field => field.noRead || field.noWrite)) throw new AccessError("DENIED");
+  await authorizePosting(context);
 
   const location = (await receivingLocation(warehouseId, context))!;
   const type = await receiptType(warehouseId, context);

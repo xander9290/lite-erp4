@@ -69,6 +69,7 @@ model ProductUom {
 
   // BEGIN lite-erp:sales:ProductUom
   salesOrderlineUomIdRecords SalesOrderline[] @relation("SalesOrderline_uomId")
+  salesDeliveryUomIdRecords SalesDelivery[] @relation("SalesDelivery_uomId")
   // END lite-erp:sales:ProductUom
 }
 
@@ -151,6 +152,7 @@ model ProductProduct {
 
   // BEGIN lite-erp:sales:ProductProduct
   salesOrderlineProductIdRecords SalesOrderline[] @relation("SalesOrderline_productId")
+  salesDeliveryProductIdRecords SalesDelivery[] @relation("SalesDelivery_productId")
   salesSalepriceProductIdRecords SalesSaleprice[] @relation("SalesSaleprice_productId")
   // END lite-erp:sales:ProductProduct
 }
