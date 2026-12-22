@@ -95,6 +95,9 @@ Ficha y políticas de compra/venta añadidas en código el 2026-12-18, seguidas 
 [Reglas y límites de Productos](src/modules/product/README.md).
 Compras, fase 1 en código desde el 2026-12-18: orden de compra y precios por proveedor, sin
 recepción todavía. [Reglas y límites de Compras](src/modules/purchase/README.md).
+
+Ventas, fase 1 en código desde el 2026-12-21: cotización, pedido, precios y control de crédito, sin
+entregas todavía. [Reglas y límites de Ventas](src/modules/sales/README.md).
 Implementado el 2026-12-06 el primer flujo de inventario: operaciones con líneas
 inline, programación, recepción de compra, entrega a cliente y traslado interno
 entre ubicaciones/almacenes de la misma sucursal. La confirmación actualiza

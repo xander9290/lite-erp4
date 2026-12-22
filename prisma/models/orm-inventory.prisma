@@ -330,6 +330,10 @@ model InventoryWarehouse {
   // BEGIN lite-erp:purchase:InventoryWarehouse
   purchaseOrderWarehouseIdRecords PurchaseOrder[] @relation("PurchaseOrder_warehouseId")
   // END lite-erp:purchase:InventoryWarehouse
+
+  // BEGIN lite-erp:sales:InventoryWarehouse
+  salesOrderWarehouseIdRecords SalesOrder[] @relation("SalesOrder_warehouseId")
+  // END lite-erp:sales:InventoryWarehouse
 }
 
 model InventoryLocation {

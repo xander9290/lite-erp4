@@ -53,7 +53,7 @@ ModelExtensions. [Contrato completo y eject](formularios-modal.md#vista-modal-in
 
 | Destino | Lo publica | Posiciones |
 |---|---|---|
-| `field:<nombre>` | Todo Field* de primer nivel (no las celdas de líneas) | before, after, replace |
+| `field:<nombre>` | Todo Field* de primer nivel (no las celdas de líneas ni el título `widget="header"`) | before, after, replace |
 | `group:<id>` | `FormGroup` con `id` | before, after, inside, replace |
 | `stack:<id>` | `Stack` con `id` | before, after, inside, replace |
 | `media:<id>` | `FormMediaLayout` con `id` | before, after, inside, replace |

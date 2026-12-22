@@ -5,7 +5,6 @@ import { nestedWrite } from "@/lib/orm/environment";
 import { addMoney, compareMoney, isPositive, minMoney, paymentStateOf, subtractMoney, sumMoney } from "./quantities";
 
 type Values = Readonly<Record<string, unknown>>;
-type Context = Pick<ModelContext, "env" | "tx" | "company" | "id" | "actor">;
 type Invoice = { id: string; name: string; companyId: string; supplierId: string; state: string; balance: string; paidAmount: string; dueDate: string | null };
 
 const changed = (a: unknown, b: unknown) => String(a ?? "") !== String(b ?? "");

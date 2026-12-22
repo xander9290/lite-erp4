@@ -1,12 +1,42 @@
 # Estado del proyecto
 
-Última actualización: 2026-12-19.
+Última actualización: 2026-12-21.
 
-## Punto de retoma y pendientes (2026-12-18)
+## Punto de retoma y pendientes (2026-12-20)
 
 Este archivo contiene sólo el estado vigente y el punto de retoma. El
 [historial separado](estado-proyecto-historial/README.md) conserva los detalles
 y las verificaciones anteriores; consultarlo sólo cuando la tarea lo requiera.
+
+**Punto de retoma (2026-12-20):** Compras (cuatro fases) y Facturación de proveedor (tres
+fases) confirmadas por el usuario y enviadas con push. Ventas fase 1 tiene commit local en la
+rama `development`; el push queda a cargo del usuario. Pendientes, en orden:
+
+1. **Ventas, en curso.** El usuario aprobó el plan el 2026-12-21. **Fase 1 en código:**
+   cotización/pedido, precios de venta y control de crédito, en el módulo nuevo `sales`; el
+   cálculo de importes pasó de Compras a Productos, compartido. Incluye los ajustes del mismo
+   día: precios con nombre capturados en el producto y elegidos en la línea, vigencia por
+   términos del cliente, agente, atendido por, almacén de salida según tipos de clase Entrega
+   y modal de existencias/precios. El usuario confirmó de forma general en desarrollo Mac que
+   funciona («funciona bien») y `test:sales` pasó antes de los ajustes. **Sin resultado
+   informado:** `test:sales:integration`, `test:purchase` y TypeScript; el agente no los
+   ejecutó. Migraciones: `20261222015125_sync_sales` y `20261222020955_sales_named_prices`.
+   [Contrato](../src/modules/sales/README.md).
+   Siguen: (2) entrega desde el pedido mediante Inventario, con lo pendiente en el pedido;
+   (3) facturas de cliente y cobros en Facturación, que sustituirán los pedidos confirmados
+   como medida del crédito usado. Listas de precios, después y opcionales.
+2. **Datos fiscales de la sucursal:** el modelo Company ya tiene `vat`; faltan razón social y
+   régimen, para las facturas de cliente. Con el `vat` existente ya podría comprobarse el
+   receptor del XML de proveedor (hoy no se comprueba). Se necesita para la fase 3 de Ventas.
+3. **Retirar tablas y columnas sin uso** de Compras/condiciones, con aprobación SQL aparte
+   ([detalle](ideas/condiciones-comerciales.md#pendiente-retirar-datos-sin-uso)).
+4. **Windows:** aplicar allá `20261219210000_purchase_receiving`,
+   `20261220215110_sync_invoicing`, `20261220230000_invoicing_supplier_payments` y las dos de
+   Ventas con `orm:sync` (a cargo del usuario; no asumir su estado).
+
+Diferido en Facturación: notas de crédito, anticipos y saldos a favor, descuento por pronto
+pago de las opciones de la orden, conciliación bancaria, conservar el XML, validar firma/SAT,
+otras monedas y asientos.
 
 **Completado y validado por el usuario:** inventario básico operativo/AVCO,
 recepción obligatoria → revisión → Enviar a ubicación con reglas de almacenamiento,
@@ -178,12 +208,12 @@ prueba ni resultado informado de `test:purchase`, `test:purchase:integration`,
   recibir cubre la sugerencia y una regla de Compra prepara el borrador de la orden. El
   usuario ejecutó `test:purchase:integration` (aprobada tras corregir un nombre repetido en la
   prueba) y confirmó «listo, funciona», en general; no informó el resto de pruebas sugeridas.
-  Fases 2 y 3 en un commit del 2026-12-20, sin push.
+  Fases 2 y 3 en el commit `37263f5`, con push.
   [Contrato](../src/modules/purchase/README.md#desde-reabastecimiento-fase-3-2026-12-20).
 - **Fase 4, impresión y escaneo (2026-12-20):** sin SQL. Orden imprimible desde la cabecera
   (Consulta sin precios) y campo para escanear código de empaque/producto o SKU en Borrador.
   El usuario confirmó «listo, funciona», en general, sin detallar qué pruebas ejecutó; el
-  agente no las ejecutó. En commit del 2026-12-20, sin push.
+  agente no las ejecutó. Commit `7e20b2b`, con push.
   [Contrato](../src/modules/purchase/README.md#impresión-y-escaneo-fase-4-2026-12-20).
 - Las cuatro fases de Compras están confirmadas.
 
@@ -195,7 +225,7 @@ enum, más inversas en otros esquemas) preparada y aplicada por el usuario en Ma
 `orm:sync -- invoicing`. El usuario ejecutó la prueba de integración (falló al confirmar
 porque la acción no excluía su propia factura; corregido) y revisó en navegador (el resumen
 fallaba al escribir «.» en el total; corregido). Confirmó «listo, funciona», en general, sin
-detallar cada prueba. El agente no ejecutó pruebas. En commit del 2026-12-20, sin push. No
+detallar cada prueba. El agente no ejecutó pruebas. Commit `8eccade`, con push. No
 asumir la migración en Windows u otras bases. Cambio de framework: una extensión puede ser sólo
 de presentación (vista o inserciones, sin tabla). [Contrato](../src/modules/invoicing/README.md).
 - **Fase 2, pagos y cuentas por pagar (2026-12-20):** pagos a proveedor (PP-) aplicados a facturas
@@ -205,16 +235,15 @@ de presentación (vista o inserciones, sin tabla). [Contrato](../src/modules/inv
   Mac con `orm:sync -- invoicing`. Correcciones tras sus pruebas: tipos que detuvieron la
   comprobación de TypeScript (incluido uno previo en la recepción de Compras) y la sucursal del pago,
   que ahora toma la activa al elegir el proveedor. El usuario confirmó «listo, funciona», en general,
-  sin detallar cada prueba; el agente no ejecutó pruebas. En commit del 2026-12-20, sin push. No
+  sin detallar cada prueba; el agente no ejecutó pruebas. Commit `522868e`, con push. No
   asumir las migraciones de Facturación en Windows u otras bases.
   [Contrato](../src/modules/invoicing/README.md#pagos-y-cuentas-por-pagar-fase-2-2026-12-20).
 - **Fase 3, XML del proveedor (2026-12-20):** botón «Leer XML del proveedor» en la factura en Borrador;
   llena serie y folio, UUID, fecha y total sin guardar ni conservar el archivo. Rechaza tipos ≠ I,
   monedas ≠ MXN y emisor distinto del proveedor; no valida firma ni estado en el SAT. Sin SQL ni
   dependencias nuevas (lector propio de atributos). El usuario confirmó «listo, funciona», en
-  general, sin detallar cada prueba; el agente no ejecutó pruebas. En commit del 2026-12-20, sin push. [Contrato](../src/modules/invoicing/README.md#xml-del-proveedor-fase-3-2026-12-20).
-- **Siguiente paso:** las tres fases de Facturación de proveedor están confirmadas; acordar lo
-  siguiente (p. ej. Ventas y facturas de cliente, o RFC de sucursales).
+  general, sin detallar cada prueba; el agente no ejecutó pruebas. Commit `9a27563`, con push. [Contrato](../src/modules/invoicing/README.md#xml-del-proveedor-fase-3-2026-12-20).
+- Siguiente paso y pendientes nuevos: ver el punto de retoma al inicio de este archivo.
 
 **Ajustes pedidos por el usuario (2026-12-19):** términos de pago (nombre y días después de la
 factura) en Directorio → Configuración, relacionados con proveedor y cliente en lugar de los

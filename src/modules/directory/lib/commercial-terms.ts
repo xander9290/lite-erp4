@@ -22,3 +22,18 @@ export async function supplierConditions(tx: Prisma.TransactionClient, partnerId
     payments: payments.map(payment => ({ ...payment, discount: payment.discount.toFixed(2) })),
   };
 }
+
+/** Same agreement for customers: the caller authorizes the document first. The limit is read live, never copied. */
+export async function customerConditions(tx: Prisma.TransactionClient, partnerId: string) {
+  const customer = await tx.directoryPartner.findUnique({ where: { id: partnerId }, select: {
+    customerPaymentTerm: { select: { name: true, days: true } }, customerDiscount: true, customerCreditLimit: true, creditSuspended: true, saleUserId: true,
+  } });
+  return {
+    paymentTerms: customer?.customerPaymentTerm?.name ?? "Contado",
+    paymentDays: customer?.customerPaymentTerm?.days ?? 0,
+    discount: customer?.customerDiscount.toFixed(2) ?? "0.00",
+    creditLimit: customer?.customerCreditLimit?.toFixed(2) ?? "0.00",
+    suspended: customer?.creditSuspended ?? false,
+    agentId: customer?.saleUserId ?? null,
+  };
+}

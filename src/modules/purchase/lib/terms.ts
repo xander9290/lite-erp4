@@ -1,6 +1,6 @@
 import "server-only";
 import { ModelValidationError, type ModelContext } from "@/lib/orm";
-import { computeLine, parseTaxes, type TaxSnapshot } from "./amounts";
+import { computeLine, type TaxSnapshot } from "./amounts";
 
 type Reader = Pick<ModelContext, "env" | "tx">;
 export type LineData = Readonly<Record<string, unknown>> & { id?: string };

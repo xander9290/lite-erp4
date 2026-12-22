@@ -210,8 +210,8 @@ function CommercialFields({ config }: { config: ModelClientConfig }) {
               direction="inline"
             />
             <p className="text-sm text-base-content/70">
-              El límite y la suspensión se aplicarán al vender, cuando exista
-              Ventas.
+              El límite y la suspensión se aplican al confirmar un pedido de
+              venta a crédito.
             </p>
           </>
         )}

@@ -13,7 +13,7 @@ referencia funcional; no se imita su flujo ni su configuración.
 - Línea: producto activo con «Se puede comprar», empaque opcional, cantidad, precio sin
   impuestos y descuento. Empaques completos; el total respeta la fracción de la UdM.
 - El servidor calcula y guarda importes, copia de empaque e impuestos y costo por UdM.
-  El navegador sólo los previsualiza con la misma función (`lib/amounts.ts`).
+  El navegador sólo los previsualiza con la misma función (`product/lib/amounts.ts`, compartida con Ventas).
 - Las acciones conservan exactamente lo último guardado: un cambio de catálogo posterior
   no altera la orden. Desde Confirmada sólo admite cambiar fecha esperada, referencia y notas.
 - Confirmarla no mueve existencias, valoración ni pronóstico. MXN únicamente.

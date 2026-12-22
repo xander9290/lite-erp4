@@ -1,0 +1,10 @@
+{
+  "generator": "lite-erp-orm-v1",
+  "module": "actions-sales",
+  "files": {
+    "environment.ts": "ab906b838f06e66bac970f8ecdeb45090fa07f6543953f14cb65d4f2f88bfe7b",
+    "SalesOrder.actions.ts": "8072c53abacb890653e310aa512f6937dfbed12099f6f9207e9c87067e083208",
+    "SalesOrderline.actions.ts": "1ce76740d8f34c46784f7157ebc835ce99a2df2d987fdcc67b1104d904f0f41d",
+    "SalesSaleprice.actions.ts": "28d6d99595376ac8b3890ee21f6901544eedefd1ad38dca916be13b82d8d17b8"
+  }
+}

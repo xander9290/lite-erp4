@@ -28,6 +28,10 @@ Desde el 2026-12-19, por decisión del usuario, se capturan **directamente en el
 9. Días y límite que nos otorgan. Superar el límite avisa, no bloquea.
 10. Pedido mínimo: avisa por debajo. Días de entrega: proponen la fecha esperada de la orden.
 
+Desde el 2026-12-21 Ventas aplica 6 a 8 al confirmar pedidos a crédito, contando los pedidos
+confirmados del cliente; las facturas vencidas se comprobarán cuando existan facturas de
+cliente. [Contrato](../../src/modules/sales/README.md#crédito).
+
 ## Descuentos
 
 11. Habitual: se propone en cada línea y puede cambiarse; 0 si el precio del proveedor es neto.

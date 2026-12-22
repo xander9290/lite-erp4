@@ -207,6 +207,47 @@
           "text": "\n  // BEGIN lite-erp:invoicing:ProductUom\n  invoicingSupplierinvoicelineUomIdRecords InvoicingSupplierinvoiceline[] @relation(\"InvoicingSupplierinvoiceline_uomId\")\n  // END lite-erp:invoicing:ProductUom\n"
         }
       ]
+    },
+    "sales": {
+      "file": "orm-sales.prisma",
+      "hash": "510abce2feeae01a89e4da17ed3be2013905560b6fd68a07a027876f00a88575",
+      "inverses": [
+        {
+          "file": "orm-directory.prisma",
+          "target": "DirectoryPartner",
+          "text": "\n  // BEGIN lite-erp:sales:DirectoryPartner\n  salesOrderCustomerIdRecords SalesOrder[] @relation(\"SalesOrder_customerId\")\n  // END lite-erp:sales:DirectoryPartner\n"
+        },
+        {
+          "file": "orm-company.prisma",
+          "target": "CompanyCompany",
+          "text": "\n  // BEGIN lite-erp:sales:CompanyCompany\n  salesOrderCompanyIdRecords SalesOrder[] @relation(\"SalesOrder_companyId\")\n  // END lite-erp:sales:CompanyCompany\n"
+        },
+        {
+          "file": "orm-inventory.prisma",
+          "target": "InventoryWarehouse",
+          "text": "\n  // BEGIN lite-erp:sales:InventoryWarehouse\n  salesOrderWarehouseIdRecords SalesOrder[] @relation(\"SalesOrder_warehouseId\")\n  // END lite-erp:sales:InventoryWarehouse\n"
+        },
+        {
+          "file": "user.prisma",
+          "target": "User",
+          "text": "\n  // BEGIN lite-erp:sales:User\n  salesOrderSalesAgentIdRecords SalesOrder[] @relation(\"SalesOrder_salesAgentId\")\n  salesOrderAttendedByIdRecords SalesOrder[] @relation(\"SalesOrder_attendedById\")\n  salesOrderCreatedRecords SalesOrder[] @relation(\"SalesOrder_createBy\")\n  salesOrderlineCreatedRecords SalesOrderline[] @relation(\"SalesOrderline_createBy\")\n  salesSalepriceCreatedRecords SalesSaleprice[] @relation(\"SalesSaleprice_createBy\")\n  // END lite-erp:sales:User\n"
+        },
+        {
+          "file": "orm-product.prisma",
+          "target": "ProductProduct",
+          "text": "\n  // BEGIN lite-erp:sales:ProductProduct\n  salesOrderlineProductIdRecords SalesOrderline[] @relation(\"SalesOrderline_productId\")\n  salesSalepriceProductIdRecords SalesSaleprice[] @relation(\"SalesSaleprice_productId\")\n  // END lite-erp:sales:ProductProduct\n"
+        },
+        {
+          "file": "orm-product.prisma",
+          "target": "ProductPackaging",
+          "text": "\n  // BEGIN lite-erp:sales:ProductPackaging\n  salesOrderlinePackagingIdRecords SalesOrderline[] @relation(\"SalesOrderline_packagingId\")\n  salesSalepricePackagingIdRecords SalesSaleprice[] @relation(\"SalesSaleprice_packagingId\")\n  // END lite-erp:sales:ProductPackaging\n"
+        },
+        {
+          "file": "orm-product.prisma",
+          "target": "ProductUom",
+          "text": "\n  // BEGIN lite-erp:sales:ProductUom\n  salesOrderlineUomIdRecords SalesOrderline[] @relation(\"SalesOrderline_uomId\")\n  // END lite-erp:sales:ProductUom\n"
+        }
+      ]
     }
   }
 }

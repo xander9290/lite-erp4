@@ -69,5 +69,6 @@ export function QuantityText({ value, uomId, productId }: { value: unknown; uomI
 }
 
 /** `renderCell` of a list whose records have `productId`; other columns keep their format. */
-export const quantityColumns = (...fields: string[]) => (record: ListRecord, column: ListColumn) =>
-  fields.includes(column.field) ? <QuantityText value={record[column.field]} productId={record.productId} /> : undefined;
+export const quantityColumns = (...fields: string[]) => function renderQuantity(record: ListRecord, column: ListColumn) {
+  return fields.includes(column.field) ? <QuantityText value={record[column.field]} productId={record.productId} /> : undefined;
+};

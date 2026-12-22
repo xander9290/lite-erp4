@@ -107,6 +107,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   (2026-12-20): orden imprimible (Consulta sin precios) y escaneo de código/SKU en Borrador. Contrato en
   [Compras](src/modules/purchase/README.md); activación en continuidad.
 
+- Ventas (2026-12-21): módulo `sales`, sin depender de Compras. Un documento Cotización →
+  Confirmado por sucursal/almacén, folio PV-; Auxiliar prepara y confirma, Administrador
+  autoriza crédito excedido y cancela confirmados; Consulta sin precios. Contado o crédito:
+  el límite cuenta pedidos a crédito confirmados del cliente en todas las sucursales;
+  suspendido sólo compra de contado, sin autorización posible desde el pedido. Precio de
+  venta por producto/empaque y matriz, sólo propone. No reserva ni mueve stock. Ajustes (2026-12-21): precios con
+  nombre y un predeterminado, capturados en el producto; vigencia hoy + días del cliente; agente copiado del
+  Vendedor del cliente y atendido por quien crea; almacén de salida con tipo Entrega; el renglón consulta
+  existencia de otros almacenes de la matriz (excepción aprobada: sólo sucursal, almacén y cantidad). Entregas
+  (fase 2) y facturas/cobros de cliente (fase 3) pendientes.
+  [Contrato](src/modules/sales/README.md); activación en continuidad.
+
 - Facturación (2026-12-20): módulo `invoicing` aparte, dependiente de Compras (luego Ventas);
   Compras no lo conoce. Fase 1 facturas de proveedor: desde la orden por lo recibido sin
   facturar, nunca más; precio distinto no cambia el costo ya recibido; diferencia con el total

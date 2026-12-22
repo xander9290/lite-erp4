@@ -1,0 +1,12 @@
+import { normalizeDecimal } from "@/lib/orm/decimal";
+
+const cents = (value: string) => BigInt(normalizeDecimal(value, { precision: 38, scale: 2 }).replace(".", ""));
+function text(value: bigint) {
+  const digits = (value < 0n ? -value : value).toString().padStart(3, "0");
+  return `${value < 0n ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
+/** What is left of the limit; negative when it was already exceeded. Exact, in cents. */
+export const creditAvailable = (limit: string, used: string) => text(cents(limit) - cents(used));
+/** Using exactly what is left is allowed. */
+export const exceedsCredit = (total: string, limit: string, used: string) => cents(total) > cents(limit) - cents(used);

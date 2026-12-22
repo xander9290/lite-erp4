@@ -1,0 +1,9 @@
+{
+  "generator": "lite-erp-orm-v1",
+  "module": "forms-sales",
+  "files": {
+    "SalesOrder.form.ts": "5b3c6dbc45b8dbd47755c58fe0c259e8266f6dba0d77e7adcb207c6bb9d320d8",
+    "SalesOrderline.form.ts": "90f4634f18268c716d6632a3d07ecacfed26c70b37edca7c9ede125326296667",
+    "SalesSaleprice.form.ts": "2bbbe62ccc48819d8fc7b2da18cd7a0a5fb8ca55c4483a091adb6ebc490af6cd"
+  }
+}
