@@ -29,6 +29,37 @@ enum InvoicingSupplierpaymentMethodEnum {
   @@map("invoicing_supplierpayment_method")
 }
 
+enum InvoicingCustomerinvoiceStateEnum {
+  draft
+  confirmed
+  cancelled
+  @@map("invoicing_customerinvoice_state")
+}
+
+enum InvoicingCustomerinvoicePaymentModeEnum {
+  cash
+  credit
+  @@map("invoicing_customerinvoice_payment_mode")
+}
+
+enum InvoicingCustomerinvoicePaymentStateEnum {
+  pending
+  partial
+  paid
+  @@map("invoicing_customerinvoice_payment_state")
+}
+
+enum InvoicingStampingProviderEnum {
+  sw
+  @@map("invoicing_stamping_provider")
+}
+
+enum InvoicingStampingEnvironmentEnum {
+  test
+  production
+  @@map("invoicing_stamping_environment")
+}
+
 model InvoicingSupplierinvoice {
   id String @id @default(cuid())
   name String @unique
@@ -146,4 +177,91 @@ model InvoicingSupplierpaymentline {
   @@index([invoiceId])
   @@index([createBy])
   @@map("invoicing_supplierpaymentline")
+}
+
+model InvoicingCustomerinvoice {
+  id String @id @default(cuid())
+  name String @unique
+  state InvoicingCustomerinvoiceStateEnum @default(draft)
+  companyId String @map("company_id")
+  company CompanyCompany @relation("InvoicingCustomerinvoice_companyId", fields: [companyId], references: [id], onDelete: Restrict)
+  orderId String @map("order_id")
+  order SalesOrder @relation("InvoicingCustomerinvoice_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  customerId String @map("customer_id")
+  customer DirectoryPartner @relation("InvoicingCustomerinvoice_customerId", fields: [customerId], references: [id], onDelete: Restrict)
+  applyTaxes Boolean @default(true) @map("apply_taxes")
+  paymentMode InvoicingCustomerinvoicePaymentModeEnum @default(cash) @map("payment_mode")
+  paymentTerms String? @map("payment_terms") @db.VarChar(120)
+  paymentDays Int? @map("payment_days")
+  invoiceDate DateTime @map("invoice_date") @db.Date
+  dueDate DateTime? @map("due_date") @db.Date
+  uuid String? @db.VarChar(36)
+  subtotal Decimal @default("0.00") @db.Decimal(18, 2)
+  taxTotal Decimal @default("0.00") @map("tax_total") @db.Decimal(18, 2)
+  withheldTotal Decimal @default("0.00") @map("withheld_total") @db.Decimal(18, 2)
+  total Decimal @default("0.00") @db.Decimal(18, 2)
+  paidAmount Decimal @default("0.00") @map("paid_amount") @db.Decimal(18, 2)
+  balance Decimal @default("0.00") @db.Decimal(18, 2)
+  paymentState InvoicingCustomerinvoicePaymentStateEnum @default(pending) @map("payment_state")
+  notes String? @db.VarChar(1000)
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  cancelReason String? @map("cancel_reason") @db.VarChar(500)
+  createBy String? @map("create_by")
+  createByUser User? @relation("InvoicingCustomerinvoice_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([companyId])
+  @@index([orderId])
+  @@index([customerId])
+  @@index([createBy])
+  @@map("invoicing_customerinvoice")
+  invoicingCustomerinvoicelineInvoiceIdRecords InvoicingCustomerinvoiceline[] @relation("InvoicingCustomerinvoiceline_invoiceId")
+}
+
+model InvoicingCustomerinvoiceline {
+  id String @id @default(cuid())
+  invoiceId String @map("invoice_id")
+  invoice InvoicingCustomerinvoice @relation("InvoicingCustomerinvoiceline_invoiceId", fields: [invoiceId], references: [id], onDelete: Restrict)
+  orderLineId String @map("order_line_id")
+  orderLine SalesOrderline @relation("InvoicingCustomerinvoiceline_orderLineId", fields: [orderLineId], references: [id], onDelete: Restrict)
+  productId String @map("product_id")
+  product ProductProduct @relation("InvoicingCustomerinvoiceline_productId", fields: [productId], references: [id], onDelete: Restrict)
+  uomId String @map("uom_id")
+  uom ProductUom @relation("InvoicingCustomerinvoiceline_uomId", fields: [uomId], references: [id], onDelete: Restrict)
+  quantity Decimal @db.Decimal(24, 6)
+  unitPrice Decimal @map("unit_price") @db.Decimal(24, 6)
+  discount Decimal @default("0.00") @db.Decimal(5, 2)
+  taxDetail String? @map("tax_detail") @db.VarChar(2000)
+  subtotal Decimal @default("0.00") @db.Decimal(18, 2)
+  taxAmount Decimal @default("0.00") @map("tax_amount") @db.Decimal(18, 2)
+  withheldAmount Decimal @default("0.00") @map("withheld_amount") @db.Decimal(18, 2)
+  total Decimal @default("0.00") @db.Decimal(18, 2)
+  createBy String? @map("create_by")
+  createByUser User? @relation("InvoicingCustomerinvoiceline_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([invoiceId])
+  @@index([orderLineId])
+  @@index([productId])
+  @@index([uomId])
+  @@index([createBy])
+  @@map("invoicing_customerinvoiceline")
+}
+
+model InvoicingStamping {
+  id String @id @default(cuid())
+  matrixId String @default("pending") @map("matrix_id")
+  name String @default("Timbrado") @db.VarChar(60)
+  provider InvoicingStampingProviderEnum @default(sw)
+  environment InvoicingStampingEnvironmentEnum @default(test)
+  legalName String? @map("legal_name") @db.VarChar(254)
+  rfc String? @db.VarChar(13)
+  fiscalRegime String? @map("fiscal_regime") @db.VarChar(3)
+  zipCode String? @map("zip_code") @db.VarChar(5)
+  createBy String? @map("create_by")
+  createByUser User? @relation("InvoicingStamping_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([createBy])
+  @@map("invoicing_stamping")
 }

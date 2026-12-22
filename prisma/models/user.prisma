@@ -88,13 +88,6 @@ model User {
   purchaseSupplierpriceCreatedRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_createBy")
   // END lite-erp:purchase:User
 
-  // BEGIN lite-erp:invoicing:User
-  invoicingSupplierinvoiceCreatedRecords InvoicingSupplierinvoice[] @relation("InvoicingSupplierinvoice_createBy")
-  invoicingSupplierinvoicelineCreatedRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_createBy")
-  invoicingSupplierpaymentCreatedRecords InvoicingSupplierpayment[] @relation("InvoicingSupplierpayment_createBy")
-  invoicingSupplierpaymentlineCreatedRecords InvoicingSupplierpaymentline[] @relation("InvoicingSupplierpaymentline_createBy")
-  // END lite-erp:invoicing:User
-
   // BEGIN lite-erp:sales:User
   salesOrderSalesAgentIdRecords SalesOrder[] @relation("SalesOrder_salesAgentId")
   salesOrderAttendedByIdRecords SalesOrder[] @relation("SalesOrder_attendedById")
@@ -105,4 +98,14 @@ model User {
   salesSalepriceCreatedRecords SalesSaleprice[] @relation("SalesSaleprice_createBy")
   salesDirectoryPartnerCreatedRecords SalesDirectoryPartner[] @relation("SalesDirectoryPartner_createBy")
   // END lite-erp:sales:User
+
+  // BEGIN lite-erp:invoicing:User
+  invoicingSupplierinvoiceCreatedRecords InvoicingSupplierinvoice[] @relation("InvoicingSupplierinvoice_createBy")
+  invoicingSupplierinvoicelineCreatedRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_createBy")
+  invoicingSupplierpaymentCreatedRecords InvoicingSupplierpayment[] @relation("InvoicingSupplierpayment_createBy")
+  invoicingSupplierpaymentlineCreatedRecords InvoicingSupplierpaymentline[] @relation("InvoicingSupplierpaymentline_createBy")
+  invoicingCustomerinvoiceCreatedRecords InvoicingCustomerinvoice[] @relation("InvoicingCustomerinvoice_createBy")
+  invoicingCustomerinvoicelineCreatedRecords InvoicingCustomerinvoiceline[] @relation("InvoicingCustomerinvoiceline_createBy")
+  invoicingStampingCreatedRecords InvoicingStamping[] @relation("InvoicingStamping_createBy")
+  // END lite-erp:invoicing:User
 }

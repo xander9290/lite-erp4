@@ -122,8 +122,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   de cliente (fase 3) pendientes.
   [Contrato](src/modules/sales/README.md); activación en continuidad.
 
-- Facturación (2026-12-20): módulo `invoicing` aparte, dependiente de Compras (luego Ventas);
-  Compras no lo conoce. Fase 1 facturas de proveedor: desde la orden por lo recibido sin
+- Facturación (2026-12-20): módulo `invoicing` aparte, dependiente de Compras y Ventas;
+  ninguno lo conoce. Fase 1 facturas de proveedor: desde la orden por lo recibido sin
   facturar, nunca más; precio distinto no cambia el costo ya recibido; diferencia con el total
   del proveedor exige corregir o motivo; Administrador confirma (vence fecha + días de la orden)
   y cancela confirmadas; Consulta sin importes; proveedor+folio y UUID únicos entre vigentes;
@@ -131,7 +131,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   anticipos; aplicado = importe; Administrador confirma/cancela y el saldo (total según factura)
   sólo cambia por ellos; factura con pagos no se cancela. Fase 3 (2026-12-20): XML opcional sólo
   propone datos (sin guardar ni conservar archivo), rechaza tipo ≠ I, moneda ≠ MXN y emisor ajeno; no
-  valida firma/SAT. Sin notas de crédito ni asientos. Extensiones sólo de
+  valida firma/SAT. Facturas de cliente FC- (2026-12-21): desde el pedido, sólo lo
+  entregado y a los precios del pedido; Auxiliar confirma, Administrador cancela; cobros y crédito por saldo
+  pendientes (bloque 2), con vencidos sujetos a autorización. PAC elegido por el usuario: SW sapien; configuración por
+  matriz y token sólo en variables del servidor, nunca en base ni pantalla; aún no timbra. Sin notas de crédito ni asientos. Extensiones sólo de
   presentación admitidas. [Contrato](src/modules/invoicing/README.md); activación en continuidad.
 
 - Reabastecimiento → Crear solicitud (2026-12-18): cobertura por sucursal

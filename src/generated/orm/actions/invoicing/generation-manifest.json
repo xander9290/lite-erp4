@@ -2,10 +2,13 @@
   "generator": "lite-erp-orm-v1",
   "module": "actions-invoicing",
   "files": {
-    "environment.ts": "90f2c5cc4398879cb20628d7abad8482c5b1f5d743fde89f36204569104ee029",
+    "environment.ts": "7fd8315ea9c4de412cec1c1ae8646164fbac1dad11d6b2f51168110123f069c0",
     "InvoicingSupplierinvoice.actions.ts": "155be728d0829694d5b83439a890309f8787b7498539a11a4b5e28dc357ac4a5",
     "InvoicingSupplierinvoiceline.actions.ts": "600d1bb8171b7d3ddc69ccc04bd80a020c5276a2713ff64d88a797fe9974726d",
     "InvoicingSupplierpayment.actions.ts": "4316a9a584da75e29d6813dd0c2f841a10dfc95ffce04f9482df486f9d89c91c",
-    "InvoicingSupplierpaymentline.actions.ts": "b8c0dc0320cf2c81e7cd7d7dad09dd98d7aeac2e66816d6ab61ab1c27332e930"
+    "InvoicingSupplierpaymentline.actions.ts": "b8c0dc0320cf2c81e7cd7d7dad09dd98d7aeac2e66816d6ab61ab1c27332e930",
+    "InvoicingCustomerinvoice.actions.ts": "bc16c7498cb10246f504cf7b160f43aef725c9d45ef0053dac3011dd118783d9",
+    "InvoicingCustomerinvoiceline.actions.ts": "f2b17cfb1a5ce11f82709cb273b7e943387a4501467233140abfa0ca72ecb16f",
+    "InvoicingStamping.actions.ts": "64f96168a7a945d1759d7a4708120a625862784bcf32a636c3eb6c6453beafaa"
   }
 }

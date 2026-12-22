@@ -9,8 +9,8 @@ Este archivo contiene sólo el estado vigente y el punto de retoma. El
 y las verificaciones anteriores; consultarlo sólo cuando la tarea lo requiera.
 
 **Punto de retoma (2026-12-21):** Compras (cuatro fases), Facturación de proveedor (tres
-fases) y Ventas fases 1 (con sus dos ajustes) y 2, confirmadas por el usuario en desarrollo Mac. Sigue
-Ventas fase 3; el push queda a cargo del usuario. Pendientes, en orden:
+fases) y Ventas fases 1 (con sus dos ajustes), 2 y 3 bloque 1, confirmadas por el usuario en desarrollo
+Mac. Sigue el bloque 2 de la fase 3, cobros; el push queda a cargo del usuario. Pendientes, en orden:
 
 1. **Ventas, en curso.** El usuario aprobó el plan el 2026-12-21. **Fase 1 en código:**
    cotización/pedido, precios de venta y control de crédito, en el módulo nuevo `sales`; el
@@ -31,16 +31,20 @@ Ventas fase 3; el push queda a cargo del usuario. Pendientes, en orden:
    La ventana de cantidades y su validación se comparten ahora con Recibir de Compras
    (`product/components/LineQuantitiesButton`, `product/lib/line-quantities`). El agente comprobó tipos y lint. **Sin resultado
    informado:** pruebas unitarias y de integración de Ventas, Compras e Inventario.
-   Sigue: (3) facturas de cliente y cobros en Facturación, que sustituirán los pedidos confirmados
-   como medida del crédito usado. Descuentos por precio de venta, después y opcionales.
-2. **Datos fiscales de la sucursal:** el modelo Company ya tiene `vat`; faltan razón social y
-   régimen, para las facturas de cliente. Con el `vat` existente ya podría comprobarse el
-   receptor del XML de proveedor (hoy no se comprueba). Se necesita para la fase 3 de Ventas.
+   **Fase 3, bloque 1 (2026-12-21), confirmado por el usuario de forma general («funciona»):** facturas de cliente, Cuentas por cobrar y
+   configuración de SW sapien con prueba de conexión (no timbra). Migración
+   `20261222041914_invoicing_customer_invoices`. El agente comprobó tipos y lint. **Sin resultado informado:**
+   `test:invoicing`, `test:invoicing:integration` y la prueba de conexión con un token real de SW. [Contrato](../src/modules/invoicing/README.md#facturas-de-cliente-2026-12-21).
+   Sigue: **bloque 2**, cobros; el crédito usado será saldo de facturas más lo pedido a crédito sin facturar, y un
+   cliente con facturas vencidas necesitará autorización. Después, timbrado con SW sapien. Descuentos por precio de venta, después y opcionales.
+2. **Datos fiscales:** los del emisor se capturan por matriz en Timbrado; faltan los del cliente (régimen, uso de
+   CFDI), necesarios para timbrar. Con el `vat` existente ya podría comprobarse el
+   receptor del XML de proveedor (hoy no se comprueba).
 3. **Retirar tablas y columnas sin uso** de Compras/condiciones y de precios de venta, con aprobación SQL aparte
    ([detalle](ideas/condiciones-comerciales.md#pendiente-retirar-datos-sin-uso)).
 4. **Windows:** aplicar allá `20261219210000_purchase_receiving`,
    `20261220215110_sync_invoicing`, `20261220230000_invoicing_supplier_payments` y las cuatro de
-   Ventas con `orm:sync` (a cargo del usuario; no asumir su estado).
+   Ventas y `20261222041914_invoicing_customer_invoices` con `orm:sync` (a cargo del usuario; no asumir su estado).
 
 Diferido en Facturación: notas de crédito, anticipos y saldos a favor, descuento por pronto
 pago de las opciones de la orden, conciliación bancaria, conservar el XML, validar firma/SAT,

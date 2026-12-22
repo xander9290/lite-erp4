@@ -58,6 +58,10 @@ model SalesOrder {
   @@map("sales_order")
   salesOrderlineOrderIdRecords SalesOrderline[] @relation("SalesOrderline_orderId")
   salesDeliveryOrderIdRecords SalesDelivery[] @relation("SalesDelivery_orderId")
+
+  // BEGIN lite-erp:invoicing:SalesOrder
+  invoicingCustomerinvoiceOrderIdRecords InvoicingCustomerinvoice[] @relation("InvoicingCustomerinvoice_orderId")
+  // END lite-erp:invoicing:SalesOrder
 }
 
 model SalesOrderline {
@@ -94,6 +98,10 @@ model SalesOrderline {
   @@index([createBy])
   @@map("sales_orderline")
   salesDeliveryOrderLineIdRecords SalesDelivery[] @relation("SalesDelivery_orderLineId")
+
+  // BEGIN lite-erp:invoicing:SalesOrderline
+  invoicingCustomerinvoicelineOrderLineIdRecords InvoicingCustomerinvoiceline[] @relation("InvoicingCustomerinvoiceline_orderLineId")
+  // END lite-erp:invoicing:SalesOrderline
 }
 
 model SalesDelivery {

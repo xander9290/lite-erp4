@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import { useFormContext, useWatch } from "react-hook-form";
+import { useWatch } from "react-hook-form";
 import ModelForm, { ModelExtensions } from "@/components/modules/ModelForm";
 import FieldDate from "@/components/ui/form/FieldDate";
 import FieldDecimal from "@/components/ui/form/FieldDecimal";
@@ -16,8 +15,8 @@ import Notebook from "@/components/ui/form/Notebook";
 import NotebookPage from "@/components/ui/form/NotebookPage";
 import { InvoicingSupplierinvoiceActions as actions } from "@/generated/orm/actions/invoicing/InvoicingSupplierinvoice.actions";
 import type { ModelClientConfig } from "@/lib/modules/config";
-import { formatDecimal } from "@/lib/orm/decimal";
 import { quantityCell } from "@/modules/product/components/FieldQuantity";
+import { Money, OrderDefaults, show } from "./invoice-parts";
 import InvoiceXml from "./InvoiceXml";
 
 export default function InvoiceForm({ config, id }: { config: ModelClientConfig; id?: string }) {
@@ -26,18 +25,6 @@ export default function InvoiceForm({ config, id }: { config: ModelClientConfig;
       <InvoiceFields config={config} />
     </ModelForm>
   );
-}
-
-/** A value being typed ("12.", "-") is shown as typed until it is a complete number. */
-const show = (value: unknown, currency?: string) => {
-  const text = String(value ?? "").trim() || "0";
-  return /^-?\d+(?:\.\d+)?$/.test(text) ? formatDecimal(text, 2, currency) : text;
-};
-
-/** Stored amounts: the server calculates them on every save. */
-function Money({ name }: { name: string }) {
-  const value = useWatch({ name }) as string | undefined;
-  return <span className="block text-right tabular-nums">{show(value)}</span>;
 }
 
 function Totals() {
@@ -54,20 +41,6 @@ function Totals() {
       <p className="mt-1 text-xs text-base-content/70">Se recalcula al guardar.</p>
     </div>
   );
-}
-
-/** Opened from an order (`default_orderId`): runs the order's reaction once to bring branch and supplier. */
-function OrderDefaults() {
-  const { getValues, setValue } = useFormContext();
-  useEffect(() => {
-    // After the form's reaction engine subscribes (parent effects run after this one).
-    const timer = setTimeout(() => {
-      const [id, orderId, companyId] = getValues(["id", "orderId", "companyId"]);
-      if (!id && orderId && !companyId) setValue("orderId", orderId, { shouldDirty: true });
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [getValues, setValue]);
-  return null;
 }
 
 function InvoiceFields({ config }: { config: ModelClientConfig }) {

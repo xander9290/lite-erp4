@@ -5,6 +5,9 @@
     "InvoicingSupplierinvoice.form.ts": "e021e692329bbae0efd123a557b818a28da4cf664353f6f3f19dff204aab275c",
     "InvoicingSupplierinvoiceline.form.ts": "0963b7dcda13f7d0e61cead2369471c9746dc9c333b080a99e0c9f7229385275",
     "InvoicingSupplierpayment.form.ts": "768c748277a51cbd3bbb27c5d6beb1e6c97c7b6411bfd1a8c6a712ba2243b225",
-    "InvoicingSupplierpaymentline.form.ts": "e570f335b8eefab1404643a2249bc26125beb52638afad860f8d3928fc838ee7"
+    "InvoicingSupplierpaymentline.form.ts": "e570f335b8eefab1404643a2249bc26125beb52638afad860f8d3928fc838ee7",
+    "InvoicingCustomerinvoice.form.ts": "b4b92f2c11bfffa99f76b2aeef5f567b03155a89e1be4b2b6281a22e5239c333",
+    "InvoicingCustomerinvoiceline.form.ts": "68948c6b461ee1777ff62abb0a594782c3e89ecf47c6629660564692f0f49872",
+    "InvoicingStamping.form.ts": "100ae02dd99c64121b3563d5cb9fa5a6f62ca1fa3678ea4a9f468a54e5ef5430"
   }
 }

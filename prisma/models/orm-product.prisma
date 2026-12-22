@@ -63,14 +63,15 @@ model ProductUom {
   purchaseReceiptUomIdRecords PurchaseReceipt[] @relation("PurchaseReceipt_uomId")
   // END lite-erp:purchase:ProductUom
 
-  // BEGIN lite-erp:invoicing:ProductUom
-  invoicingSupplierinvoicelineUomIdRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_uomId")
-  // END lite-erp:invoicing:ProductUom
-
   // BEGIN lite-erp:sales:ProductUom
   salesOrderlineUomIdRecords SalesOrderline[] @relation("SalesOrderline_uomId")
   salesDeliveryUomIdRecords SalesDelivery[] @relation("SalesDelivery_uomId")
   // END lite-erp:sales:ProductUom
+
+  // BEGIN lite-erp:invoicing:ProductUom
+  invoicingSupplierinvoicelineUomIdRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_uomId")
+  invoicingCustomerinvoicelineUomIdRecords InvoicingCustomerinvoiceline[] @relation("InvoicingCustomerinvoiceline_uomId")
+  // END lite-erp:invoicing:ProductUom
 }
 
 model ProductCategory {
@@ -146,15 +147,16 @@ model ProductProduct {
   purchaseSupplierpriceProductIdRecords PurchaseSupplierprice[] @relation("PurchaseSupplierprice_productId")
   // END lite-erp:purchase:ProductProduct
 
-  // BEGIN lite-erp:invoicing:ProductProduct
-  invoicingSupplierinvoicelineProductIdRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_productId")
-  // END lite-erp:invoicing:ProductProduct
-
   // BEGIN lite-erp:sales:ProductProduct
   salesOrderlineProductIdRecords SalesOrderline[] @relation("SalesOrderline_productId")
   salesDeliveryProductIdRecords SalesDelivery[] @relation("SalesDelivery_productId")
   salesSalepriceProductIdRecords SalesSaleprice[] @relation("SalesSaleprice_productId")
   // END lite-erp:sales:ProductProduct
+
+  // BEGIN lite-erp:invoicing:ProductProduct
+  invoicingSupplierinvoicelineProductIdRecords InvoicingSupplierinvoiceline[] @relation("InvoicingSupplierinvoiceline_productId")
+  invoicingCustomerinvoicelineProductIdRecords InvoicingCustomerinvoiceline[] @relation("InvoicingCustomerinvoiceline_productId")
+  // END lite-erp:invoicing:ProductProduct
 }
 
 model ProductPackaging {

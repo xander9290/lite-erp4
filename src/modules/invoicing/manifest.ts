@@ -2,21 +2,26 @@ import "server-only";
 import { defineModule } from "@/lib/modules/define";
 import { extendModel } from "@/lib/modules/extend";
 import { Order } from "@/modules/purchase/models/order";
+import { Order as SaleOrder } from "@/modules/sales/models/order";
+import { CustomerInvoice } from "./models/customerinvoice";
+import { CustomerInvoiceLine } from "./models/customerinvoiceline";
+import { Stamping } from "./models/stamping";
 import { SupplierInvoice } from "./models/supplierinvoice";
 import { SupplierInvoiceLine } from "./models/supplierinvoiceline";
 import { SupplierPayment } from "./models/supplierpayment";
 import { SupplierPaymentLine } from "./models/supplierpaymentline";
 
 const amounts = ["supplierTotal", "subtotal", "taxTotal", "withheldTotal", "total", "difference", "differenceReason", "paidAmount", "balance"];
+const customerAmounts = ["subtotal", "taxTotal", "withheldTotal", "total", "paidAmount", "balance"];
 const lineAmounts = ["unitPrice", "discount", "taxDetail", "subtotal", "taxAmount", "withheldAmount", "total"];
-const invoiceForm = () => import("./views/InvoiceForm");
+const invoiceForm = () => import("./views/InvoiceForm"), customerForm = () => import("./views/CustomerInvoiceForm");
 
-/** Facturas de proveedor ahora; facturas de cliente y cobranza después. Compras no depende de este módulo. */
+/** Facturas de proveedor y pagos; facturas de cliente. Compras y Ventas no dependen de este módulo. */
 export default defineModule({
   id: "invoicing",
   name: "Facturación",
   icon: "receipt",
-  depends: ["company", "directory", "product", "purchase"],
+  depends: ["company", "directory", "product", "purchase", "sales"],
   defaultMenuId: "supplierinvoice-payables-list",
   models: {
     supplierinvoice: {
@@ -42,32 +47,63 @@ export default defineModule({
       views: { form: () => import("./views/PaymentForm"), list: () => import("./views/PaymentList") },
     },
     supplierpaymentline: SupplierPaymentLine,
+    customerinvoice: {
+      model: CustomerInvoice,
+      documentTimeoutMs: 15000,
+      list: { fields: ["name", "state", "customerId", "orderId", "paymentMode", "invoiceDate", "dueDate", "total", "paidAmount", "balance", "paymentState", "uuid"] },
+      defaultScreen: "invoices",
+      screens: {
+        invoices: { label: "Facturas de cliente", view: "list", views: { list: () => import("./views/CustomerInvoiceList"), form: customerForm } },
+        receivables: {
+          label: "Cuentas por cobrar", view: "list",
+          domain: d => d.all(d.eq("state", "confirmed"), d.neq("paymentState", "paid")),
+          views: { list: () => import("./views/ReceivablesList"), form: customerForm },
+        },
+      },
+    },
+    customerinvoiceline: CustomerInvoiceLine,
+    stamping: {
+      model: Stamping,
+      list: { fields: ["name", "provider", "environment", "legalName", "rfc"] },
+      views: { form: () => import("./views/StampingForm") },
+    },
   },
-  // Only a page in the purchase order: its invoices and «Registrar factura».
-  extends: { "purchase.order": { model: extendModel(Order, Base => class extends Base {}), insertions: { form: () => import("./views/OrderInvoices") } } },
+  // Only a page in each order: its invoices and the button that starts one.
+  extends: {
+    "purchase.order": { model: extendModel(Order, Base => class extends Base {}), insertions: { form: () => import("./views/OrderInvoices") } },
+    "sales.order": { model: extendModel(SaleOrder, Base => class extends Base {}), insertions: { form: () => import("./views/SaleInvoices") } },
+  },
   groups: { admin: "Administrador", auxiliar: "Auxiliar", read: "Consulta" },
   access: [
-    { group: "admin", models: ["supplierinvoice", "supplierpayment"], perms: "cru" },
-    { group: "auxiliar", models: ["supplierinvoice", "supplierpayment"], perms: "cru" },
-    { group: "admin", models: ["supplierinvoiceline", "supplierpaymentline"], perms: "crud" },
-    { group: "auxiliar", models: ["supplierinvoiceline", "supplierpaymentline"], perms: "crud" },
-    { group: "read", models: ["supplierinvoice", "supplierinvoiceline", "supplierpayment", "supplierpaymentline"], perms: "r" },
+    { group: "admin", models: ["supplierinvoice", "supplierpayment", "customerinvoice", "stamping"], perms: "cru" },
+    { group: "auxiliar", models: ["supplierinvoice", "supplierpayment", "customerinvoice"], perms: "cru" },
+    { group: "admin", models: ["supplierinvoiceline", "supplierpaymentline", "customerinvoiceline"], perms: "crud" },
+    { group: "auxiliar", models: ["supplierinvoiceline", "supplierpaymentline", "customerinvoiceline"], perms: "crud" },
+    { group: "read", models: ["supplierinvoice", "supplierinvoiceline", "supplierpayment", "supplierpaymentline", "customerinvoice", "customerinvoiceline"], perms: "r" },
   ],
   // Consulta follows invoices without seeing amounts, as in purchase orders.
   fieldPolicies: [
     { group: "read", model: "supplierinvoice", fields: amounts, noRead: true },
     { group: "read", model: "supplierinvoiceline", fields: lineAmounts, noRead: true },
+    { group: "read", model: "customerinvoice", fields: customerAmounts, noRead: true },
+    { group: "read", model: "customerinvoiceline", fields: lineAmounts, noRead: true },
     { group: "read", model: "supplierpayment", fields: ["amount", "allocatedTotal"], noRead: true },
     { group: "read", model: "supplierpaymentline", fields: ["invoiceBalance", "amount"], noRead: true },
   ],
   rules: [
-    { id: "invoice-company", label: "Facturas y pagos de la sucursal activa", models: ["supplierinvoice", "supplierpayment"], bypassAdmin: false, domain: d => d.eq("companyId", d.company.id) },
+    { id: "invoice-company", label: "Facturas y pagos de la sucursal activa", models: ["supplierinvoice", "supplierpayment", "customerinvoice"], bypassAdmin: false, domain: d => d.eq("companyId", d.company.id) },
+    { id: "stamping-matrix", label: "Timbrado de la matriz de la sucursal activa", models: ["stamping"], bypassAdmin: false, domain: d => d.eq("matrixId", d.company.parentId) },
   ],
   menu: {
+    Clientes: {
+      "Cuentas por cobrar": { model: "customerinvoice", screen: "receivables" },
+      "Facturas de cliente": { model: "customerinvoice", screen: "invoices" },
+    },
     Proveedores: {
       "Cuentas por pagar": { model: "supplierinvoice", screen: "payables" },
       Facturas: { model: "supplierinvoice", screen: "invoices" },
       Pagos: "supplierpayment",
     },
+    Configuración: { "Timbrado (SW sapien)": "stamping" },
   },
 });

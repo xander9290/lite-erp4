@@ -4,6 +4,54 @@ export {};
 
 declare module "@/lib/orm/environment" {
   interface ModelEnvironmentRegistry {
+    InvoicingCustomerinvoice: {
+      applyTaxes: boolean;
+      balance: string;
+      cancelReason: string | null;
+      companyId: string;
+      confirmedAt: string | null;
+      customerId: string;
+      dueDate: string | null;
+      invoiceDate: string;
+      name: string;
+      notes: string | null;
+      orderId: string;
+      paidAmount: string;
+      paymentDays: number | null;
+      paymentMode: "cash" | "credit";
+      paymentState: "pending" | "partial" | "paid";
+      paymentTerms: string | null;
+      state: "draft" | "confirmed" | "cancelled";
+      subtotal: string;
+      taxTotal: string;
+      total: string;
+      uuid: string | null;
+      withheldTotal: string;
+    };
+    InvoicingCustomerinvoiceline: {
+      discount: string;
+      invoiceId: string;
+      orderLineId: string;
+      productId: string;
+      quantity: string;
+      subtotal: string;
+      taxAmount: string;
+      taxDetail: string | null;
+      total: string;
+      unitPrice: string;
+      uomId: string;
+      withheldAmount: string;
+    };
+    InvoicingStamping: {
+      environment: "test" | "production";
+      fiscalRegime: string | null;
+      legalName: string | null;
+      matrixId: string;
+      name: string;
+      provider: "sw";
+      rfc: string | null;
+      zipCode: string | null;
+    };
     InvoicingSupplierinvoice: {
       applyTaxes: boolean;
       balance: string;

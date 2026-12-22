@@ -1,8 +1,8 @@
 # Facturación
 
-Módulo `invoicing`. Registra lo que se debe por lo comprado. Depende de Compras,
-Productos, Directorio y Sucursales; **Compras no depende de Facturación**. Sólo MXN.
-No es un CFDI: no lee XML, no timbra ni genera asientos.
+Módulo `invoicing`. Registra lo que se debe por lo comprado y lo que deben los clientes.
+Depende de Compras, Ventas, Productos, Directorio y Sucursales; **Compras y Ventas no dependen
+de Facturación**. Sólo MXN. Son documentos internos, no CFDI: no timbra ni genera asientos.
 
 ## Facturas de proveedor, fase 1 (2026-12-20)
 
@@ -111,8 +111,42 @@ reglas de la fase 1. El archivo no se conserva.
 - **No valida la firma ni consulta el estado en el SAT.** El RFC de la sucursal
   (receptor) no se compara: Sucursales aún no guarda RFC.
 
+## Facturas de cliente (2026-12-21)
+
+**Estado:** confirmado por el usuario en desarrollo Mac («listo, funciona», en general); migración
+`20261222041914_invoicing_customer_invoices`. No asumir otras bases.
+Es el bloque 1 de la fase 3 de Ventas. El bloque 2 son los cobros.
+
+- **Desde el pedido.** Entregado parcial o Entregado muestra la pestaña **Facturas** con **Crear factura**.
+  **Traer lo entregado** agrega lo entregado y no facturado, en UdM. La suma de facturas no canceladas
+  nunca supera lo entregado; se revisa bajo bloqueo del pedido.
+- **Del pedido y sin cambios:** cliente, forma de venta, términos, días, impuestos, precio (por unidad) y
+  descuento. Sólo se capturan la fecha, la cantidad y las notas.
+- **Confirmar:** Auxiliar o Administrador. Vence en fecha + días del pedido (contado: el mismo día) y el saldo
+  es el total. Después sólo se editan las notas y el folio fiscal (UUID), único entre vigentes.
+- **Cancelar confirmada:** sólo Administrador, con motivo y sin cobros. Libera las cantidades y deja saldo cero.
+- **Cuentas por cobrar:** confirmadas no cobradas. Consulta no ve importes. Sólo la sucursal activa.
+- **Crédito:** sin cambios todavía. El pedido a crédito ocupa el límite hasta que existan los cobros.
+- **Límite:** una devolución registrada en Inventario no reduce lo facturable; hacen falta notas de crédito.
+
+## Timbrado con SW sapien (2026-12-21)
+
+**Estado:** sólo configuración y prueba de conexión; **el ERP todavía no timbra**.
+
+- **Configuración → Timbrado (SW sapien):** una por matriz, compartida por sus sucursales. Guarda ambiente,
+  razón social, RFC, régimen (clave SAT) y C.P. fiscal. Sólo Administrador. Los datos fiscales son opcionales
+  hasta que el timbrado los use; se revisa su formato, no su registro en el SAT.
+- **El token no se guarda en la base ni se muestra.** Va en la configuración del servidor:
+  `SW_SAPIEN_TEST_TOKEN` (Pruebas) o `SW_SAPIEN_TOKEN` (Producción). Producción se rechaza fuera de un servidor de
+  producción, así que las carpetas de trabajo no necesitan ese token.
+- **Probar conexión** consulta los timbres de la cuenta (`GET /management/v2/api/users/balance`), fuera de la
+  transacción y con límite de 10 segundos. No timbra ni consume timbres.
+  Fuente: [API Balance V2](https://developers.sw.com.mx/knowledge-base/api-balance-gestion-de-timbres/).
+- **Falta para timbrar:** régimen, uso de CFDI y C.P. del cliente; método y forma de pago; certificado (CSD) cargado en
+  la cuenta de SW; emisión, conservación del XML/PDF, cancelación ante el SAT y complemento de pago.
+
 ### Pruebas
 
 `npm run test:invoicing:integration` usa un esquema temporal propio y lo borra al
-terminar. Cubre facturas, lectura del XML y pagos. `npm run test:invoicing` prueba
-el lector del CFDI sin base de datos.
+terminar. Cubre facturas de proveedor y de cliente, lectura del XML, pagos y la configuración de
+timbrado. `npm run test:invoicing` prueba el lector del CFDI y la conexión con SW sapien, sin base de datos ni red.

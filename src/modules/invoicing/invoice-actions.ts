@@ -1,27 +1,56 @@
 "use server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/access";
+import { authorizeModel } from "@/lib/access/engine";
 import { AccessError } from "@/lib/auth/policy";
 import { prisma } from "@/lib/prisma";
-import { withActor } from "@/lib/modules/registry";
+import { modelService, withActor } from "@/lib/modules/registry";
 import { ModelValidationError } from "@/lib/orm";
 import { MAX_XML_LENGTH } from "./lib/cfdi";
 import { invoiceFromXml } from "./lib/invoice-xml";
 import { orderInvoices } from "./lib/order-invoices";
+import { SwError, swBalance } from "./lib/sw-sapien";
 
-/** Invoices of one purchase order, for the order's form. Access is decided by the server. */
-export async function loadOrderInvoices(orderId: unknown) {
+type InvoiceKind = "supplier" | "customer";
+
+/** Access is decided by the server; without it, `data` is null. */
+async function invoicesOf(orderId: unknown, kind: InvoiceKind) {
   try {
     const actor = await requireUser();
     const id = z.string().trim().min(1).max(100).parse(orderId);
     const data = await withActor(actor, () => prisma.$transaction(async tx => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
-      return orderInvoices(tx, actor, id);
+      return orderInvoices(tx, actor, id, kind);
     }, { isolationLevel: "RepeatableRead" }));
     return { ok: true as const, data };
   } catch (error) {
     if (error instanceof AccessError && error.code === "DENIED") return { ok: true as const, data: null };
     return { ok: false as const, error: "No se pudieron consultar las facturas. Intenta nuevamente." };
+  }
+}
+export type InvoiceResult = Awaited<ReturnType<typeof invoicesOf>>;
+
+/** Invoices of one purchase or sales order, for the order's form. */
+export async function loadOrderInvoices(orderId: string) { return invoicesOf(orderId, "supplier"); }
+export async function loadSaleInvoices(orderId: string) { return invoicesOf(orderId, "customer"); }
+
+/** Checks the saved stamping configuration against the provider. It only reads the account; nothing is stamped. */
+export async function testStamping(input: unknown) {
+  try {
+    const actor = await requireUser();
+    const id = z.string().trim().min(1).max(100).parse(input);
+    const config = await withActor(actor, () => prisma.$transaction(async tx => {
+      await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+      await authorizeModel(tx, actor, "invoicing.stamping", "write");
+      return modelService("invoicing.stamping").environment(tx, actor).read(id, ["environment"]);
+    }, { isolationLevel: "RepeatableRead" }));
+    if (!config) return { ok: false as const, error: "La configuración no está disponible." };
+    // Outside the transaction: the provider may take seconds to answer.
+    return { ok: true as const, data: await swBalance(config.environment === "production" ? "production" : "test") };
+  } catch (error) {
+    if (error instanceof SwError) return { ok: false as const, error: error.message };
+    if (error instanceof AccessError) return { ok: false as const, error: "Sólo un Administrador prueba la conexión." };
+    return { ok: false as const, error: "No se pudo probar la conexión. Intenta nuevamente." };
   }
 }
 

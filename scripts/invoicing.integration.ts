@@ -37,7 +37,7 @@ try {
   const actor = async (login: string, group: string, isAdmin = false) => {
     const user = await prisma.user.create({ data: { login, name: login, password: "fixture-only", isAdmin } });
     const purchase = `purchase.${group}`;
-    await prisma.accessUserGroup.createMany({ data: [`invoicing.${group}`, purchase, "inventory.auxiliar", "product.read", "company.read", "directory.read"].map(groupId => ({ userId: user.id, groupId })) });
+    await prisma.accessUserGroup.createMany({ data: [`invoicing.${group}`, purchase, "inventory.auxiliar", "product.read", "company.read", "directory.read", `sales.${group}`].map(groupId => ({ userId: user.id, groupId })) });
     await prisma.companyCoreUser.create({ data: { recordId: user.id, companyCoreUserCompanyIdsLinkSourceRecords: { create: [a, b].map(branch => ({ targetId: branch.id })) } } });
     return { id: user.id, sessionVersion: 0, company: { id: a.id, name: a.name, parentId: root.id } };
   };
@@ -195,7 +195,63 @@ try {
   assert.deepEqual(freed.lineIds.map(row => [row.productId, row.quantity]).sort(), [[freight.id, "1.000000"], [screw.id, "60.000000"]].sort());
   assert.ok((await invoices.save(auxiliary, draftInvoice({ supplierFolio: "A-100" }))).ok, "a cancelled invoice's folio can be used again");
   assert.equal(await prisma.inventoryMovement.count(), 2, "invoices never move stock");
-  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación XML, pagos, saldos y cancelaciones comprobados en un esquema temporal.");
+
+  // Customer invoices: only what was delivered, at the order's price; Auxiliar confirms, Administrador cancels.
+  const month = await prisma.directoryPaymentterm.create({ data: { name: "30 días", days: 30 } });
+  const customer = await prisma.directoryPartner.create({ data: { name: "Cliente", partnerType: "company", isCustomer: true, customerPaymentTermId: month.id, customerCreditLimit: "100000" } });
+  const shelf = await prisma.inventoryLocation.create({ data: { name: "Existencias", type: "internal", companyId: a.id, warehouseId: warehouse.id } });
+  const clients = await prisma.inventoryLocation.create({ data: { name: "Clientes", type: "customer", companyId: a.id } });
+  await prisma.inventoryStock.create({ data: { productId: screw.id, locationId: shelf.id, companyId: a.id, quantity: "50", forecast: "50" } });
+  await prisma.inventoryOperationtype.create({ data: { name: "Entregas", code: "ENT", type: "delivery", companyId: a.id, warehouseId: warehouse.id, sourceLocationId: shelf.id, destinationLocationId: clients.id } });
+  await prisma.productProductSaleTaxIdsLink.create({ data: { sourceId: screw.id, targetId: vat.id } });
+  const sales = service("sales.order"), bills = service("invoicing.customerinvoice");
+  const saleLine = (patch: object) => { const row = defaults("sales.orderline"); delete row.orderId; return { ...row, packagingId: null, uomId: unit.id, ...patch }; };
+  const sale = await sales.acted(auxiliary, await sales.saved(auxiliary, { ...defaults("sales.order"), customerId: customer.id, companyId: a.id, warehouseId: warehouse.id, paymentMode: "credit", lineIds: [
+    saleLine({ productId: screw.id, packagingId: box.id, quantity: "2", unitPrice: "240", discount: "10" }), saleLine({ productId: freight.id, quantity: "1", unitPrice: "100" }),
+  ] }), "confirmar");
+  const bill = (patch: object = {}) => ({ ...defaults("invoicing.customerinvoice"), companyId: a.id, orderId: sale.id, customerId: customer.id, invoiceDate: "2026-12-21", ...patch });
+  assert.equal((await bills.save(auxiliary, bill())).ok, false, "nothing was delivered yet");
+  const sent = await sales.acted(auxiliary, sale, "entregar", { items: JSON.stringify([{ lineId: lineOf(sale, screw.id).id, quantity: "10" }]), document: null });
+  assert.equal(sent.state, "partial");
+  const opened = await bills.saved(auxiliary, bill({ customerId: stranger.id, paymentDays: 5, state: "confirmed", balance: "9" }));
+  assert.deepEqual([opened.name, opened.customerId, opened.paymentDays, opened.paymentMode, opened.state, opened.balance], ["FC-000001", customer.id, 30, "credit", "draft", "0.00"], "the server copies the order");
+  const billed = await bills.acted(auxiliary, opened, "traerEntregado");
+  assert.deepEqual(billed.lineIds.map(row => [row.productId, row.quantity, row.unitPrice, row.discount, row.subtotal]), [[screw.id, "10.000000", "20.000000", "10.00", "180.00"]]);
+  assert.deepEqual([billed.subtotal, billed.taxTotal, billed.total], ["180.00", "28.80", "208.80"]);
+  assert.equal((await bills.save(auxiliary, { ...billed, lineIds: [{ ...billed.lineIds[0], quantity: "11" }] })).ok, false, "never more than delivered");
+  const cheap = await bills.saved(auxiliary, { ...billed, lineIds: [{ ...billed.lineIds[0], unitPrice: "1", discount: "99" }] });
+  assert.equal(cheap.total, "208.80", "price and discount are the order's");
+  assert.equal((await bills.act(reader, cheap, "confirmar")).ok, false, "Consulta does not confirm");
+  const owed = await bills.acted(auxiliary, cheap, "confirmar");
+  assert.deepEqual([owed.state, owed.dueDate, owed.paidAmount, owed.balance, owed.paymentState], ["confirmed", "2027-01-20", "0.00", "208.80", "pending"]);
+  assert.equal((await bills.save(auxiliary, { ...owed, balance: "0", paymentState: "paid" })).ok, false);
+  const fiscal = await bills.saved(auxiliary, { ...owed, uuid: "aaaaaaaa-bbbb-cccc-dddd-ffffffffffff" });
+  assert.equal(fiscal.uuid, "AAAAAAAA-BBBB-CCCC-DDDD-FFFFFFFFFFFF", "the fiscal folio is captured after confirming");
+  const hidden = await bills.read(reader, fiscal.id);
+  assert.ok(hidden.ok && hidden.values && !JSON.stringify(hidden.values).includes("208.80") && !JSON.stringify(hidden.values).includes("unitPrice"), "amounts never reach Consulta");
+  assert.equal((await bills.read(at(admin, b), fiscal.id)).ok, false, "other branches do not see it");
+  // Two drafts of the same pending quantity: only one keeps it.
+  const spare = await Promise.all([bills.saved(auxiliary, bill()), bills.saved(auxiliary, bill())]);
+  assert.equal((await bills.act(auxiliary, spare[0], "traerEntregado")).ok, false, "everything delivered is invoiced");
+  await sales.acted(auxiliary, loaded(await sales.read(auxiliary, sale.id)), "entregar", { items: JSON.stringify([{ lineId: lineOf(sale, screw.id).id, quantity: "14" }, { lineId: lineOf(sale, freight.id).id, quantity: "1" }]), document: null });
+  const both = await Promise.all(spare.map(record => bills.act(auxiliary, record, "traerEntregado")));
+  assert.equal(both.filter(result => result.ok).length, 1, JSON.stringify(both));
+  assert.equal((await bills.act(auxiliary, fiscal, "cancelarConfirmada", { reason: "x" })).ok, false, "only Administrador cancels a confirmed invoice");
+  const voided = await bills.acted(admin, fiscal, "cancelarConfirmada", { reason: "Error" });
+  assert.deepEqual([voided.state, voided.balance], ["cancelled", "0.00"]);
+  const loser = loaded(await bills.read(auxiliary, spare[both[0].ok ? 1 : 0].id));
+  assert.deepEqual((await bills.acted(auxiliary, loser, "traerEntregado")).lineIds.map(row => row.quantity), ["10.000000"], "cancelling frees its quantities");
+
+  // Stamping: one configuration per parent company, only for Administrador; the token is never stored.
+  const stamping = service("invoicing.stamping");
+  const config = await stamping.saved(admin, { ...defaults("invoicing.stamping"), rfc: " aaa010101aaa ", fiscalRegime: "601", zipCode: "44100" });
+  assert.deepEqual([config.provider, config.environment, config.rfc], ["sw", "test", "AAA010101AAA"]);
+  assert.equal((await stamping.save(admin, { ...defaults("invoicing.stamping") })).ok, false, "only one per parent company");
+  assert.equal((await stamping.save(admin, { ...config, fiscalRegime: "60" })).ok, false);
+  assert.equal((await stamping.read(at(admin, b), config.id)).ok, true, "its branches share it");
+  await assert.rejects(async () => { const result = await stamping.read(auxiliary, config.id); assert.ok(result.ok); }, "Auxiliar does not open it");
+
+  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación XML, pagos, saldos y cancelaciones comprobados; facturas de cliente y configuración de timbrado, en un esquema temporal.");
 } finally {
   await prisma.$disconnect();
   await shared?.$disconnect();
