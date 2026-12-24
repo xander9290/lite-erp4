@@ -9,7 +9,9 @@ import { ModelValidationError } from "@/lib/orm";
 import { MAX_XML_LENGTH } from "./lib/cfdi";
 import { invoiceFromXml } from "./lib/invoice-xml";
 import { orderInvoices } from "./lib/order-invoices";
-import { cancellationReceipt, printableCfdi, stampInvoice, stampedXml, syncCancellation } from "./lib/stamping";
+import {
+  cancellationReceipt, paymentReceipt, paymentXml, printableCfdi, printablePayment, stampInvoice, stampPayment, stampedXml, syncCancellation, syncPaymentCancellation,
+} from "./lib/stamping";
 import { SwError, swBalance } from "./lib/sw-sapien";
 
 type InvoiceKind = "supplier" | "customer";
@@ -76,32 +78,36 @@ export async function readInvoiceXml(input: unknown) {
 }
 
 const recordId = z.string().trim().min(1).max(100);
-/** Stamps a confirmed invoice; an attempt without an answer is repeated, never duplicated. */
-export async function stampCustomerInvoice(input: unknown) {
+/** Stamps a confirmed document; an attempt without an answer is repeated, never duplicated. */
+async function stampWith(stamp: typeof stampInvoice, input: unknown) {
   try {
     const actor = await requireUser(), id = recordId.parse(input);
-    const result = await withActor(actor, () => stampInvoice(prisma, actor, id));
+    const result = await withActor(actor, () => stamp(prisma, actor, id));
     return { ok: result.stamped, message: result.message };
   } catch (error) {
     if (error instanceof SwError || error instanceof ModelValidationError) return { ok: false, message: error.message };
-    if (error instanceof AccessError) return { ok: false, message: "No tienes permiso para timbrar facturas." };
-    return { ok: false, message: "No se pudo completar el timbrado. Pulsa «Timbrar» de nuevo: no se duplica." };
+    if (error instanceof AccessError) return { ok: false, message: "No tienes permiso para timbrar." };
+    return { ok: false, message: "No se pudo completar el timbrado. Inténtalo de nuevo: no se duplica." };
   }
 }
+export async function stampCustomerInvoice(id: string) { return stampWith(stampInvoice, id); }
+export async function stampCustomerPayment(id: string) { return stampWith(stampPayment, id); }
 
 /** Sends or follows a cancellation that an Administrador already requested. */
-export async function syncInvoiceCancellation(input: unknown): Promise<{ status: "cancelled" | "pending" | "refused" | "error"; message: string }> {
+async function syncWith(sync: typeof syncCancellation, input: unknown): Promise<{ status: "cancelled" | "pending" | "refused" | "error"; message: string }> {
   try {
     const actor = await requireUser(), id = recordId.parse(input);
-    return await withActor(actor, () => syncCancellation(prisma, actor, id));
+    return await withActor(actor, () => sync(prisma, actor, id));
   } catch (error) {
     if (error instanceof SwError || error instanceof ModelValidationError) return { status: "error", message: error.message };
-    if (error instanceof AccessError) return { status: "error", message: "No tienes permiso para esta factura." };
+    if (error instanceof AccessError) return { status: "error", message: "No tienes permiso para este documento." };
     return { status: "error", message: "No se pudo consultar la cancelación. Pulsa «Consultar SAT» de nuevo." };
   }
 }
+export async function syncInvoiceCancellation(id: string) { return syncWith(syncCancellation, id); }
+export async function syncComplementCancellation(id: string) { return syncWith(syncPaymentCancellation, id); }
 
-/** Reads something of a stamped invoice; without access to its amounts there is nothing to return. */
+/** Reads something of a stamped document; without access to its amounts there is nothing to return. */
 async function stamped<T>(input: unknown, read: (tx: Parameters<typeof stampedXml>[0], actor: Awaited<ReturnType<typeof requireUser>>, id: string) => Promise<T | null>) {
   try {
     const actor = await requireUser(), id = recordId.parse(input);
@@ -109,9 +115,12 @@ async function stamped<T>(input: unknown, read: (tx: Parameters<typeof stampedXm
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
       return read(tx, actor, id);
     }, { isolationLevel: "RepeatableRead" }));
-    return data ? { ok: true as const, data } : { ok: false as const, error: "No está disponible para esta factura." };
-  } catch { return { ok: false as const, error: "No se pudo consultar la factura timbrada. Intenta nuevamente." }; }
+    return data ? { ok: true as const, data } : { ok: false as const, error: "No está disponible para este documento." };
+  } catch { return { ok: false as const, error: "No se pudo consultar el documento timbrado. Intenta nuevamente." }; }
 }
 export async function customerInvoiceXml(id: string) { return stamped(id, stampedXml); }
 export async function customerInvoiceDocument(id: string) { return stamped(id, printableCfdi); }
 export async function customerInvoiceReceipt(id: string) { return stamped(id, cancellationReceipt); }
+export async function customerPaymentXml(id: string) { return stamped(id, paymentXml); }
+export async function customerPaymentDocument(id: string) { return stamped(id, printablePayment); }
+export async function customerPaymentReceipt(id: string) { return stamped(id, paymentReceipt); }

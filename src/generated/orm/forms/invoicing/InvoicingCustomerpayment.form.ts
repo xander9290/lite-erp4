@@ -7,9 +7,14 @@ export const InvoicingCustomerpaymentForm = defineModelFormReference<{
   "customerId": string | null;
   "paymentDate": string | null;
   "method": "transfer" | "cash" | "check" | "card" | "other" | null;
+  "paymentForm": "p01" | "p02" | "p03" | "p04" | "p05" | "p06" | "p08" | "p28" | "p29" | null;
   "reference": string;
   "amount": string | null;
   "allocatedTotal": string | null;
+  "uuid": string;
+  "stampState": "none" | "unneeded" | "pending" | "stamped" | "cancelling" | "cancelled" | null;
+  "stampedAt": string | null;
+  "satStatus": string;
   "notes": string;
   "confirmedAt": string | null;
   "cancelReason": string;

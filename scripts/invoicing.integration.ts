@@ -385,7 +385,55 @@ try {
   assert.equal((await prisma.invoicingCustomerstamp.findFirstOrThrow({ where: { invoiceId: target, state: "stamped" } })).cancelReceipt, "<Acuse/>");
   assert.equal((await orderOf()).invoiceBalance, "601.12", "only the substitute is owed");
 
-  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación XML, pagos, saldos y cancelaciones comprobados; facturas de cliente, cobros, crédito y configuración, timbrado y cancelación simulados, en un esquema temporal.");
+  // Payment complement: only credit invoices already stamped, in the order they were collected.
+  const { stampPayment, syncPaymentCancellation, printablePayment } = await import("../src/modules/invoicing/lib/stamping");
+  const options = { env: { SW_SAPIEN_TEST_TOKEN: "fixture" }, fetcher }, repId = (digit: string) => `${digit}CA12FD1-5224-4522-9997-9BA3ED31C4BE`;
+  const complementAs = (who: typeof admin, id: string) => withActor(who, () => stampPayment(prisma, who, id, options));
+  const receiptOf = async (id: string) => loaded(await receipts.read(admin, id));
+  const debt = async () => String(loaded(await bills.read(admin, correct.id)).balance);
+  const collect = async (amount: string, patch: object = {}) => {
+    const draft = await receipts.saved(auxiliary, receipt({ amount, paymentForm: "p03", ...patch }));
+    const line = { ...defaults("invoicing.customerpaymentline"), invoiceId: correct.id, amount };
+    delete (line as Record<string, unknown>).paymentId;
+    return receipts.acted(auxiliary, await receipts.saved(auxiliary, { ...draft, lineIds: [line] }), "confirmar");
+  };
+  const unpaid = await debt();
+  const repOne = await collect("40.00"), repTwo = await collect("30.00", { paymentForm: "p28" });
+  assert.deepEqual([repOne.stampState, repTwo.method], ["none", "card"], "the SAT key decides the way of paying");
+  await assert.rejects(complementAs(auxiliary, repTwo.id), /Primero timbra el complemento de CB-/, "in order");
+  await assert.rejects(complementAs(reader, repOne.id), "Consulta does not stamp");
+  assert.equal((await receipts.save(admin, { ...repOne, stampState: "stamped" })).ok, false, "nobody types the stamp");
+  const relatedOf = (body: string) => { const node = JSON.parse(body).Complemento.Any[0]["Pago20:Pagos"].Pago[0].DoctoRelacionado[0]; return [node.IdDocumento, node.NumParcialidad, node.ImpSaldoAnt, node.ImpPagado]; };
+  const seal = (digit: string) => respond(200, { status: "success", data: { uuid: repId(digit), cfdi: "<cfdi:Comprobante/>", selloCFDI: "zzzzzzzzuDu8/g==" } });
+  seal("4");
+  assert.equal((await complementAs(auxiliary, repOne.id)).stamped, true);
+  assert.deepEqual(relatedOf(requests.at(-1)!.body), [substituteId, "1", unpaid, "40.00"]);
+  seal("5");
+  assert.equal((await complementAs(auxiliary, repTwo.id)).stamped, true);
+  assert.deepEqual(relatedOf(requests.at(-1)!.body), [substituteId, "2", (Number(unpaid) - 40).toFixed(2), "30.00"]);
+  const stampedFirst = await receiptOf(repOne.id);
+  assert.deepEqual([stampedFirst.stampState, stampedFirst.uuid], ["stamped", repId("4")]);
+  assert.equal((await receipts.act(admin, stampedFirst, "cancelarConfirmado", { reason: "x" })).ok, false, "a stamped collection is cancelled at the SAT");
+  assert.equal((await seen(auxiliary, tx => printablePayment(tx, auxiliary, repOne.id)))?.voucher.Total, "0");
+  assert.equal(await seen(reader, tx => printablePayment(tx, reader, repOne.id)), null);
+  // Its cancellation gives the balance back only when the SAT confirms it.
+  const syncRep = () => withActor(auxiliary, () => syncPaymentCancellation(prisma, auxiliary, repOne.id, { ...options, fetcher: cancelFetcher }));
+  assert.equal((await receipts.act(auxiliary, stampedFirst, "cancelarAnteSat", { satReason: "s02", reason: "Rebotado" })).ok, false, "only Administrador");
+  assert.ok((await receipts.act(admin, stampedFirst, "cancelarAnteSat", { satReason: "s02", reason: "Rebotado" })).ok);
+  cancelAnswer = () => new Response(JSON.stringify({ status: "success", data: { acuse: "<Acuse/>", uuid: { [repId("4")]: "201" } } }));
+  sat = "<a:Estado>Vigente</a:Estado><a:EstatusCancelacion>En proceso</a:EstatusCancelacion>";
+  const before = await debt();
+  assert.deepEqual([(await syncRep()).status, await debt()], ["pending", before], "still collected");
+  sat = "<a:Estado>Cancelado</a:Estado><a:EstatusCancelacion>Plazo vencido</a:EstatusCancelacion>";
+  assert.equal((await syncRep()).status, "cancelled");
+  const undone = await receiptOf(repOne.id);
+  assert.deepEqual([undone.state, undone.stampState, undone.cancelReason, await debt()], ["cancelled", "cancelled", "Rebotado", (Number(before) + 40).toFixed(2)]);
+  const repThree = await collect("40.00");
+  seal("6");
+  assert.equal((await complementAs(auxiliary, repThree.id)).stamped, true);
+  assert.deepEqual(relatedOf(requests.at(-1)!.body), [substituteId, "3", (Number(unpaid) - 30).toFixed(2), "40.00"], "a valid number is not repeated");
+
+  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación XML, pagos, saldos y cancelaciones comprobados; facturas de cliente, cobros, crédito y configuración, timbrado, complemento de pago y cancelación simulados, en un esquema temporal.");
 } finally {
   await prisma.$disconnect();
   await shared?.$disconnect();

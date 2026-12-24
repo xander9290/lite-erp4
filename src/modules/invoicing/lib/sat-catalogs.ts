@@ -12,11 +12,20 @@ export const paymentForms = [
   { value: "p28", label: "28 · Tarjeta de débito" },
   { value: "p29", label: "29 · Tarjeta de servicios" },
 ] as const;
+/** The internal way of paying each SAT key stands for; both are kept in a collection. */
+export const methodOfForm = (form: string) => ({ p01: "cash", p02: "check", p03: "transfer", p04: "card", p28: "card", p29: "card" } as Record<string, string>)[form] ?? "other";
+/** Collections saved before the SAT key existed. A card may be credit or debit: it has to be chosen. */
+export const formOfMethod = (method: string) => ({ cash: "p01", check: "p02", transfer: "p03" } as Record<string, string>)[method] ?? null;
 /** 04 belongs to the global invoice, still to come. */
 export const cancelReasons = [
   { value: "s01", label: "01 · Con errores, y ya timbré la factura que la sustituye" },
   { value: "s02", label: "02 · Con errores, sin factura que la sustituya" },
   { value: "s03", label: "03 · No se llevó a cabo la operación" },
+] as const;
+/** A payment complement is cancelled first and issued again later: reason 01 would need both collections at once. */
+export const paymentCancelReasons = [
+  { value: "s02", label: "02 · Con errores; después registro el cobro correcto" },
+  { value: "s03", label: "03 · No se llevó a cabo la operación (pago rebotado)" },
 ] as const;
 /** The SAT wants the local time of the place of issue. */
 export const timeZones = [

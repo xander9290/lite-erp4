@@ -10,7 +10,7 @@ y las verificaciones anteriores; consultarlo sólo cuando la tarea lo requiera.
 
 **Punto de retoma (2026-12-21):** Compras (cuatro fases), Facturación de proveedor (tres
 fases) y Ventas fases 1 (con sus dos ajustes), 2 y 3, confirmadas por el usuario en desarrollo
-Mac. Timbrado bloque 1 terminado y confirmado; bloque 2, cancelar ante el SAT, confirmado; sigue el complemento de pago (bloque 3); el push queda a cargo del usuario. Pendientes, en orden:
+Mac. Timbrado bloque 1 terminado y confirmado; bloque 2, cancelar ante el SAT, confirmado; bloque 3, complemento de pago, confirmado; sigue la factura global (bloque 4); el push queda a cargo del usuario. Pendientes, en orden:
 
 1. **Ventas, en curso.** El usuario aprobó el plan el 2026-12-21. **Fase 1 en código:**
    cotización/pedido, precios de venta y control de crédito, en el módulo nuevo `sales`; el
@@ -46,7 +46,12 @@ Mac. Timbrado bloque 1 terminado y confirmado; bloque 2, cancelar ante el SAT, c
    Migración `20261224143953_invoicing_sat_cancellation` aplicada en Mac (consultado el 2026-12-24). El usuario no detalló
    qué casos probó (motivo 01, rechazo o plazo del cliente). Corregido además «Traer facturas pendientes», que fallaba
    con dos o más facturas, en cobros y pagos: ordenaba en sitio la lista congelada de `context.env`; copiar antes de ordenar.
-   Siguen: 3 complemento de pago, 4 factura global; no facturar en producción antes del 3.
+   **Bloque 3, complemento de pago (2026-12-24), confirmado por el usuario de forma general («funciona»):** «Timbrar complemento» en el cobro, impresión y
+   cancelación ante el SAT; factura y cobro comparten el código de timbrado. Migración
+   `20261224182153_invoicing_payment_complement` aplicada en Mac (consultado el 2026-12-24). Visto en su impresión: pago total
+   de una factura con IVA 16 % timbrado en Pruebas. No detalló parcialidades, cancelación ni resultado de las pruebas automáticas;
+   sin evidencia de retenciones ni de timbrar antes de las 12:00 un cobro del mismo día.
+   Sigue: 4 factura global.
    Descuentos por precio de venta, después y opcionales.
 2. **Datos fiscales:** los del emisor se capturan por matriz en Timbrado; los del cliente (régimen, uso de
    CFDI), en su contacto. Con el `vat` existente ya podría comprobarse el

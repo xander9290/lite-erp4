@@ -15,17 +15,21 @@ type Env = Record<string, {
 /** Paying suppliers and collecting from customers follow the same rules; only models and words differ. */
 type Side = Readonly<{
   party: "supplierId" | "customerId"; profile: "isSupplier" | "isCustomer"; invoice: string; payment: string; invoiceId: string; lineId: string; table: string; applyAction: string;
+  /** What only the server's actions change, with its value in a new draft. */
+  actionDefaults: Readonly<Record<string, unknown>>;
+  /** What can still be completed after confirming. */
+  editable?: (previous: Values) => readonly string[];
   words: Readonly<{ party: string; document: string; settled: string; open: string; missing: string }>;
 }>;
 
 const changed = (a: unknown, b: unknown) => String(a ?? "") !== String(b ?? "");
-const actionDefaults: Readonly<Record<string, unknown>> = { state: "draft", confirmedAt: null, cancelReason: null };
+const actionDefaults = { state: "draft", confirmedAt: null, cancelReason: null };
 /** What the line copies from its invoice for reference. */
 const lineCopies = ["dueDate", "invoiceBalance"] as const;
 const fail = (message: string, fieldErrors?: Record<string, string>) => new ModelValidationError(message, fieldErrors);
 
 function paymentRules(side: Side) {
-  const { words } = side;
+  const { words, actionDefaults } = side;
   const invoiceFields = ["name", "companyId", side.party, "state", "balance", "paidAmount", "dueDate"];
   // The model names are fixed below; the environment still applies the actor's permissions.
   const env = (context: Pick<ModelContext, "env">) => context.env as unknown as Env;
@@ -71,8 +75,9 @@ function paymentRules(side: Side) {
     if (!previous) values = { ...values, ...actionDefaults };
     else if (Object.keys(actionDefaults).some(field => changed(values[field], previous[field]))) throw fail(`El estado del ${words.document} cambia sólo con sus acciones.`);
     if (previous && previous.state !== "draft") {
-      if (Object.keys(values).some(field => field !== "notes" && field !== "lineIds" && changed(values[field], previous[field]))) {
-        throw fail(`El ${words.document} ya no está en Borrador; sólo se editan sus notas.`);
+      const editable = ["notes", "lineIds", ...side.editable?.(previous) ?? []];
+      if (Object.keys(values).some(field => !editable.includes(field) && changed(values[field], previous[field]))) {
+        throw fail(`El ${words.document} ya no está en Borrador; sólo se editan sus notas${editable.length > 2 ? ", la forma de pago y el folio fiscal" : ""}.`);
       }
       return values;
     }
@@ -111,7 +116,7 @@ function paymentRules(side: Side) {
   }
 
   /** Adds (or, when cancelling, takes back) what the payment applied to each invoice, through the invoice's service. */
-  async function applyToInvoices(record: Values, context: ActionContext, sign: 1 | -1) {
+  async function applyToInvoices(record: Values, context: Pick<ActionContext, "tx" | "actor">, sign: 1 | -1) {
     const rows = (record.lineIds ?? []) as Values[];
     const { modelService } = await import("@/lib/modules/registry");
     const service = modelService(side.invoiceId).transaction;
@@ -143,7 +148,7 @@ function paymentRules(side: Side) {
     return { state: "confirmed", confirmedAt: new Date().toISOString(), allocatedTotal: allocated };
   }
 
-  async function cancelConfirmedPayment(record: Values, context: ActionContext, reason: string) {
+  async function cancelConfirmedPayment(record: Values, context: Pick<ActionContext, "tx" | "actor">, reason: string) {
     if (record.state !== "confirmed") throw fail(`Sólo se cancela un ${words.document} confirmado.`);
     await lockInvoices(context, ((record.lineIds ?? []) as Values[]).map(row => String(row.invoiceId)));
     await applyToInvoices(record, context, -1);
@@ -169,9 +174,12 @@ function paymentRules(side: Side) {
 
 export const supplierPayments = paymentRules({
   party: "supplierId", profile: "isSupplier", invoice: "InvoicingSupplierinvoice", payment: "InvoicingSupplierpayment", invoiceId: "invoicing.supplierinvoice", lineId: "invoicing.supplierpaymentline",
-  table: "invoicing_supplierinvoice", applyAction: "aplicarPago", words: { party: "proveedor", document: "pago", settled: "pagan", open: "pagar", missing: "Indica a quién se paga." },
+  table: "invoicing_supplierinvoice", applyAction: "aplicarPago", actionDefaults, words: { party: "proveedor", document: "pago", settled: "pagan", open: "pagar", missing: "Indica a quién se paga." },
 });
 export const customerPayments = paymentRules({
   party: "customerId", profile: "isCustomer", invoice: "InvoicingCustomerinvoice", payment: "InvoicingCustomerpayment", invoiceId: "invoicing.customerinvoice", lineId: "invoicing.customerpaymentline",
-  table: "invoicing_customerinvoice", applyAction: "aplicarCobro", words: { party: "cliente", document: "cobro", settled: "cobran", open: "cobrar", missing: "Indica quién paga." },
+  table: "invoicing_customerinvoice", applyAction: "aplicarCobro",
+  actionDefaults: { ...actionDefaults, stampState: "none", uuid: null, stampedAt: null, satStatus: null },
+  editable: previous => previous.state === "confirmed" && previous.stampState === "none" ? ["paymentForm", "method", "uuid"] : [],
+  words: { party: "cliente", document: "cobro", settled: "cobran", open: "cobrar", missing: "Indica quién paga." },
 });

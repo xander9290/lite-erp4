@@ -15,12 +15,14 @@ import FormHeader from "@/components/ui/form/FormHeader";
 import Notebook from "@/components/ui/form/Notebook";
 import NotebookPage from "@/components/ui/form/NotebookPage";
 import type { ModelClientConfig } from "@/lib/modules/config";
+import { paymentSide } from "./StampedPayment";
+import { CancellationButton, StampButton, StampedDocument } from "./stamped-parts";
 import { RelationDefaults, show as money } from "./invoice-parts";
 
 type ActionReference = ComponentProps<typeof FormButton>["action"];
 export type PaymentSide = Readonly<{
   party: "supplierId" | "customerId"; document: "pago" | "cobro"; settled: string;
-  actions: Readonly<Record<"traerPendientes" | "confirmar" | "cancelar" | "cancelarConfirmado", ActionReference>>;
+  actions: Readonly<Record<"traerPendientes" | "confirmar" | "cancelar" | "cancelarConfirmado", ActionReference> & Partial<Record<"cancelarAnteSat" | "descartarTimbrado", ActionReference>>>;
 }>;
 const show = (value: unknown) => money(value, "MXN");
 
@@ -54,9 +56,12 @@ function Allocation({ document }: { document: string }) {
 }
 
 function PaymentFields({ config, side: { party, document, settled, actions } }: { config: ModelClientConfig; side: PaymentSide }) {
-  const [state, cancelReason] = useWatch({ name: ["state", "cancelReason"] }) as string[];
+  const [state, cancelReason, stampState, uuid, satStatus] = useWatch({ name: ["state", "cancelReason", "stampState", "uuid", "satStatus"] }) as string[];
   const id = useWatch({ name: "id" });
   const draft = state === "draft", confirmed = state === "confirmed";
+  // Only collections are stamped: a supplier issues its own complement.
+  const collection = party === "customerId", write = config.capabilities?.write;
+  const pendingStamp = confirmed && stampState === "none", complement = collection && stampState !== "unneeded" && (confirmed || stampState === "cancelled");
   const showAmounts = !config.fieldAccess?.amount?.noRead;
   return (
     <>
@@ -65,7 +70,12 @@ function PaymentFields({ config, side: { party, document, settled, actions } }: 
         <FormButton action={actions.traerPendientes} invisible={!draft} variant="secondary" />
         <FormButton action={actions.confirmar} invisible={!draft || !id} confirm={`¿Confirmar el ${document}? Se descontará del saldo de cada factura y quedará fijo.`} />
         <FormButton action={actions.cancelar} invisible={!draft || !id} variant="secondary" />
-        <FormButton action={actions.cancelarConfirmado} invisible={!confirmed} variant="secondary" />
+        {collection && write && confirmed && (stampState === "pending" || (stampState === "none" && !uuid)) && <StampButton side={paymentSide} />}
+        {collection && ["stamped", "cancelling", "cancelled"].includes(stampState) && showAmounts && <StampedDocument side={paymentSide} />}
+        {collection && write && <CancellationButton side={paymentSide} />}
+        {actions.cancelarAnteSat && <FormButton action={actions.cancelarAnteSat} invisible={!confirmed || stampState !== "stamped"} variant="secondary" />}
+        {actions.descartarTimbrado && <FormButton action={actions.descartarTimbrado} invisible={stampState !== "pending"} variant="secondary" />}
+        <FormButton action={actions.cancelarConfirmado} invisible={!confirmed || (collection && !["none", "unneeded"].includes(stampState))} variant="secondary" />
         <FieldSelect name="state" widget="statebar" readOnly />
       </FormHeader>
       <div className="col-span-full min-w-0">
@@ -74,14 +84,18 @@ function PaymentFields({ config, side: { party, document, settled, actions } }: 
       <FormGroup id="general" legend={`Datos del ${document}`}>
         <FieldMany2One name={party} readOnly={!draft} direction="inline" />
         <FieldDate name="paymentDate" type="date" readOnly={!draft} direction="inline" />
-        <FieldSelect name="method" readOnly={!draft} direction="inline" />
+        {collection ? <FieldSelect name="paymentForm" readOnly={!draft && !pendingStamp} direction="inline" /> : <FieldSelect name="method" readOnly={!draft} direction="inline" />}
         <FieldText name="reference" readOnly={!draft} placeholder="Folio de transferencia, número de cheque…" direction="inline" />
         {showAmounts && <FieldDecimal name="amount" readOnly={!draft} direction="inline" />}
+        {complement && <FieldText name="uuid" readOnly={!pendingStamp} placeholder="Lo asigna «Timbrar complemento»" direction="inline" />}
       </FormGroup>
       <FormGroup id="information" legend="Información">
         <FieldMany2One name="companyId" readOnly direction="inline" />
         {showAmounts && <FieldDecimal name="allocatedTotal" readOnly direction="inline" />}
         <FieldDate name="confirmedAt" type="datetime" readOnly invisible={state === "draft"} direction="inline" />
+        {collection && <FieldSelect name="stampState" readOnly invisible={!confirmed && stampState !== "cancelled"} direction="inline" />}
+        {complement && <FieldDate name="stampedAt" type="datetime" readOnly invisible={!["stamped", "cancelling", "cancelled"].includes(stampState)} direction="inline" />}
+        {complement && <FieldText name="satStatus" widget="long" readOnly invisible={!satStatus} direction="inline" />}
         <FieldText name="cancelReason" readOnly invisible={!cancelReason} direction="inline" />
       </FormGroup>
       <Notebook id="paymentInfo" defaultPage="invoices" label={`Contenido del ${document}`}>

@@ -7,6 +7,7 @@ import { CustomerInvoice } from "./models/customerinvoice";
 import { CustomerInvoiceLine } from "./models/customerinvoiceline";
 import { CustomerPayment } from "./models/customerpayment";
 import { CustomerPaymentLine } from "./models/customerpaymentline";
+import { CustomerPaymentStamp } from "./models/customerpaymentstamp";
 import { CustomerStamp } from "./models/customerstamp";
 import { Stamping } from "./models/stamping";
 import { SupplierInvoice } from "./models/supplierinvoice";
@@ -68,12 +69,13 @@ export default defineModule({
     customerpayment: {
       model: CustomerPayment,
       documentTimeoutMs: 15000,
-      list: { fields: ["name", "state", "customerId", "paymentDate", "method", "reference", "amount"] },
+      list: { fields: ["name", "state", "customerId", "paymentDate", "method", "reference", "amount", "stampState"] },
       views: { form: () => import("./views/CustomerPaymentForm"), list: () => import("./views/CustomerPaymentList") },
     },
     customerpaymentline: CustomerPaymentLine,
     // No group opens it: `lib/stamping.ts` writes it and publishes only the stamped voucher.
     customerstamp: { model: CustomerStamp, list: { fields: ["name", "state", "environment", "sentAt", "uuid", "message"] } },
+    customerpaymentstamp: { model: CustomerPaymentStamp, list: { fields: ["name", "state", "environment", "sentAt", "uuid", "message"] } },
     stamping: {
       model: Stamping,
       list: { fields: ["name", "provider", "environment", "legalName", "rfc"] },
@@ -105,7 +107,7 @@ export default defineModule({
     ]),
   ],
   rules: [
-    { id: "invoice-company", label: "Facturas y pagos de la sucursal activa", models: ["supplierinvoice", "supplierpayment", "customerinvoice", "customerpayment", "customerstamp"], bypassAdmin: false, domain: d => d.eq("companyId", d.company.id) },
+    { id: "invoice-company", label: "Facturas y pagos de la sucursal activa", models: ["supplierinvoice", "supplierpayment", "customerinvoice", "customerpayment", "customerstamp", "customerpaymentstamp"], bypassAdmin: false, domain: d => d.eq("companyId", d.company.id) },
     { id: "stamping-matrix", label: "Timbrado de la matriz de la sucursal activa", models: ["stamping"], bypassAdmin: false, domain: d => d.eq("matrixId", d.company.parentId) },
   ],
   menu: {

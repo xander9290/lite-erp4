@@ -6,6 +6,7 @@ const columns = [
   { field: "name" },
   { field: "state", widget: "badge", colors: { draft: "neutral", confirmed: "success", cancelled: "error" } },
   { field: "customerId" }, { field: "paymentDate" }, { field: "method" }, { field: "reference" }, { field: "amount" },
+  { field: "stampState", widget: "badge", colors: { none: "warning", unneeded: "neutral", pending: "warning", stamped: "success", cancelling: "warning", cancelled: "error" } },
 ] as const satisfies readonly ModelColumn[];
 
 export default function CustomerPaymentList({ config }: { config: ModelClientConfig }) {

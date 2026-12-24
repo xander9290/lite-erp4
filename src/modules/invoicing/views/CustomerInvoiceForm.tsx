@@ -18,7 +18,8 @@ import NotebookPage from "@/components/ui/form/NotebookPage";
 import { InvoicingCustomerinvoiceActions as actions } from "@/generated/orm/actions/invoicing/InvoicingCustomerinvoice.actions";
 import type { ModelClientConfig } from "@/lib/modules/config";
 import { quantityCell } from "@/modules/product/components/FieldQuantity";
-import { CancellationButton, ReplaceButton, StampButton, StampedDocument } from "./StampedInvoice";
+import { invoiceSide, ReplaceButton } from "./StampedInvoice";
+import { CancellationButton, StampButton, StampedDocument } from "./stamped-parts";
 import { Money, RelationDefaults, show } from "./invoice-parts";
 
 export default function CustomerInvoiceForm({ config, id }: { config: ModelClientConfig; id?: string }) {
@@ -62,9 +63,9 @@ function InvoiceFields({ config }: { config: ModelClientConfig }) {
       <FormHeader>
         <FormButton action={actions.traerEntregado} invisible={!draft} variant="secondary" />
         <FormButton action={actions.confirmar} invisible={!draft || !id} confirm="¿Confirmar la factura? Sus productos e importes quedarán fijos y el cliente deberá su total." />
-        {confirmed && config.capabilities?.write && (stampState === "pending" || (stampState === "none" && !uuid)) && <StampButton />}
-        {["stamped", "cancelling", "cancelled"].includes(stampState) && showAmounts && <StampedDocument />}
-        {config.capabilities?.write && <CancellationButton />}
+        {confirmed && config.capabilities?.write && (stampState === "pending" || (stampState === "none" && !uuid)) && <StampButton side={invoiceSide} />}
+        {["stamped", "cancelling", "cancelled"].includes(stampState) && showAmounts && <StampedDocument side={invoiceSide} />}
+        {config.capabilities?.write && <CancellationButton side={invoiceSide} />}
         {confirmed && paymentState !== "paid" && stampState !== "cancelling" && config.capabilities?.write && <CollectButton />}
         <FormButton action={actions.cancelar} invisible={!draft || !id} variant="secondary" />
         {confirmed && stampState === "stamped" && config.capabilities?.write && <ReplaceButton />}

@@ -28,14 +28,14 @@ export type CfdiInput = Readonly<{
   lines: readonly Readonly<{ sku: Text; product: string; satCode: Text; unitCode: Text; unit: Text; quantity: string; unitPrice: string; subtotal: string; taxAmount: string; withheldAmount: string; total: string; taxDetail: unknown }>[];
 }>;
 
-const scaled = (value: string, scale: number) => BigInt(normalizeDecimal(value, { precision: 38, scale }).replace(".", ""));
-const divide = (value: bigint, divisor: bigint) => (value + divisor / 2n) / divisor;
-function text(value: bigint, scale: number) {
+export const scaled = (value: string, scale: number) => BigInt(normalizeDecimal(value, { precision: 38, scale }).replace(".", ""));
+export const divide = (value: bigint, divisor: bigint) => (value + divisor / 2n) / divisor;
+export function text(value: bigint, scale: number) {
   const digits = value.toString().padStart(scale + 1, "0");
   return `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
 }
 /** The SAT forbids "|" and repeated spaces. */
-const clean = (value: Text, limit: number) => String(value ?? "").replace(/[|\s]+/g, " ").trim().slice(0, limit);
+export const clean = (value: Text, limit: number) => String(value ?? "").replace(/[|\s]+/g, " ").trim().slice(0, limit);
 const taxCodes: Readonly<Record<string, string>> = { isr: "001", iva: "002", ieps: "003" };
 const genericRfcs = ["XAXX010101000", "XEXX010101000"];
 
@@ -72,15 +72,13 @@ const node = (charge: Charge): CfdiTax => ({
   ...(charge.exempt ? {} : { TasaOCuota: charge.rate, Importe: text(charge.amount, 2) }),
 });
 
-/** Everything missing at once, so the user fixes it in one pass; or the voucher ready to send. */
-export function buildCfdi(input: CfdiInput): { ok: true; payload: CfdiPayload } | { ok: false; missing: string[] } {
-  const missing: string[] = [];
+/** Issuer, place and receiver of any voucher. What is missing is added to `missing`. */
+export function voucherParties({ issuer, receiver, placeZip }: Pick<CfdiInput, "issuer" | "receiver" | "placeZip">, missing: string[]) {
   const need = (value: Text, message: string) => { const result = clean(value, 300); if (!result) missing.push(message); return result; };
-  const { issuer, receiver } = input;
   const emisor = {
     Rfc: need(issuer.rfc, "RFC del emisor, en Timbrado"), Nombre: need(issuer.name, "Razón social del emisor, en Timbrado"), RegimenFiscal: need(issuer.regime, "Régimen fiscal del emisor, en Timbrado"),
   };
-  const place = need(input.placeZip, "Código postal de la sucursal o del emisor");
+  const place = need(placeZip, "Código postal de la sucursal o del emisor");
   const receptor = {
     Rfc: need(receiver.rfc, "RFC del cliente"), Nombre: need(receiver.name, "Nombre fiscal del cliente"), DomicilioFiscalReceptor: need(receiver.zip, "Código postal del cliente"),
     RegimenFiscalReceptor: need(receiver.regime, "Régimen fiscal del cliente"), UsoCFDI: need(receiver.use, "Uso de CFDI del cliente"),
@@ -89,7 +87,15 @@ export function buildCfdi(input: CfdiInput): { ok: true; payload: CfdiPayload } 
   const issuerRegime = regimeMismatch(emisor.Rfc, emisor.RegimenFiscal), receiverRegime = regimeMismatch(receptor.Rfc, receptor.RegimenFiscalReceptor);
   if (issuerRegime) missing.push(`Corregir el régimen fiscal del emisor, en Timbrado: ${issuerRegime}`);
   if (receiverRegime) missing.push(`Corregir el régimen fiscal del cliente: ${receiverRegime}`);
-  const form = input.credit ? "99" : need(input.paymentForm, "Forma de pago de la factura");
+  return { place, emisor, receptor };
+}
+
+/** Everything missing at once, so the user fixes it in one pass; or the voucher ready to send. */
+export function buildCfdi(input: CfdiInput): { ok: true; payload: CfdiPayload } | { ok: false; missing: string[] } {
+  const missing: string[] = [];
+  const { place, emisor, receptor } = voucherParties(input, missing);
+  const form = input.credit ? "99" : clean(input.paymentForm, 2);
+  if (!form) missing.push("Forma de pago de la factura");
   if (scaled(input.total, 2) <= 0n) missing.push("Un total mayor que cero");
 
   let gross = 0n, discount = 0n, transferred = 0n, withheld = 0n;

@@ -8,9 +8,10 @@
     "InvoicingSupplierpaymentline.form.ts": "e570f335b8eefab1404643a2249bc26125beb52638afad860f8d3928fc838ee7",
     "InvoicingCustomerinvoice.form.ts": "4a4079a7551cdd28461fe312f3273e1c705974e227ce4be4d57670870a955edf",
     "InvoicingCustomerinvoiceline.form.ts": "68948c6b461ee1777ff62abb0a594782c3e89ecf47c6629660564692f0f49872",
-    "InvoicingCustomerpayment.form.ts": "68d67fd06e5f11c0155998ce1aa63cc48fb3c942bdf262d7c0e0385551cdd198",
+    "InvoicingCustomerpayment.form.ts": "9af9bc1cf434c888f30f6ccf24540ba36a15aaa486dc1ceb7faed4230fbd860a",
     "InvoicingCustomerpaymentline.form.ts": "60500940c79e2c108d85b97dbff0801c12aa2b78819a3cf9290c95e0c4604b3b",
     "InvoicingCustomerstamp.form.ts": "a3f932e09df55da09394ed6ee3a6a15bdb7438a014f6df4a195a14f1d8184a1f",
+    "InvoicingCustomerpaymentstamp.form.ts": "cbcef5c186151aa7d28f3c243844cd638601f5564553baba5904132eebc711c3",
     "InvoicingStamping.form.ts": "9e99badd6f484c8e83f0863cbfd1b5f268a677c4960c40f1035abd58a71cdd22"
   }
 }

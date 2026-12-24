@@ -58,8 +58,13 @@ declare module "@/lib/orm/environment" {
       name: string;
       notes: string | null;
       paymentDate: string;
+      paymentForm: "p01" | "p02" | "p03" | "p04" | "p05" | "p06" | "p08" | "p28" | "p29" | null;
       reference: string | null;
+      satStatus: string | null;
+      stampState: "none" | "unneeded" | "pending" | "stamped" | "cancelling" | "cancelled";
+      stampedAt: string | null;
       state: "draft" | "confirmed" | "cancelled";
+      uuid: string | null;
     };
     InvoicingCustomerpaymentline: {
       amount: string;
@@ -67,6 +72,25 @@ declare module "@/lib/orm/environment" {
       invoiceBalance: string;
       invoiceId: string;
       paymentId: string;
+    };
+    InvoicingCustomerpaymentstamp: {
+      cancelAcceptedAt: string | null;
+      cancelNote: string | null;
+      cancelReceipt: string | null;
+      companyId: string;
+      customId: string;
+      environment: "test" | "production";
+      message: string | null;
+      name: string;
+      payload: string;
+      paymentId: string;
+      satReason: "s01" | "s02" | "s03" | null;
+      sentAt: string;
+      stampData: string | null;
+      state: "sent" | "stamped" | "rejected" | "discarded";
+      substituteUuid: string | null;
+      uuid: string | null;
+      xml: string | null;
     };
     InvoicingCustomerstamp: {
       cancelAcceptedAt: string | null;

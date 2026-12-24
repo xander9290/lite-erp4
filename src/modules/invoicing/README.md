@@ -158,7 +158,7 @@ Es el bloque 1 de la fase 3 de Ventas. El bloque 2 son los [cobros](#cobros-de-c
 - **Probar conexión** consulta los timbres de la cuenta (`GET /management/v2/api/users/balance`), fuera de la
   transacción y con límite de 10 segundos. No timbra ni consume timbres.
   Fuente: [API Balance V2](https://developers.sw.com.mx/knowledge-base/api-balance-gestion-de-timbres/).
-- **Falta:** complemento de pago y factura global.
+- **Falta:** factura global.
 
 ### Timbrar una factura (2026-12-21)
 
@@ -193,13 +193,38 @@ por el usuario de forma general; no detalló qué casos probó. No asumir otras 
   proceso», sigue debiéndose y no admite cobros. «Consultar SAT» (Auxiliar o Administrador) la cancela en el ERP cuando el
   SAT dice Cancelado, o la regresa a «Timbrada» si el SAT o el cliente la rechazan. No hay consulta automática.
 - **Cliente:** puede tener 3 días hábiles para aceptarla. Un rechazo se toma en cuenta 10 minutos después de enviar, para
-  no confundirlo con el de una solicitud anterior; sin solicitud en el SAT tras 24 horas, vuelve a «Timbrada».
+  no confundirlo con el de una solicitud anterior; el silencio ante una solicitud repetida cuenta como rechazo; sin solicitud en el SAT tras 24 horas, vuelve a «Timbrada».
 - **«Sustituir»** crea otra factura del mismo pedido que usa las cantidades de la original. Al timbrarla se relaciona con
   ella (tipo 04) y entonces la original se cancela con motivo 01. Mientras tanto ambas son vigentes y las dos se deben.
 - **Cancelada:** saldo cero, cantidades libres para facturar, XML y acuse descargables e impresión con «CANCELADA».
 - El motivo 04 llegará con la factura global. Una factura con folio fiscal capturado a mano se cancela en el portal del SAT.
 - Fuentes: [Cancelación](https://developers.sw.com.mx/knowledge-base/cancelacion-cfdi/) y
   [consulta de estatus](https://developers.sw.com.mx/knowledge-base/servicio-publico-de-consulta-estatus-cfdi-sat/).
+
+### Complemento de pago (2026-12-24)
+
+**Estado:** migración `20261224182153_invoicing_payment_complement` aplicada en desarrollo Mac y funcionamiento confirmado
+por el usuario de forma general; se vio timbrado en Pruebas el pago total de una factura con IVA. No asumir otras bases.
+
+- **«Timbrar complemento»** en un cobro confirmado con facturas a crédito (PPD); Auxiliar y Administrador. Un cobro sólo
+  de contado queda «No requiere». Si mezcla ambas, el complemento lleva sólo las de crédito y su importe.
+- **Antes:** cada factura a crédito debe estar timbrada desde el ERP, en el mismo ambiente y con los mismos RFC, y los
+  cobros anteriores de esa factura deben tener ya su complemento: así el saldo anterior y la parcialidad van en orden.
+- **Forma de pago:** la clave del SAT se elige en el cobro (sustituye en pantalla a la forma genérica, que el servidor
+  deduce). Se puede corregir en un cobro confirmado sin timbrar. La referencia viaja como número de operación.
+- **Fecha del pago:** la del cobro, a las 12:00:00, como pide el SAT cuando no se conoce la hora.
+- **Impuestos:** los de la factura timbrada, en proporción a lo pagado y con seis decimales; `lib/payment-cfdi.ts`.
+- **Mismo código que las facturas:** `lib/stamping.ts` timbra, repite sin duplicar, cancela y consulta;
+  `lib/stamping-kinds.ts` declara lo que cambia entre factura y cobro. Los intentos van en `InvoicingCustomerpaymentstamp`.
+- **Cancelar ante el SAT** (Administrador), motivo 02 o 03. El cobro sigue vigente hasta que el SAT lo confirma; entonces
+  se cancela y sus facturas recuperan el saldo. Después se registra el cobro correcto. Sin motivo 01: obligaría a tener
+  ambos cobros aplicados a la vez. En 2026 el SAT pide la aceptación del cliente para todo complemento, sin importar el monto.
+- Si se cancela un complemento intermedio, los posteriores no se corrigen solos; el número de parcialidad no se repite.
+- **Sin comprobar:** el ejemplo de SW no incluye retenciones; su forma en el JSON se dedujo de los traslados. Tampoco se ha
+  visto timbrar antes de las 12:00 un cobro del mismo día (la hora enviada sería posterior a la emisión).
+- Fuentes: [Pagos 2.0 del SAT](http://omawww.sat.gob.mx/tramitesyservicios/Paginas/documentos/Pagos20.pdf),
+  [esquema de cancelación 2026](https://www.sat.gob.mx/minisitio/Factura/documentos/Esquema_de_cancelacion_de_CFDI_2026.pdf) y
+  [ejemplo JSON de SW](https://github.com/swsapiendev/sw-sdk-java/blob/master/src/test/resources/CFDI40/Pagos20/CFDI40_Pago.json).
 
 ### Pruebas
 

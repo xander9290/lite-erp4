@@ -67,6 +67,7 @@ model CompanyCompany {
   invoicingCustomerinvoiceCompanyIdRecords InvoicingCustomerinvoice[] @relation("InvoicingCustomerinvoice_companyId")
   invoicingCustomerpaymentCompanyIdRecords InvoicingCustomerpayment[] @relation("InvoicingCustomerpayment_companyId")
   invoicingCustomerstampCompanyIdRecords InvoicingCustomerstamp[] @relation("InvoicingCustomerstamp_companyId")
+  invoicingCustomerpaymentstampCompanyIdRecords InvoicingCustomerpaymentstamp[] @relation("InvoicingCustomerpaymentstamp_companyId")
   // END lite-erp:invoicing:CompanyCompany
 }
 

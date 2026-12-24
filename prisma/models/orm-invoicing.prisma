@@ -87,6 +87,29 @@ enum InvoicingCustomerpaymentMethodEnum {
   @@map("invoicing_customerpayment_method")
 }
 
+enum InvoicingCustomerpaymentPaymentFormEnum {
+  p01
+  p02
+  p03
+  p04
+  p05
+  p06
+  p08
+  p28
+  p29
+  @@map("invoicing_customerpayment_payment_form")
+}
+
+enum InvoicingCustomerpaymentStampStateEnum {
+  none
+  unneeded
+  pending
+  stamped
+  cancelling
+  cancelled
+  @@map("invoicing_customerpayment_stamp_state")
+}
+
 enum InvoicingCustomerstampStateEnum {
   sent
   stamped
@@ -106,6 +129,27 @@ enum InvoicingCustomerstampSatReasonEnum {
   s02
   s03
   @@map("invoicing_customerstamp_sat_reason")
+}
+
+enum InvoicingCustomerpaymentstampStateEnum {
+  sent
+  stamped
+  rejected
+  discarded
+  @@map("invoicing_customerpaymentstamp_state")
+}
+
+enum InvoicingCustomerpaymentstampEnvironmentEnum {
+  test
+  production
+  @@map("invoicing_customerpaymentstamp_environment")
+}
+
+enum InvoicingCustomerpaymentstampSatReasonEnum {
+  s01
+  s02
+  s03
+  @@map("invoicing_customerpaymentstamp_sat_reason")
 }
 
 enum InvoicingStampingProviderEnum {
@@ -338,9 +382,14 @@ model InvoicingCustomerpayment {
   customer DirectoryPartner @relation("InvoicingCustomerpayment_customerId", fields: [customerId], references: [id], onDelete: Restrict)
   paymentDate DateTime @map("payment_date") @db.Date
   method InvoicingCustomerpaymentMethodEnum @default(transfer)
+  paymentForm InvoicingCustomerpaymentPaymentFormEnum? @map("payment_form")
   reference String? @db.VarChar(60)
   amount Decimal @default("0.00") @db.Decimal(18, 2)
   allocatedTotal Decimal @default("0.00") @map("allocated_total") @db.Decimal(18, 2)
+  uuid String? @db.VarChar(36)
+  stampState InvoicingCustomerpaymentStampStateEnum @default(none) @map("stamp_state")
+  stampedAt DateTime? @map("stamped_at") @db.Timestamptz(3)
+  satStatus String? @map("sat_status") @db.VarChar(1000)
   notes String? @db.VarChar(1000)
   confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
   cancelReason String? @map("cancel_reason") @db.VarChar(500)
@@ -353,6 +402,7 @@ model InvoicingCustomerpayment {
   @@index([createBy])
   @@map("invoicing_customerpayment")
   invoicingCustomerpaymentlinePaymentIdRecords InvoicingCustomerpaymentline[] @relation("InvoicingCustomerpaymentline_paymentId")
+  invoicingCustomerpaymentstampPaymentIdRecords InvoicingCustomerpaymentstamp[] @relation("InvoicingCustomerpaymentstamp_paymentId")
 }
 
 model InvoicingCustomerpaymentline {
@@ -403,6 +453,37 @@ model InvoicingCustomerstamp {
   @@index([companyId])
   @@index([createBy])
   @@map("invoicing_customerstamp")
+}
+
+model InvoicingCustomerpaymentstamp {
+  id String @id @default(cuid())
+  name String @db.VarChar(40)
+  paymentId String @map("payment_id")
+  payment InvoicingCustomerpayment @relation("InvoicingCustomerpaymentstamp_paymentId", fields: [paymentId], references: [id], onDelete: Restrict)
+  companyId String @map("company_id")
+  company CompanyCompany @relation("InvoicingCustomerpaymentstamp_companyId", fields: [companyId], references: [id], onDelete: Restrict)
+  state InvoicingCustomerpaymentstampStateEnum @default(sent)
+  environment InvoicingCustomerpaymentstampEnvironmentEnum
+  customId String @unique @map("custom_id") @db.VarChar(100)
+  sentAt DateTime @map("sent_at") @db.Timestamptz(3)
+  uuid String? @db.VarChar(36)
+  message String? @db.VarChar(1000)
+  payload String
+  xml String?
+  stampData String? @map("stamp_data")
+  satReason InvoicingCustomerpaymentstampSatReasonEnum? @map("sat_reason")
+  cancelNote String? @map("cancel_note") @db.VarChar(500)
+  substituteUuid String? @map("substitute_uuid") @db.VarChar(36)
+  cancelAcceptedAt DateTime? @map("cancel_accepted_at") @db.Timestamptz(3)
+  cancelReceipt String? @map("cancel_receipt")
+  createBy String? @map("create_by")
+  createByUser User? @relation("InvoicingCustomerpaymentstamp_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([paymentId])
+  @@index([companyId])
+  @@index([createBy])
+  @@map("invoicing_customerpaymentstamp")
 }
 
 model InvoicingStamping {
