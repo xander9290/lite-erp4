@@ -10,7 +10,7 @@ y las verificaciones anteriores; consultarlo sólo cuando la tarea lo requiera.
 
 **Punto de retoma (2026-12-21):** Compras (cuatro fases), Facturación de proveedor (tres
 fases) y Ventas fases 1 (con sus dos ajustes), 2 y 3, confirmadas por el usuario en desarrollo
-Mac. Sigue el timbrado con SW sapien; el push queda a cargo del usuario. Pendientes, en orden:
+Mac. Timbrado bloque 1 terminado y confirmado; sigue cancelar ante el SAT; el push queda a cargo del usuario. Pendientes, en orden:
 
 1. **Ventas, en curso.** El usuario aprobó el plan el 2026-12-21. **Fase 1 en código:**
    cotización/pedido, precios de venta y control de crédito, en el módulo nuevo `sales`; el
@@ -39,9 +39,13 @@ Mac. Sigue el timbrado con SW sapien; el push queda a cargo del usuario. Pendien
    por facturas vencidas. Pagos a proveedores comparte ahora su código. Migración
    `20261222044639_invoicing_customer_payments` (llena el saldo de pedidos ya facturados). El agente comprobó tipos y
    lint. **Sin resultado informado:** pruebas unitarias y de integración de Ventas y Facturación.
-   Sigue: timbrado con SW sapien. Descuentos por precio de venta, después y opcionales.
-2. **Datos fiscales:** los del emisor se capturan por matriz en Timbrado; faltan los del cliente (régimen, uso de
-   CFDI), necesarios para timbrar. Con el `vat` existente ya podría comprobarse el
+   **Timbrado, bloque 1 (2026-12-24), terminado:** datos fiscales del cliente, «Timbrar», XML e impresión. Migración
+   `20261222045856_invoicing_stamping` aplicada en Mac. El usuario timbró en el ambiente de pruebas de SW y confirmó
+   que funciona; no informó aparte el resultado de `test:invoicing` ni `test:invoicing:integration`.
+   Siguen: 2 cancelar ante el SAT, 3 complemento de pago, 4 factura global; no facturar en producción antes de 2 y 3.
+   Descuentos por precio de venta, después y opcionales.
+2. **Datos fiscales:** los del emisor se capturan por matriz en Timbrado; los del cliente (régimen, uso de
+   CFDI), en su contacto. Con el `vat` existente ya podría comprobarse el
    receptor del XML de proveedor (hoy no se comprueba).
 3. **Retirar tablas y columnas sin uso** de Compras/condiciones y de precios de venta, con aprobación SQL aparte
    ([detalle](ideas/condiciones-comerciales.md#pendiente-retirar-datos-sin-uso)).

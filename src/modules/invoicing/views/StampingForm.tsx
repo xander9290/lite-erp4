@@ -48,12 +48,13 @@ export default function StampingForm({ config, id }: { config: ModelClientConfig
         <FieldText name="rfc" direction="inline" />
         <FieldText name="fiscalRegime" label="Régimen fiscal" placeholder="Clave SAT; por ejemplo, 601" direction="inline" />
         <FieldText name="zipCode" direction="inline" />
+        <FieldSelect name="timeZone" direction="inline" />
       </FormGroup>
       <FormGroup id="connection" legend="Conexión con SW sapien">
         <ConnectionTest />
         <p className="text-sm text-base-content/70">
           El token es secreto y no se captura aquí: se guarda en la configuración del servidor. La prueba sólo consulta
-          los timbres de la cuenta; el ERP todavía no timbra facturas. Esta configuración la comparten las sucursales de la matriz.
+          los timbres de la cuenta. Para timbrar, carga también el certificado (CSD) del emisor en tu cuenta de SW. Esta configuración la comparten las sucursales de la matriz.
         </p>
       </FormGroup>
       <ModelExtensions />

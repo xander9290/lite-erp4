@@ -294,7 +294,52 @@ try {
   assert.equal((await stamping.read(at(admin, b), config.id)).ok, true, "its branches share it");
   await assert.rejects(async () => { const result = await stamping.read(auxiliary, config.id); assert.ok(result.ok); }, "Auxiliar does not open it");
 
-  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación XML, pagos, saldos y cancelaciones comprobados; facturas de cliente, cobros, crédito y configuración de timbrado, en un esquema temporal.");
+  // Stamping an invoice, with a simulated provider: no network and no real stamp.
+  const { stampInvoice, stampedXml, printableCfdi } = await import("../src/modules/invoicing/lib/stamping");
+  const target = String(collected.lineIds[0].invoiceId), stampId = "2CA12FD1-5224-4522-9997-9BA3ED31C4BE";
+  let answer: () => Promise<Response> = async () => { throw new Error("not expected"); };
+  const requests: { customId: string | null; body: string }[] = [];
+  const fetcher = (async (_url: string, init: RequestInit) => { requests.push({ customId: new Headers(init.headers).get("customid"), body: String(init.body) }); return answer(); }) as unknown as typeof fetch;
+  const stampAs = (who: typeof admin, id = target) => withActor(who, () => stampInvoice(prisma, who, id, { env: { SW_SAPIEN_TEST_TOKEN: "fixture" }, fetcher }));
+  const respond = (status: number, body: unknown) => { answer = async () => new Response(JSON.stringify(body), { status }); };
+  const billOf = async () => loaded(await bills.read(admin, target));
+  await assert.rejects(stampAs(auxiliary), /RFC del cliente.*Clave SAT del producto/, "everything missing is listed");
+  assert.deepEqual([requests.length, (await billOf()).stampState], [0, "none"], "nothing is sent while something is missing");
+  await prisma.invoicingStamping.updateMany({ data: { legalName: "ESCUELA KEMPER URGATE", rfc: "EKU9003173C9" } });
+  await prisma.directoryPartner.update({ where: { id: customer.id }, data: { vat: "URE180429TM6", fiscalName: "UNIVERSIDAD ROBOTICA ESPAÑOLA", zipNumber: "65000", fiscalRegime: "r601", cfdiUse: "G03" } });
+  await prisma.productProduct.updateMany({ data: { satCode: "31161500" } });
+  await prisma.productUom.updateMany({ data: { satCode: "H87" } });
+  await assert.rejects(stampAs(reader), "Consulta does not stamp");
+  await assert.rejects(stampAs(at(admin, b)), "another branch does not stamp it");
+  respond(400, { status: "error", message: "CFDI40147", data: null });
+  assert.deepEqual([(await stampAs(auxiliary)).stamped, (await billOf()).stampState], [false, "none"], "a refusal lets the data be corrected");
+  // Without an answer the same voucher is repeated with the same ID.
+  answer = async () => { throw new Error("offline"); };
+  assert.equal((await stampAs(auxiliary)).stamped, false);
+  let waiting = await billOf();
+  assert.equal(waiting.stampState, "pending");
+  assert.equal((await bills.act(admin, waiting, "cancelarConfirmada", { reason: "x" })).ok, false, "not cancelled while the result is unknown");
+  assert.equal((await bills.act(admin, waiting, "descartarTimbrado", { reason: "x" })).ok, false, "it can still be repeated safely");
+  assert.equal((await bills.save(admin, { ...waiting, stampState: "stamped" })).ok, false, "nobody types the stamp");
+  respond(400, { status: "error", message: "307. El comprobante contiene un timbre previo.", data: { uuid: stampId, cfdi: "<cfdi:Comprobante/>", qrCode: "aaaa" } });
+  const twice = await Promise.allSettled([stampAs(auxiliary), stampAs(admin)]);
+  assert.ok(twice.some(result => result.status === "fulfilled" && result.value.stamped), JSON.stringify(twice));
+  const [, unanswered, resent] = requests;
+  assert.deepEqual(resent, unanswered, "the repeated attempt is identical");
+  assert.notEqual(requests[0].customId, unanswered.customId, "a corrected voucher is a new attempt");
+  waiting = await billOf();
+  assert.deepEqual([waiting.stampState, waiting.uuid, await prisma.invoicingCustomerstamp.count({ where: { invoiceId: target, state: "stamped" } })], ["stamped", stampId, 1]);
+  await assert.rejects(stampAs(auxiliary), /ya tiene folio fiscal/);
+  assert.equal((await bills.save(admin, { ...waiting, uuid: null })).ok, false, "the fiscal folio is fixed");
+  assert.equal((await bills.act(admin, waiting, "cancelarConfirmada", { reason: "x" })).ok, false, "a stamped invoice is still valid at the SAT");
+  const seen = <T,>(who: typeof admin, run: (tx: Parameters<typeof stampedXml>[0]) => Promise<T>) => withActor(who, () => prisma.$transaction(run));
+  assert.equal((await seen(auxiliary, tx => stampedXml(tx, auxiliary, target)))?.xml, "<cfdi:Comprobante/>");
+  assert.equal(await seen(reader, tx => stampedXml(tx, reader, target)), null, "the XML has amounts");
+  const paper = await seen(auxiliary, tx => printableCfdi(tx, auxiliary, target));
+  assert.deepEqual([paper?.test, paper?.voucher.MetodoPago, paper?.voucher.Total], [true, "PPD", waiting.total]);
+  assert.equal((await service("invoicing.customerstamp").read(auxiliary, String((await prisma.invoicingCustomerstamp.findFirstOrThrow()).id))).ok, false, "no group opens the attempts");
+
+  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación XML, pagos, saldos y cancelaciones comprobados; facturas de cliente, cobros, crédito y configuración y timbrado simulado, en un esquema temporal.");
 } finally {
   await prisma.$disconnect();
   await shared?.$disconnect();

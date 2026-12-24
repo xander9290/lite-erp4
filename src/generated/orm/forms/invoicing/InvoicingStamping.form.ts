@@ -10,4 +10,5 @@ export const InvoicingStampingForm = defineModelFormReference<{
   "rfc": string;
   "fiscalRegime": string;
   "zipCode": string;
+  "timeZone": "center" | "pacific" | "sonora" | "northwest" | "southeast" | "juarez" | "matamoros" | null;
 }>("invoicing.stamping");

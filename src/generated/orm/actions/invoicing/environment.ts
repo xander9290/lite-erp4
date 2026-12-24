@@ -18,9 +18,12 @@ declare module "@/lib/orm/environment" {
       orderId: string;
       paidAmount: string;
       paymentDays: number | null;
+      paymentForm: "p01" | "p02" | "p03" | "p04" | "p05" | "p06" | "p08" | "p28" | "p29" | null;
       paymentMode: "cash" | "credit";
       paymentState: "pending" | "partial" | "paid";
       paymentTerms: string | null;
+      stampState: "none" | "pending" | "stamped";
+      stampedAt: string | null;
       state: "draft" | "confirmed" | "cancelled";
       subtotal: string;
       taxTotal: string;
@@ -63,6 +66,20 @@ declare module "@/lib/orm/environment" {
       invoiceId: string;
       paymentId: string;
     };
+    InvoicingCustomerstamp: {
+      companyId: string;
+      customId: string;
+      environment: "test" | "production";
+      invoiceId: string;
+      message: string | null;
+      name: string;
+      payload: string;
+      sentAt: string;
+      stampData: string | null;
+      state: "sent" | "stamped" | "rejected" | "discarded";
+      uuid: string | null;
+      xml: string | null;
+    };
     InvoicingStamping: {
       environment: "test" | "production";
       fiscalRegime: string | null;
@@ -71,6 +88,7 @@ declare module "@/lib/orm/environment" {
       name: string;
       provider: "sw";
       rfc: string | null;
+      timeZone: "center" | "pacific" | "sonora" | "northwest" | "southeast" | "juarez" | "matamoros";
       zipCode: string | null;
     };
     InvoicingSupplierinvoice: {

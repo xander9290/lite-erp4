@@ -9,6 +9,7 @@ import { ModelValidationError } from "@/lib/orm";
 import { MAX_XML_LENGTH } from "./lib/cfdi";
 import { invoiceFromXml } from "./lib/invoice-xml";
 import { orderInvoices } from "./lib/order-invoices";
+import { printableCfdi, stampInvoice, stampedXml } from "./lib/stamping";
 import { SwError, swBalance } from "./lib/sw-sapien";
 
 type InvoiceKind = "supplier" | "customer";
@@ -73,3 +74,31 @@ export async function readInvoiceXml(input: unknown) {
     return { ok: false as const, error: "No se pudo leer el XML. Intenta nuevamente." };
   }
 }
+
+const recordId = z.string().trim().min(1).max(100);
+/** Stamps a confirmed invoice; an attempt without an answer is repeated, never duplicated. */
+export async function stampCustomerInvoice(input: unknown) {
+  try {
+    const actor = await requireUser(), id = recordId.parse(input);
+    const result = await withActor(actor, () => stampInvoice(prisma, actor, id));
+    return { ok: result.stamped, message: result.message };
+  } catch (error) {
+    if (error instanceof SwError || error instanceof ModelValidationError) return { ok: false, message: error.message };
+    if (error instanceof AccessError) return { ok: false, message: "No tienes permiso para timbrar facturas." };
+    return { ok: false, message: "No se pudo completar el timbrado. Pulsa «Timbrar» de nuevo: no se duplica." };
+  }
+}
+
+/** Reads something of a stamped invoice; without access to its amounts there is nothing to return. */
+async function stamped<T>(input: unknown, read: (tx: Parameters<typeof stampedXml>[0], actor: Awaited<ReturnType<typeof requireUser>>, id: string) => Promise<T | null>) {
+  try {
+    const actor = await requireUser(), id = recordId.parse(input);
+    const data = await withActor(actor, () => prisma.$transaction(async tx => {
+      await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+      return read(tx, actor, id);
+    }, { isolationLevel: "RepeatableRead" }));
+    return data ? { ok: true as const, data } : { ok: false as const, error: "No está disponible para esta factura." };
+  } catch { return { ok: false as const, error: "No se pudo consultar la factura timbrada. Intenta nuevamente." }; }
+}
+export async function customerInvoiceXml(id: string) { return stamped(id, stampedXml); }
+export async function customerInvoiceDocument(id: string) { return stamped(id, printableCfdi); }

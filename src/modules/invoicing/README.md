@@ -2,7 +2,7 @@
 
 Módulo `invoicing`. Registra lo que se debe por lo comprado y lo que deben los clientes.
 Depende de Compras, Ventas, Productos, Directorio y Sucursales; **Compras y Ventas no dependen
-de Facturación**. Sólo MXN. Son documentos internos, no CFDI: no timbra ni genera asientos.
+de Facturación**. Sólo MXN. Sólo las facturas de cliente se timbran; no genera asientos.
 
 ## Facturas de proveedor, fase 1 (2026-12-20)
 
@@ -147,7 +147,7 @@ Es el bloque 1 de la fase 3 de Ventas. El bloque 2 son los [cobros](#cobros-de-c
 
 ## Timbrado con SW sapien (2026-12-21)
 
-**Estado:** sólo configuración y prueba de conexión; **el ERP todavía no timbra**.
+**Estado:** configuración y conexión comprobadas por el usuario con su cuenta de pruebas.
 
 - **Configuración → Timbrado (SW sapien):** una por matriz, compartida por sus sucursales. Guarda ambiente,
   razón social, RFC, régimen (clave SAT) y C.P. fiscal. Sólo Administrador. Los datos fiscales son opcionales
@@ -158,11 +158,32 @@ Es el bloque 1 de la fase 3 de Ventas. El bloque 2 son los [cobros](#cobros-de-c
 - **Probar conexión** consulta los timbres de la cuenta (`GET /management/v2/api/users/balance`), fuera de la
   transacción y con límite de 10 segundos. No timbra ni consume timbres.
   Fuente: [API Balance V2](https://developers.sw.com.mx/knowledge-base/api-balance-gestion-de-timbres/).
-- **Falta para timbrar:** régimen, uso de CFDI y C.P. del cliente; método y forma de pago; certificado (CSD) cargado en
-  la cuenta de SW; emisión, conservación del XML/PDF, cancelación ante el SAT y complemento de pago.
+- **Falta:** cancelación ante el SAT, complemento de pago y factura global.
+
+### Timbrar una factura (2026-12-21)
+
+**Estado:** en código; migración `20261222045856_invoicing_stamping` aplicada en desarrollo Mac.
+El usuario timbró en el ambiente de pruebas de SW y confirmó el funcionamiento el 2026-12-24.
+
+- **«Timbrar»** aparece en facturas confirmadas sin folio fiscal; Auxiliar y Administrador. Confirmar no timbra.
+- **Datos:** emisor en Timbrado (incluida su hora local); cliente en Directorio (nombre fiscal o nombre, RFC, C.P.,
+  régimen y uso de CFDI); claves SAT en producto y unidad. Se informa de una vez todo lo que falta, sin enviar nada,
+  y si un régimen no corresponde al tipo de persona del RFC (12 caracteres moral, 13 física).
+- **Pago:** contado es PUE con la forma de pago de la factura; crédito es PPD con forma 99.
+- **Fecha del CFDI:** la hora local al timbrar, no la fecha capturada en la factura.
+- **Lugar de expedición:** C.P. de la sucursal; si no tiene, el del emisor.
+- **Impuestos:** IVA, IEPS por tasa, exento y retenciones. Se rechazan locales, cuotas, tasas con más de 4 decimales,
+  RFC genérico y facturas que no aplican los impuestos de sus productos. Los importes deben sumar lo ya cobrado.
+- **Sin duplicados:** `InvoicingCustomerstamp` guarda el comprobante y su `customid` antes de enviarlos, fuera de la
+  transacción. Sin respuesta queda «Timbrado sin confirmar» y «Timbrar» repite el mismo envío: SW devuelve el
+  primer timbre. Pasadas 70 horas ya no se repite; un Administrador revisa el portal de SW y descarta el intento.
+- **Timbrada:** folio fiscal fijo, XML descargable y versión impresa con QR, tomada de lo enviado y no de los datos
+  actuales. En Pruebas se imprime «SIN VALIDEZ FISCAL». Consulta no recibe XML ni impresión.
+- **No se cancela en el ERP** una factura timbrada o sin confirmar hasta que exista la cancelación ante el SAT.
+- Fuente: [Timbrado V4 con customid](https://developers.sw.com.mx/knowledge-base/timbradov4-customid/).
 
 ### Pruebas
 
 `npm run test:invoicing:integration` usa un esquema temporal propio y lo borra al
 terminar. Cubre facturas de proveedor y de cliente, lectura del XML, pagos, cobros, crédito y la configuración de
-timbrado. `npm run test:invoicing` prueba el lector del CFDI y la conexión con SW sapien, sin base de datos ni red.
+timbrado. `npm run test:invoicing` prueba el lector y el armado del CFDI y las respuestas de SW sapien, sin base de datos ni red.

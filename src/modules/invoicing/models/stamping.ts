@@ -1,4 +1,5 @@
 import "server-only";
+import { timeZones } from "../lib/sat-catalogs";
 import { Fields, Model, ModelValidationError, type DisplayRecord, type ModelContext } from "@/lib/orm";
 
 const rfcPattern = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
@@ -12,11 +13,13 @@ export class Stamping extends Model {
   name = Fields.Text({ label: "Nombre", required: true, maxLength: 60, default: "Timbrado", tracking: true });
   provider = Fields.Selection([{ label: "SW sapien", value: "sw" }], { label: "Proveedor (PAC)", required: true, default: "sw", tracking: true });
   environment = Fields.Selection([{ label: "Pruebas", value: "test" }, { label: "Producción", value: "production" }], { label: "Ambiente", required: true, default: "test", tracking: true });
-  // Optional until stamping uses them; written exactly as the SAT registered them.
+  // Stamping requires them; written exactly as the SAT registered them.
   legalName = Fields.Text({ label: "Razón social", maxLength: 254, tracking: true });
   rfc = Fields.Text({ label: "R.F.C.", maxLength: 13, tracking: true });
   fiscalRegime = Fields.Text({ label: "Régimen fiscal (clave SAT)", maxLength: 3, tracking: true });
   zipCode = Fields.Text({ label: "C.P. fiscal", maxLength: 5, tracking: true });
+
+  timeZone = Fields.Selection(timeZones, { label: "Hora local del emisor", required: true, default: "center", list: false, tracking: true });
 
   displayName(record: DisplayRecord<Stamping, "name">): string { return record.name; }
 

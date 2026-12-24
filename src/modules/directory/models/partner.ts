@@ -7,6 +7,7 @@ import {
   constraint,
 } from "@/lib/orm";
 import { ModelTypes } from "@/types/model-types";
+import { cfdiUses, fiscalRegimes } from "../lib/sat-catalogs";
 
 export class Partner extends Model {
   name = Fields.Text({
@@ -248,6 +249,23 @@ export class Partner extends Model {
     list: false,
     tracking: true,
   });
+  // DATOS FISCALES PARA FACTURARLE; OPCIONALES HASTA TIMBRAR
+  fiscalName = Fields.Text({
+    label: "Nombre fiscal",
+    maxLength: 254,
+    list: false,
+    tracking: true,
+  });
+  fiscalRegime = Fields.Selection(fiscalRegimes, {
+    label: "Régimen fiscal",
+    list: false,
+    tracking: true,
+  });
+  cfdiUse = Fields.Selection(cfdiUses, {
+    label: "Uso de CFDI",
+    list: false,
+    tracking: true,
+  });
   paymentIds = Fields.One2many("DirectoryPartnerpayment", {
     label: "Condiciones de pago",
     inverse: "partnerId",
@@ -306,6 +324,7 @@ export class Partner extends Model {
       curp: normalizeCode(values.curp),
       street: normalizeCode(values.street),
       crossStreets: normalizeCode(values.crossStreets),
+      fiscalName: normalizeCode(values.fiscalName) || null,
     };
   }
 

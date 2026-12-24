@@ -18,6 +18,7 @@ import NotebookPage from "@/components/ui/form/NotebookPage";
 import { InvoicingCustomerinvoiceActions as actions } from "@/generated/orm/actions/invoicing/InvoicingCustomerinvoice.actions";
 import type { ModelClientConfig } from "@/lib/modules/config";
 import { quantityCell } from "@/modules/product/components/FieldQuantity";
+import { StampButton, StampedDocument } from "./StampedInvoice";
 import { Money, RelationDefaults, show } from "./invoice-parts";
 
 export default function CustomerInvoiceForm({ config, id }: { config: ModelClientConfig; id?: string }) {
@@ -52,7 +53,7 @@ function CollectButton() {
 }
 
 function InvoiceFields({ config }: { config: ModelClientConfig }) {
-  const [id, state, cancelReason, paymentState] = useWatch({ name: ["id", "state", "cancelReason", "paymentState"] }) as string[];
+  const [id, state, cancelReason, paymentState, paymentMode, stampState, uuid] = useWatch({ name: ["id", "state", "cancelReason", "paymentState", "paymentMode", "stampState", "uuid"] }) as string[];
   const draft = state === "draft", confirmed = state === "confirmed";
   const showAmounts = !config.fieldAccess?.total?.noRead;
   return (
@@ -61,9 +62,12 @@ function InvoiceFields({ config }: { config: ModelClientConfig }) {
       <FormHeader>
         <FormButton action={actions.traerEntregado} invisible={!draft} variant="secondary" />
         <FormButton action={actions.confirmar} invisible={!draft || !id} confirm="¿Confirmar la factura? Sus productos e importes quedarán fijos y el cliente deberá su total." />
+        {confirmed && config.capabilities?.write && (stampState === "pending" || (stampState === "none" && !uuid)) && <StampButton />}
+        {stampState === "stamped" && showAmounts && <StampedDocument />}
         {confirmed && paymentState !== "paid" && config.capabilities?.write && <CollectButton />}
         <FormButton action={actions.cancelar} invisible={!draft || !id} variant="secondary" />
-        <FormButton action={actions.cancelarConfirmada} invisible={!confirmed} variant="secondary" />
+        <FormButton action={actions.descartarTimbrado} invisible={stampState !== "pending"} variant="secondary" />
+        <FormButton action={actions.cancelarConfirmada} invisible={!confirmed || stampState !== "none"} variant="secondary" />
         <FieldSelect name="state" widget="statebar" readOnly />
       </FormHeader>
       <div className="col-span-full min-w-0">
@@ -72,7 +76,8 @@ function InvoiceFields({ config }: { config: ModelClientConfig }) {
       <FormGroup id="general" legend="Datos de la factura">
         <FieldMany2One name="orderId" readOnly={!draft} direction="inline" />
         <FieldDate name="invoiceDate" type="date" readOnly={!draft} direction="inline" />
-        <FieldText name="uuid" readOnly={!draft && !confirmed} placeholder="Opcional, después de timbrar" direction="inline" />
+        <FieldSelect name="paymentForm" readOnly={!draft && !(confirmed && stampState === "none")} invisible={paymentMode === "credit"} direction="inline" />
+        <FieldText name="uuid" readOnly={!draft && !(confirmed && stampState === "none")} placeholder="Lo asigna «Timbrar»" direction="inline" />
       </FormGroup>
       <FormGroup id="information" legend="Cliente y vencimiento">
         <FieldMany2One name="customerId" readOnly direction="inline" />
@@ -82,6 +87,8 @@ function InvoiceFields({ config }: { config: ModelClientConfig }) {
         <FieldSelect name="paymentState" readOnly invisible={!confirmed} direction="inline" />
         {showAmounts && <FieldDecimal name="paidAmount" readOnly invisible={!confirmed} direction="inline" />}
         {showAmounts && <FieldDecimal name="balance" readOnly invisible={!confirmed} direction="inline" />}
+        <FieldSelect name="stampState" readOnly invisible={!confirmed} direction="inline" />
+        <FieldDate name="stampedAt" type="datetime" readOnly invisible={stampState !== "stamped"} direction="inline" />
         <FieldMany2One name="companyId" readOnly direction="inline" />
         <FieldDate name="confirmedAt" type="datetime" readOnly invisible={!confirmed && state !== "cancelled"} direction="inline" />
         <FieldText name="cancelReason" readOnly invisible={!cancelReason} direction="inline" />

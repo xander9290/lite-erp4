@@ -216,6 +216,21 @@ function CommercialFields({ config }: { config: ModelClientConfig }) {
           </>
         )}
       </FormGroup>
+      {isCustomer === true && (
+        <FormGroup id="fiscalInfo" legend="Datos para facturarle">
+          <FieldText<Values>
+            name="fiscalName"
+            placeholder="Sin capturar, se usa el nombre"
+            direction="inline"
+          />
+          <FieldSelect<Values> name="fiscalRegime" direction="inline" />
+          <FieldSelect<Values> name="cfdiUse" direction="inline" />
+          <p className="text-sm text-base-content/70">
+            Copia los datos de su constancia de situación fiscal. También se
+            necesitan su R.F.C. y código postal.
+          </p>
+        </FormGroup>
+      )}
       {(customer || supplier) && (
         <FormGroup id="paymentTerms" legend="Condiciones de pago" fullWidth>
           <FieldOne2many

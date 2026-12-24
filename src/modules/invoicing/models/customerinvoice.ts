@@ -4,12 +4,14 @@ import { today } from "@/modules/sales/lib/dates";
 import { confirmCustomerInvoice, deliveredLines, prepareCustomerInvoice } from "../lib/customer-invoices";
 import { updateOrderBalance } from "../lib/order-balance";
 import { isPositive } from "../lib/quantities";
+import { paymentForms } from "../lib/sat-catalogs";
+import { discardStamp } from "../lib/stamping";
 
 const operators = ["admin", "auxiliar"];
 const reasonParams = { reason: Fields.Text({ label: "Motivo", required: true, maxLength: 500 }) };
 const uuidPattern = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/;
 
-/** What a customer owes for what was delivered of one order. An internal document, not a CFDI. */
+/** What a customer owes for what was delivered of one order. Stamping it makes its CFDI. */
 export class CustomerInvoice extends Model {
   name = Fields.Text({ label: "Folio", sequence: { prefix: "FC-", padding: 6, reset: "none" }, tracking: true });
   state = Fields.Selection([
@@ -26,6 +28,13 @@ export class CustomerInvoice extends Model {
   invoiceDate = Fields.Date({ label: "Fecha de la factura", required: true, tracking: true });
   dueDate = Fields.Date({ label: "Vence", tracking: true });
   uuid = Fields.Text({ label: "Folio fiscal (UUID)", maxLength: 36, tracking: true });
+  /** Only for cash sales; the SAT asks for it when stamping. */
+  paymentForm = Fields.Selection(paymentForms, { label: "Forma de pago", tracking: true, list: false });
+  // Written by the stamping, never typed.
+  stampState = Fields.Selection([
+    { label: "Sin timbrar", value: "none" }, { label: "Timbrado sin confirmar", value: "pending" }, { label: "Timbrada", value: "stamped" },
+  ], { label: "Timbrado", required: true, default: "none", tracking: true });
+  stampedAt = Fields.DateTime({ label: "Timbrada el", list: false });
   subtotal = Fields.Decimal({ label: "Subtotal", precision: 18, scale: 2, required: true, default: "0", min: "0" });
   taxTotal = Fields.Decimal({ label: "Impuestos", precision: 18, scale: 2, required: true, default: "0", min: "0" });
   withheldTotal = Fields.Decimal({ label: "Retenciones", precision: 18, scale: 2, required: true, default: "0", min: "0" });
@@ -82,8 +91,13 @@ export class CustomerInvoice extends Model {
   @action({ label: "Cancelar factura confirmada", groups: ["admin"], params: reasonParams })
   cancelarConfirmada(record: ActionRecord<CustomerInvoice>, params: ActionParams<typeof reasonParams>) {
     if (record.state !== "confirmed") throw new ModelValidationError("Sólo se cancela una factura confirmada.");
+    if (record.stampState === "stamped") throw new ModelValidationError("La factura está timbrada: sigue vigente ante el SAT y todavía no se cancela desde el ERP.");
+    if (record.stampState === "pending") throw new ModelValidationError("Falta confirmar su timbrado. Pulsa «Timbrar» para consultar el resultado.");
     if (isPositive(record.paidAmount)) throw new ModelValidationError("La factura tiene cobros confirmados; cancélalos primero.");
     // Nothing is owed any more; its quantities can be invoiced again.
     return { state: "cancelled", cancelReason: params.reason, balance: "0" };
   }
+
+  @action({ label: "Descartar intento de timbrado", groups: ["admin"], params: reasonParams })
+  descartarTimbrado(record: ActionRecord<CustomerInvoice>, params: ActionParams<typeof reasonParams>, context: ActionContext) { return discardStamp(record, context, params.reason); }
 }

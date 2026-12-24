@@ -13,6 +13,9 @@ export const InvoicingCustomerinvoiceForm = defineModelFormReference<{
   "invoiceDate": string | null;
   "dueDate": string | null;
   "uuid": string;
+  "paymentForm": "p01" | "p02" | "p03" | "p04" | "p05" | "p06" | "p08" | "p28" | "p29" | null;
+  "stampState": "none" | "pending" | "stamped" | null;
+  "stampedAt": string | null;
   "subtotal": string | null;
   "taxTotal": string | null;
   "withheldTotal": string | null;

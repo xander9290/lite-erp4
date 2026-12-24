@@ -42,6 +42,26 @@ enum InvoicingCustomerinvoicePaymentModeEnum {
   @@map("invoicing_customerinvoice_payment_mode")
 }
 
+enum InvoicingCustomerinvoicePaymentFormEnum {
+  p01
+  p02
+  p03
+  p04
+  p05
+  p06
+  p08
+  p28
+  p29
+  @@map("invoicing_customerinvoice_payment_form")
+}
+
+enum InvoicingCustomerinvoiceStampStateEnum {
+  none
+  pending
+  stamped
+  @@map("invoicing_customerinvoice_stamp_state")
+}
+
 enum InvoicingCustomerinvoicePaymentStateEnum {
   pending
   partial
@@ -65,6 +85,20 @@ enum InvoicingCustomerpaymentMethodEnum {
   @@map("invoicing_customerpayment_method")
 }
 
+enum InvoicingCustomerstampStateEnum {
+  sent
+  stamped
+  rejected
+  discarded
+  @@map("invoicing_customerstamp_state")
+}
+
+enum InvoicingCustomerstampEnvironmentEnum {
+  test
+  production
+  @@map("invoicing_customerstamp_environment")
+}
+
 enum InvoicingStampingProviderEnum {
   sw
   @@map("invoicing_stamping_provider")
@@ -74,6 +108,17 @@ enum InvoicingStampingEnvironmentEnum {
   test
   production
   @@map("invoicing_stamping_environment")
+}
+
+enum InvoicingStampingTimeZoneEnum {
+  center
+  pacific
+  sonora
+  northwest
+  southeast
+  juarez
+  matamoros
+  @@map("invoicing_stamping_time_zone")
 }
 
 model InvoicingSupplierinvoice {
@@ -212,6 +257,9 @@ model InvoicingCustomerinvoice {
   invoiceDate DateTime @map("invoice_date") @db.Date
   dueDate DateTime? @map("due_date") @db.Date
   uuid String? @db.VarChar(36)
+  paymentForm InvoicingCustomerinvoicePaymentFormEnum? @map("payment_form")
+  stampState InvoicingCustomerinvoiceStampStateEnum @default(none) @map("stamp_state")
+  stampedAt DateTime? @map("stamped_at") @db.Timestamptz(3)
   subtotal Decimal @default("0.00") @db.Decimal(18, 2)
   taxTotal Decimal @default("0.00") @map("tax_total") @db.Decimal(18, 2)
   withheldTotal Decimal @default("0.00") @map("withheld_total") @db.Decimal(18, 2)
@@ -233,6 +281,7 @@ model InvoicingCustomerinvoice {
   @@map("invoicing_customerinvoice")
   invoicingCustomerinvoicelineInvoiceIdRecords InvoicingCustomerinvoiceline[] @relation("InvoicingCustomerinvoiceline_invoiceId")
   invoicingCustomerpaymentlineInvoiceIdRecords InvoicingCustomerpaymentline[] @relation("InvoicingCustomerpaymentline_invoiceId")
+  invoicingCustomerstampInvoiceIdRecords InvoicingCustomerstamp[] @relation("InvoicingCustomerstamp_invoiceId")
 }
 
 model InvoicingCustomerinvoiceline {
@@ -311,6 +360,32 @@ model InvoicingCustomerpaymentline {
   @@map("invoicing_customerpaymentline")
 }
 
+model InvoicingCustomerstamp {
+  id String @id @default(cuid())
+  name String @db.VarChar(40)
+  invoiceId String @map("invoice_id")
+  invoice InvoicingCustomerinvoice @relation("InvoicingCustomerstamp_invoiceId", fields: [invoiceId], references: [id], onDelete: Restrict)
+  companyId String @map("company_id")
+  company CompanyCompany @relation("InvoicingCustomerstamp_companyId", fields: [companyId], references: [id], onDelete: Restrict)
+  state InvoicingCustomerstampStateEnum @default(sent)
+  environment InvoicingCustomerstampEnvironmentEnum
+  customId String @unique @map("custom_id") @db.VarChar(100)
+  sentAt DateTime @map("sent_at") @db.Timestamptz(3)
+  uuid String? @db.VarChar(36)
+  message String? @db.VarChar(1000)
+  payload String
+  xml String?
+  stampData String? @map("stamp_data")
+  createBy String? @map("create_by")
+  createByUser User? @relation("InvoicingCustomerstamp_createBy", fields: [createBy], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  @@index([invoiceId])
+  @@index([companyId])
+  @@index([createBy])
+  @@map("invoicing_customerstamp")
+}
+
 model InvoicingStamping {
   id String @id @default(cuid())
   matrixId String @default("pending") @map("matrix_id")
@@ -321,6 +396,7 @@ model InvoicingStamping {
   rfc String? @db.VarChar(13)
   fiscalRegime String? @map("fiscal_regime") @db.VarChar(3)
   zipCode String? @map("zip_code") @db.VarChar(5)
+  timeZone InvoicingStampingTimeZoneEnum @default(center) @map("time_zone")
   createBy String? @map("create_by")
   createByUser User? @relation("InvoicingStamping_createBy", fields: [createBy], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

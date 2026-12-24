@@ -12,13 +12,13 @@ type OrderLine = { id: string; productId: string; uomId: string; unitPrice: stri
 
 const changed = (a: unknown, b: unknown) => String(a ?? "") !== String(b ?? "");
 /** State, dates and balances belong to the actions; nobody types them. */
-const actionDefaults: Readonly<Record<string, unknown>> = { state: "draft", confirmedAt: null, dueDate: null, cancelReason: null, paidAmount: "0", balance: "0", paymentState: "pending" };
+const actionDefaults: Readonly<Record<string, unknown>> = { state: "draft", confirmedAt: null, dueDate: null, cancelReason: null, paidAmount: "0", balance: "0", paymentState: "pending", stampState: "none", stampedAt: null };
 /** Copies of the order: the server writes them on every draft save. */
 const orderCopies = ["customerId", "applyTaxes", "paymentMode", "paymentTerms", "paymentDays"] as const;
 const lineAmounts = ["subtotal", "taxAmount", "withheldAmount", "total"] as const;
 const lineCopies = ["productId", "uomId", "unitPrice", "discount", "taxDetail"] as const;
 /** The fiscal folio is known after stamping, which happens once the invoice is confirmed. */
-const followUpFields = ["notes", "uuid"];
+const followUpFields = ["notes", "uuid", "paymentForm"];
 
 /** Concurrent invoices of one order wait for each other. */
 async function lockOrder(context: Pick<ModelContext, "tx">, orderId: string) {
@@ -97,9 +97,9 @@ export async function prepareCustomerInvoice(values: Record<string, unknown>, co
     throw new ModelValidationError("El estado y el saldo de la factura cambian sólo con sus acciones y cobros.");
   }
   if (previous && previous.state !== "draft") {
-    const editable = previous.state === "confirmed" ? followUpFields : ["notes"];
+    const editable = previous.state === "confirmed" && previous.stampState === "none" ? followUpFields : ["notes"];
     if (Object.keys(values).some(field => field !== "lineIds" && !editable.includes(field) && changed(values[field], previous[field]))) {
-      throw new ModelValidationError("La factura ya no está en Borrador; sólo se editan sus notas y el folio fiscal.");
+      throw new ModelValidationError("La factura ya no está en Borrador; sólo se editan sus notas y, antes de timbrar, la forma de pago y el folio fiscal.");
     }
     if (previous.state === "confirmed") await checkUuid(values, context);
     return values;

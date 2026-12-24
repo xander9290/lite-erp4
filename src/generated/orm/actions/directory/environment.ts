@@ -36,6 +36,7 @@ declare module "@/lib/orm/environment" {
     };
     DirectoryPartner: {
       active: boolean;
+      cfdiUse: "G01" | "G02" | "G03" | "I01" | "I02" | "I03" | "I04" | "I05" | "I06" | "I07" | "I08" | "D01" | "D02" | "D03" | "D04" | "D05" | "D06" | "D07" | "D08" | "D09" | "D10" | "S01" | null;
       completeAddress: string | null;
       countryId: string | null;
       countyId: string | null;
@@ -47,6 +48,8 @@ declare module "@/lib/orm/environment" {
       customerDiscount: string;
       customerPaymentTermId: string | null;
       emails: string | null;
+      fiscalName: string | null;
+      fiscalRegime: "r601" | "r603" | "r605" | "r606" | "r607" | "r608" | "r610" | "r611" | "r612" | "r614" | "r615" | "r616" | "r620" | "r621" | "r622" | "r623" | "r624" | "r625" | "r626" | null;
       image: string | null;
       isCustomer: boolean;
       isSupplier: boolean;

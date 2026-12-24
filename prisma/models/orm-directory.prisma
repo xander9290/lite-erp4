@@ -12,6 +12,55 @@ enum DirectoryPartnerTypeEnum {
   @@map("directory_partner_type")
 }
 
+enum DirectoryPartnerFiscalRegimeEnum {
+  r601
+  r603
+  r605
+  r606
+  r607
+  r608
+  r610
+  r611
+  r612
+  r614
+  r615
+  r616
+  r620
+  r621
+  r622
+  r623
+  r624
+  r625
+  r626
+  @@map("directory_partner_fiscal_regime")
+}
+
+enum DirectoryPartnerCfdiUseEnum {
+  G01
+  G02
+  G03
+  I01
+  I02
+  I03
+  I04
+  I05
+  I06
+  I07
+  I08
+  D01
+  D02
+  D03
+  D04
+  D05
+  D06
+  D07
+  D08
+  D09
+  D10
+  S01
+  @@map("directory_partner_cfdi_use")
+}
+
 enum DirectoryPartnerpaymentProfileEnum {
   supplier
   customer
@@ -101,6 +150,9 @@ model DirectoryPartner {
   customerDiscount Decimal @default("0.00") @map("customer_discount") @db.Decimal(5, 2)
   creditSuspended Boolean @default(false) @map("credit_suspended")
   suspendReason String? @map("suspend_reason") @db.VarChar(300)
+  fiscalName String? @map("fiscal_name") @db.VarChar(254)
+  fiscalRegime DirectoryPartnerFiscalRegimeEnum? @map("fiscal_regime")
+  cfdiUse DirectoryPartnerCfdiUseEnum? @map("cfdi_use")
   isCustomer Boolean @default(false) @map("is_customer")
   isSupplier Boolean @default(false) @map("is_supplier")
   createBy String? @map("create_by")
