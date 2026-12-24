@@ -169,7 +169,7 @@
     },
     "invoicing": {
       "file": "orm-invoicing.prisma",
-      "hash": "98929448d76518aed0c115d71e4fc428377a10e4fba20fbb7ef250c9fb7a1288",
+      "hash": "91a5c2138e7f0344aa63fc36e0985c2491e8a24287326c5296b1a6f312ab834d",
       "inverses": [
         {
           "file": "orm-company.prisma",

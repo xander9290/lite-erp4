@@ -158,7 +158,7 @@ Es el bloque 1 de la fase 3 de Ventas. El bloque 2 son los [cobros](#cobros-de-c
 - **Probar conexión** consulta los timbres de la cuenta (`GET /management/v2/api/users/balance`), fuera de la
   transacción y con límite de 10 segundos. No timbra ni consume timbres.
   Fuente: [API Balance V2](https://developers.sw.com.mx/knowledge-base/api-balance-gestion-de-timbres/).
-- **Falta:** cancelación ante el SAT, complemento de pago y factura global.
+- **Falta:** complemento de pago y factura global.
 
 ### Timbrar una factura (2026-12-21)
 
@@ -179,8 +179,27 @@ El usuario timbró en el ambiente de pruebas de SW y confirmó el funcionamiento
   primer timbre. Pasadas 70 horas ya no se repite; un Administrador revisa el portal de SW y descarta el intento.
 - **Timbrada:** folio fiscal fijo, XML descargable y versión impresa con QR, tomada de lo enviado y no de los datos
   actuales. En Pruebas se imprime «SIN VALIDEZ FISCAL». Consulta no recibe XML ni impresión.
-- **No se cancela en el ERP** una factura timbrada o sin confirmar hasta que exista la cancelación ante el SAT.
+- **No se cancela en el ERP** una factura timbrada sin pasar por el SAT, ni una con timbrado sin confirmar.
 - Fuente: [Timbrado V4 con customid](https://developers.sw.com.mx/knowledge-base/timbradov4-customid/).
+
+### Cancelar ante el SAT (2026-12-24)
+
+**Estado:** migración `20261224143953_invoicing_sat_cancellation` aplicada en desarrollo Mac y funcionamiento confirmado
+por el usuario de forma general; no detalló qué casos probó. No asumir otras bases.
+
+- **«Cancelar ante el SAT»** (Administrador) pide motivo 01, 02 o 03 y qué pasó; la factura no debe tener cobros
+  confirmados. Guarda la solicitud y el formulario la envía enseguida con el certificado cargado en la cuenta de SW.
+- **Sólo cuenta la respuesta del SAT.** Que SW reciba la solicitud no cancela: la factura queda «Cancelación en
+  proceso», sigue debiéndose y no admite cobros. «Consultar SAT» (Auxiliar o Administrador) la cancela en el ERP cuando el
+  SAT dice Cancelado, o la regresa a «Timbrada» si el SAT o el cliente la rechazan. No hay consulta automática.
+- **Cliente:** puede tener 3 días hábiles para aceptarla. Un rechazo se toma en cuenta 10 minutos después de enviar, para
+  no confundirlo con el de una solicitud anterior; sin solicitud en el SAT tras 24 horas, vuelve a «Timbrada».
+- **«Sustituir»** crea otra factura del mismo pedido que usa las cantidades de la original. Al timbrarla se relaciona con
+  ella (tipo 04) y entonces la original se cancela con motivo 01. Mientras tanto ambas son vigentes y las dos se deben.
+- **Cancelada:** saldo cero, cantidades libres para facturar, XML y acuse descargables e impresión con «CANCELADA».
+- El motivo 04 llegará con la factura global. Una factura con folio fiscal capturado a mano se cancela en el portal del SAT.
+- Fuentes: [Cancelación](https://developers.sw.com.mx/knowledge-base/cancelacion-cfdi/) y
+  [consulta de estatus](https://developers.sw.com.mx/knowledge-base/servicio-publico-de-consulta-estatus-cfdi-sat/).
 
 ### Pruebas
 

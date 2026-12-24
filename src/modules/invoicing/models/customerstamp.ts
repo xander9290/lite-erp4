@@ -1,4 +1,5 @@
 import "server-only";
+import { cancelReasons } from "../lib/sat-catalogs";
 import { Fields, Model, ModelValidationError, type DisplayRecord } from "@/lib/orm";
 
 /**
@@ -20,6 +21,12 @@ export class CustomerStamp extends Model {
   payload = Fields.Text({ label: "Comprobante enviado", required: true, list: false });
   xml = Fields.Text({ label: "XML timbrado", list: false });
   stampData = Fields.Text({ label: "Datos del timbre", list: false });
+  // Its cancellation at the SAT, kept with the stamp it cancels.
+  satReason = Fields.Selection(cancelReasons, { label: "Motivo ante el SAT", list: false });
+  cancelNote = Fields.Text({ label: "Motivo de cancelación", maxLength: 500, list: false });
+  substituteUuid = Fields.Text({ label: "Folio que la sustituye", maxLength: 36, list: false });
+  cancelAcceptedAt = Fields.DateTime({ label: "Solicitud recibida el", list: false });
+  cancelReceipt = Fields.Text({ label: "Acuse de cancelación", list: false });
 
   displayName(record: DisplayRecord<CustomerStamp, "name">): string { return record.name; }
   beforeSave(): never { throw new ModelValidationError("Los timbres los registra el ERP al timbrar."); }

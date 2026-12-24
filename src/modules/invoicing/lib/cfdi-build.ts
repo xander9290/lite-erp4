@@ -11,6 +11,7 @@ export type CfdiConcept = Readonly<{
 export type CfdiPayload = Readonly<{
   Version: "4.0"; Serie: string; Folio: string; Fecha: string; Sello: ""; NoCertificado: ""; Certificado: ""; FormaPago: string; MetodoPago: string;
   SubTotal: string; Descuento?: string; Moneda: "MXN"; Total: string; TipoDeComprobante: "I"; Exportacion: "01"; LugarExpedicion: string;
+  CfdiRelacionados?: readonly Readonly<{ TipoRelacion: "04"; CfdiRelacionado: readonly Readonly<{ UUID: string }>[] }>[];
   Emisor: Readonly<{ Rfc: string; Nombre: string; RegimenFiscal: string }>;
   Receptor: Readonly<{ Rfc: string; Nombre: string; DomicilioFiscalReceptor: string; RegimenFiscalReceptor: string; UsoCFDI: string }>;
   Conceptos: readonly CfdiConcept[];
@@ -20,6 +21,8 @@ export type CfdiPayload = Readonly<{
 type Text = string | null | undefined;
 export type CfdiInput = Readonly<{
   folio: string; issuedAt: string; credit: boolean; paymentForm: Text; applyTaxes: boolean; total: string; placeZip: Text;
+  /** Fiscal folio of the invoice this one replaces. */
+  replacedUuid?: Text;
   issuer: Readonly<{ rfc: Text; name: Text; regime: Text }>;
   receiver: Readonly<{ rfc: Text; name: Text; zip: Text; regime: Text; use: Text }>;
   lines: readonly Readonly<{ sku: Text; product: string; satCode: Text; unitCode: Text; unit: Text; quantity: string; unitPrice: string; subtotal: string; taxAmount: string; withheldAmount: string; total: string; taxDetail: unknown }>[];
@@ -131,7 +134,8 @@ export function buildCfdi(input: CfdiInput): { ok: true; payload: CfdiPayload } 
     payload: {
       Version: "4.0", Serie: folio ? serie : "", Folio: folio ?? serie, Fecha: input.issuedAt, Sello: "", NoCertificado: "", Certificado: "",
       FormaPago: form, MetodoPago: input.credit ? "PPD" : "PUE", SubTotal: text(gross, 2), ...(discount > 0n ? { Descuento: text(discount, 2) } : {}),
-      Moneda: "MXN", Total: text(scaled(input.total, 2), 2), TipoDeComprobante: "I", Exportacion: "01", LugarExpedicion: place, Emisor: emisor, Receptor: receptor, Conceptos: concepts,
+      Moneda: "MXN", Total: text(scaled(input.total, 2), 2), TipoDeComprobante: "I", Exportacion: "01", LugarExpedicion: place,
+      ...(input.replacedUuid ? { CfdiRelacionados: [{ TipoRelacion: "04", CfdiRelacionado: [{ UUID: input.replacedUuid }] }] } : {}), Emisor: emisor, Receptor: receptor, Conceptos: concepts,
       ...(traslados.length || retained.size ? {
         Impuestos: {
           ...(retained.size ? { Retenciones: [...retained].map(([Impuesto, value]) => ({ Impuesto, Importe: text(value, 2) })), TotalImpuestosRetenidos: text(withheld, 2) } : {}),

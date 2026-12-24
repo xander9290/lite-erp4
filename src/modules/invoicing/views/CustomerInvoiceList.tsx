@@ -7,7 +7,7 @@ const columns = [
   { field: "state", widget: "badge", colors: { draft: "neutral", confirmed: "primary", cancelled: "error" } },
   { field: "customerId" }, { field: "orderId" }, { field: "invoiceDate" }, { field: "dueDate" }, { field: "total" },
   { field: "paymentState", widget: "badge", colors: { pending: "warning", partial: "info", paid: "success" } },
-  { field: "stampState", widget: "badge", colors: { none: "neutral", pending: "warning", stamped: "success" } },
+  { field: "stampState", widget: "badge", colors: { none: "neutral", pending: "warning", stamped: "success", cancelling: "warning", cancelled: "neutral" } },
 ] as const satisfies readonly ModelColumn[];
 
 export default function CustomerInvoiceList({ config }: { config: ModelClientConfig }) {

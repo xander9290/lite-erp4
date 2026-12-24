@@ -14,4 +14,9 @@ export const InvoicingCustomerstampForm = defineModelFormReference<{
   "payload": string;
   "xml": string;
   "stampData": string;
+  "satReason": "s01" | "s02" | "s03" | null;
+  "cancelNote": string;
+  "substituteUuid": string;
+  "cancelAcceptedAt": string | null;
+  "cancelReceipt": string;
 }>("invoicing.customerstamp");

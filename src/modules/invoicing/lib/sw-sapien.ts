@@ -71,3 +71,63 @@ export async function swStamp(environment: SwEnvironment, payload: string, custo
   const detail = typeof body.messageDetail === "string" && body.messageDetail !== "null" ? ` ${body.messageDetail}` : "";
   return { status: "rejected", message: `${message}${detail}`.replaceAll(token, "…").replace(/\s+/g, " ").trim().slice(0, 900) };
 }
+
+export type CancelOutcome =
+  /** The SAT has the request; it may still need the customer's acceptance. `previous`: it was already cancelled. */
+  | Readonly<{ status: "received"; previous: boolean; receipt: string | null }>
+  | Readonly<{ status: "rejected"; message: string }>
+  /** No clear answer: sending the same request again is harmless. */
+  | Readonly<{ status: "unknown"; message: string }>;
+const folioMessages: Readonly<Record<string, string>> = {
+  "203": "El folio fiscal no se encontró o no corresponde al emisor.", "204": "El folio fiscal no se puede cancelar; revisa si tiene otros comprobantes relacionados.",
+  "205": "El SAT todavía no tiene la factura; puede tardar hasta 48 horas después de timbrarla.",
+};
+
+/** https://developers.sw.com.mx/knowledge-base/cancelacion-cfdi/ (checked 2026-12-24). Uses the certificate loaded in the account. */
+export async function swCancel(environment: SwEnvironment, request: Readonly<{ rfc: string; uuid: string; reason: string; substitute?: string | null }>, { env = process.env, fetcher = fetch }: SwOptions = {}): Promise<CancelOutcome> {
+  const token = swToken(environment, env);
+  const unknown = { status: "unknown", message: "SW sapien no confirmó la solicitud. Pulsa «Consultar SAT» para enviarla de nuevo." } as const;
+  const path = [request.rfc, request.uuid, request.reason, ...(request.substitute ? [request.substitute] : [])].map(encodeURIComponent).join("/");
+  let response: Response;
+  try {
+    response = await fetcher(`${stampHosts[environment]}/cfdi33/cancel/${path}`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(45_000) });
+  } catch { return unknown; }
+  if (response.status === 401 || response.status === 403) return { status: "unknown", message: "SW sapien rechazó el token. Revísalo y pulsa «Consultar SAT»." };
+  const body = await response.json().catch(() => null) as { status?: unknown; message?: unknown; messageDetail?: unknown; data?: { acuse?: unknown; uuid?: Record<string, unknown> | null } | null } | null;
+  const code = Object.entries(body?.data?.uuid ?? {}).find(([uuid]) => uuid.toUpperCase() === request.uuid.toUpperCase())?.[1];
+  if (body?.status === "success" && code) {
+    if (code === "201" || code === "202") return { status: "received", previous: code === "202", receipt: typeof body.data?.acuse === "string" ? body.data.acuse : null };
+    return { status: "rejected", message: `${folioMessages[String(code)] ?? "El SAT no aceptó la solicitud."} (código ${String(code).slice(0, 10)})` };
+  }
+  const refused = response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status) && body?.status === "error" && typeof body.message === "string";
+  if (!refused) return unknown;
+  const detail = typeof body.messageDetail === "string" && body.messageDetail !== "null" ? ` ${body.messageDetail}` : "";
+  return { status: "rejected", message: `${body.message}${detail}`.replaceAll(token, "…").replace(/\s+/g, " ").trim().slice(0, 900) };
+}
+
+/** Public SAT service, which SW emulates for its test vouchers. It needs no token and is the only proof of a cancellation. */
+const statusHosts: Readonly<Record<SwEnvironment, string>> = { test: "https://api.test.sw.com.mx", production: "https://consultaqr.facturaelectronica.sat.gob.mx" };
+export type SatStatus = Readonly<{ state: string; cancellation: string }>;
+
+/** Null when the SAT did not answer or does not find the voucher yet. */
+export async function satStatus(environment: SwEnvironment, voucher: Readonly<{ issuer: string; receiver: string; total: string; uuid: string; seal: string }>, { fetcher = fetch }: SwOptions = {}): Promise<SatStatus | null> {
+  const { issuer, receiver, total, uuid, seal } = voucher;
+  // An RFC may contain "&", which also separates the expression's parts: first as the SAT prints it, then URL encoded.
+  const writings = `${issuer}${receiver}`.includes("&") ? ["&amp;", "%26"] : ["&"];
+  for (const ampersand of writings) {
+    const rfc = (value: string) => value.replaceAll("&", ampersand);
+    const expression = `?re=${rfc(issuer)}&rr=${rfc(receiver)}&tt=${total}&id=${uuid}&fe=${seal.slice(-8)}`;
+    try {
+      const response = await fetcher(`${statusHosts[environment]}/ConsultaCFDIService.svc`, {
+        method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20_000),
+        headers: { Accept: "text/xml", "Content-Type": 'text/xml;charset="utf-8"', SOAPAction: "http://tempuri.org/IConsultaCFDIService/Consulta" },
+        body: `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tem="http://tempuri.org/"><soapenv:Header/><soapenv:Body><tem:Consulta><tem:expresionImpresa><![CDATA[${expression}]]></tem:expresionImpresa></tem:Consulta></soapenv:Body></soapenv:Envelope>`,
+      });
+      const xml = await response.text();
+      const read = (tag: string) => new RegExp(`<(?:\\w+:)?${tag}>([^<]*)<`).exec(xml)?.[1].trim() ?? "";
+      const state = read("Estado");
+      if (response.ok && (state === "Vigente" || state === "Cancelado")) return { state, cancellation: read("EstatusCancelacion") };
+    } catch { return null; }
+  }
+  return null;
+}

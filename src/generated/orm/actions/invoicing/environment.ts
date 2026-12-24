@@ -22,7 +22,9 @@ declare module "@/lib/orm/environment" {
       paymentMode: "cash" | "credit";
       paymentState: "pending" | "partial" | "paid";
       paymentTerms: string | null;
-      stampState: "none" | "pending" | "stamped";
+      replacesId: string | null;
+      satStatus: string | null;
+      stampState: "none" | "pending" | "stamped" | "cancelling" | "cancelled";
       stampedAt: string | null;
       state: "draft" | "confirmed" | "cancelled";
       subtotal: string;
@@ -67,6 +69,9 @@ declare module "@/lib/orm/environment" {
       paymentId: string;
     };
     InvoicingCustomerstamp: {
+      cancelAcceptedAt: string | null;
+      cancelNote: string | null;
+      cancelReceipt: string | null;
       companyId: string;
       customId: string;
       environment: "test" | "production";
@@ -74,9 +79,11 @@ declare module "@/lib/orm/environment" {
       message: string | null;
       name: string;
       payload: string;
+      satReason: "s01" | "s02" | "s03" | null;
       sentAt: string;
       stampData: string | null;
       state: "sent" | "stamped" | "rejected" | "discarded";
+      substituteUuid: string | null;
       uuid: string | null;
       xml: string | null;
     };

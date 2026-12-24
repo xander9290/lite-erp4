@@ -9,7 +9,7 @@ import { ModelValidationError } from "@/lib/orm";
 import { MAX_XML_LENGTH } from "./lib/cfdi";
 import { invoiceFromXml } from "./lib/invoice-xml";
 import { orderInvoices } from "./lib/order-invoices";
-import { printableCfdi, stampInvoice, stampedXml } from "./lib/stamping";
+import { cancellationReceipt, printableCfdi, stampInvoice, stampedXml, syncCancellation } from "./lib/stamping";
 import { SwError, swBalance } from "./lib/sw-sapien";
 
 type InvoiceKind = "supplier" | "customer";
@@ -89,6 +89,18 @@ export async function stampCustomerInvoice(input: unknown) {
   }
 }
 
+/** Sends or follows a cancellation that an Administrador already requested. */
+export async function syncInvoiceCancellation(input: unknown): Promise<{ status: "cancelled" | "pending" | "refused" | "error"; message: string }> {
+  try {
+    const actor = await requireUser(), id = recordId.parse(input);
+    return await withActor(actor, () => syncCancellation(prisma, actor, id));
+  } catch (error) {
+    if (error instanceof SwError || error instanceof ModelValidationError) return { status: "error", message: error.message };
+    if (error instanceof AccessError) return { status: "error", message: "No tienes permiso para esta factura." };
+    return { status: "error", message: "No se pudo consultar la cancelación. Pulsa «Consultar SAT» de nuevo." };
+  }
+}
+
 /** Reads something of a stamped invoice; without access to its amounts there is nothing to return. */
 async function stamped<T>(input: unknown, read: (tx: Parameters<typeof stampedXml>[0], actor: Awaited<ReturnType<typeof requireUser>>, id: string) => Promise<T | null>) {
   try {
@@ -102,3 +114,4 @@ async function stamped<T>(input: unknown, read: (tx: Parameters<typeof stampedXm
 }
 export async function customerInvoiceXml(id: string) { return stamped(id, stampedXml); }
 export async function customerInvoiceDocument(id: string) { return stamped(id, printableCfdi); }
+export async function customerInvoiceReceipt(id: string) { return stamped(id, cancellationReceipt); }

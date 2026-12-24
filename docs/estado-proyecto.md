@@ -10,7 +10,7 @@ y las verificaciones anteriores; consultarlo sólo cuando la tarea lo requiera.
 
 **Punto de retoma (2026-12-21):** Compras (cuatro fases), Facturación de proveedor (tres
 fases) y Ventas fases 1 (con sus dos ajustes), 2 y 3, confirmadas por el usuario en desarrollo
-Mac. Timbrado bloque 1 terminado y confirmado; sigue cancelar ante el SAT; el push queda a cargo del usuario. Pendientes, en orden:
+Mac. Timbrado bloque 1 terminado y confirmado; bloque 2, cancelar ante el SAT, confirmado; sigue el complemento de pago (bloque 3); el push queda a cargo del usuario. Pendientes, en orden:
 
 1. **Ventas, en curso.** El usuario aprobó el plan el 2026-12-21. **Fase 1 en código:**
    cotización/pedido, precios de venta y control de crédito, en el módulo nuevo `sales`; el
@@ -42,7 +42,11 @@ Mac. Timbrado bloque 1 terminado y confirmado; sigue cancelar ante el SAT; el pu
    **Timbrado, bloque 1 (2026-12-24), terminado:** datos fiscales del cliente, «Timbrar», XML e impresión. Migración
    `20261222045856_invoicing_stamping` aplicada en Mac. El usuario timbró en el ambiente de pruebas de SW y confirmó
    que funciona; no informó aparte el resultado de `test:invoicing` ni `test:invoicing:integration`.
-   Siguen: 2 cancelar ante el SAT, 3 complemento de pago, 4 factura global; no facturar en producción antes de 2 y 3.
+   **Bloque 2, cancelar ante el SAT (2026-12-24), confirmado por el usuario de forma general («funciona»):** solicitud, consulta, «Sustituir» y acuse.
+   Migración `20261224143953_invoicing_sat_cancellation` aplicada en Mac (consultado el 2026-12-24). El usuario no detalló
+   qué casos probó (motivo 01, rechazo o plazo del cliente). Corregido además «Traer facturas pendientes», que fallaba
+   con dos o más facturas, en cobros y pagos: ordenaba en sitio la lista congelada de `context.env`; copiar antes de ordenar.
+   Siguen: 3 complemento de pago, 4 factura global; no facturar en producción antes del 3.
    Descuentos por precio de venta, después y opcionales.
 2. **Datos fiscales:** los del emisor se capturan por matriz en Timbrado; los del cliente (régimen, uso de
    CFDI), en su contacto. Con el `vat` existente ya podría comprobarse el

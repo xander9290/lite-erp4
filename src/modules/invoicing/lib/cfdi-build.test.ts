@@ -39,6 +39,12 @@ test("sólo exento no lleva total de traslados", () => {
   assert.deepEqual(cfdi.Impuestos, { Traslados: [{ Base: "50.00", Impuesto: "002", TipoFactor: "Exento" }] });
 });
 
+test("la factura que sustituye a otra se relaciona con ella", () => {
+  const lines = [line("1", "100", "0", [tax()])];
+  assert.deepEqual(built(input(lines, { replacedUuid: "ABC" })).CfdiRelacionados, [{ TipoRelacion: "04", CfdiRelacionado: [{ UUID: "ABC" }] }]);
+  assert.equal(built(input(lines)).CfdiRelacionados, undefined);
+});
+
 test("informa de una vez todo lo que falta", () => {
   const result = buildCfdi(input([line("1", "100", "0", [tax()], { satCode: null, unitCode: "" })], { paymentForm: null, receiver: { rfc: null, name: "X", zip: "", regime: null, use: null } }));
   assert.ok(!result.ok);

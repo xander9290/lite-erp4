@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { swBalance, swStamp } from "./sw-sapien";
+import { satStatus, swBalance, swCancel, swStamp } from "./sw-sapien";
 
 const reply = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status });
 const env = { SW_SAPIEN_TEST_TOKEN: "secreto-de-prueba" };
@@ -53,4 +53,39 @@ test("distingue un rechazo de un resultado desconocido", async () => {
   for (const status of [200, 408, 429, 500, 503]) assert.equal((await stamp(status, { status: "error", message: "x" })).status, "unknown", String(status));
   const offline = (async () => { throw new Error("secreto-de-prueba"); }) as unknown as typeof fetch;
   assert.equal((await swStamp("test", "{}", "erp-1", { env, fetcher: offline })).status, "unknown");
+});
+
+const cancel = (status: number, body: unknown) => swCancel("test", { rfc: "EKU9003173C9", uuid, reason: "02" }, { env, fetcher: reply(status, body) as typeof fetch });
+
+test("solicita la cancelación con el certificado de la cuenta", async () => {
+  let asked = "";
+  const fetcher = (async (url: string) => { asked = url; return new Response(JSON.stringify({ status: "success", data: { acuse: "<Acuse/>", uuid: { [uuid.toUpperCase()]: "201" } } })); }) as unknown as typeof fetch;
+  assert.deepEqual(await swCancel("test", { rfc: "L&O950913MSA", uuid, reason: "01", substitute: "otro" }, { env, fetcher }), { status: "received", previous: false, receipt: "<Acuse/>" });
+  assert.equal(asked, `https://services.test.sw.com.mx/cfdi33/cancel/L%26O950913MSA/${uuid}/01/otro`);
+});
+
+test("distingue solicitud recibida, rechazada y sin respuesta", async () => {
+  const code = (value: string) => cancel(200, { status: "success", data: { uuid: { [uuid]: value } } });
+  const previous = await code("202");
+  assert.ok(previous.status === "received" && previous.previous);
+  const early = await code("205");
+  assert.ok(early.status === "rejected" && /48 horas.*205/.test(early.message));
+  const refused = await cancel(400, { status: "error", message: "CACFDI33", messageDetail: "secreto-de-prueba inválido", data: null });
+  assert.ok(refused.status === "rejected" && refused.message === "CACFDI33 … inválido");
+  assert.equal((await cancel(200, { status: "success", data: null })).status, "unknown");
+  for (const status of [401, 429, 500]) assert.equal((await cancel(status, { status: "error", message: "x" })).status, "unknown", String(status));
+});
+
+test("consulta el estado ante el SAT", async () => {
+  const bodies: string[] = [];
+  const answer = (state: string, cancellation: string) => `<s:Envelope><a:Estado>${state}</a:Estado>${cancellation ? `<a:EstatusCancelacion>${cancellation}</a:EstatusCancelacion>` : "<a:EstatusCancelacion/>"}</s:Envelope>`;
+  const ask = (receiver: string, ...answers: string[]) => satStatus("test", { issuer: "EKU9003173C9", receiver, total: "20.47", uuid, seal: "xxxxxxxxuDu8/g==" }, {
+    fetcher: (async (_url: string, init: RequestInit) => { bodies.push(String(init.body)); return new Response(answers.shift()); }) as unknown as typeof fetch,
+  });
+  assert.deepEqual(await ask("URE180429TM6", answer("Vigente", "En proceso")), { state: "Vigente", cancellation: "En proceso" });
+  assert.ok(bodies[0].includes(`<![CDATA[?re=EKU9003173C9&rr=URE180429TM6&tt=20.47&id=${uuid}&fe=uDu8/g==]]>`), bodies[0]);
+  assert.deepEqual(await ask("URE180429TM6", answer("Vigente", "")), { state: "Vigente", cancellation: "" });
+  assert.equal(await ask("URE180429TM6", answer("No Encontrado", "")), null);
+  assert.equal((await ask("L&O950913MSA", answer("No Encontrado", ""), answer("Cancelado", "Cancelado sin aceptación")))?.state, "Cancelado");
+  assert.ok(bodies.at(-2)!.includes("rr=L&amp;O950913MSA&tt") && bodies.at(-1)!.includes("rr=L%26O950913MSA&tt"), "both writings of an RFC with &");
 });

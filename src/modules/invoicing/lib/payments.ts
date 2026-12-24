@@ -90,9 +90,10 @@ function paymentRules(side: Side) {
   async function pendingInvoices(record: Values, context: ActionContext) {
     if (record.state !== "draft") throw fail(`Sólo se traen facturas a un ${words.document} en Borrador.`);
     if (!record[side.party]) throw fail(`Selecciona el ${words.party}.`, { [side.party]: words.missing });
-    const open = await env(context)[side.invoice].search(d => d.all(
+    // Copied before sorting: the environment returns a frozen list.
+    const open = [...await env(context)[side.invoice].search(d => d.all(
       d.eq("companyId", context.company!.id), d.eq(side.party, String(record[side.party])), d.eq("state", "confirmed"), d.neq("paymentState", "paid"),
-    ), { fields: [...invoiceFields], limit: 50 }) as unknown as Invoice[];
+    ), { fields: [...invoiceFields], limit: 50 }) as unknown as Invoice[]];
     open.sort((a, b) => String(a.dueDate ?? "").localeCompare(String(b.dueDate ?? "")) || a.name.localeCompare(b.name));
     if (!open.length) throw fail(`El ${words.party} no tiene facturas confirmadas por ${words.open} en la sucursal activa.`);
     const { getModuleModel } = await import("@/lib/modules/registry");
@@ -117,6 +118,7 @@ function paymentRules(side: Side) {
     for (const row of rows) {
       const document = await service.snapshot(context.tx, context.actor, String(row.invoiceId), "write");
       if (!document) throw fail(`Una factura del ${words.document} ya no está disponible.`);
+      if (sign > 0 && document.stampState === "cancelling") throw fail(`La factura ${String(document.name)} está en proceso de cancelación ante el SAT; quítala del ${words.document}.`);
       const paidAmount = sign > 0 ? addMoney(document.paidAmount, row.amount) : subtractMoney(document.paidAmount, row.amount);
       const balance = sign > 0 ? subtractMoney(document.balance, row.amount) : addMoney(document.balance, row.amount);
       if (compareMoney(paidAmount, "0") < 0 || compareMoney(balance, "0") < 0) throw fail(`El ${words.document} no coincide con el saldo de la factura. Recárgalo.`);

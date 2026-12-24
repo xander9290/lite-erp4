@@ -136,8 +136,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   entregado y a los precios del pedido; Auxiliar confirma, Administrador cancela. Cobros CB- con las
   mismas reglas de los pagos, sin anticipos; Auxiliar confirma, Administrador cancela. PAC elegido por el usuario: SW sapien; configuración por
   matriz y token sólo en variables del servidor, nunca en base ni pantalla. «Timbrar» (2026-12-21) va separado de
-  Confirmar; Auxiliar y Administrador; repite el mismo envío sin duplicar; timbrada no se cancela en el ERP hasta cancelar ante
-  el SAT. Contado PUE, crédito PPD; sin RFC propio espera la factura global. Faltan cancelación SAT, complemento de pago y global. Sin notas de crédito ni asientos. Extensiones sólo de
+  Confirmar; Auxiliar y Administrador; repite el mismo envío sin duplicar; timbrada sólo se cancela
+  cuando el SAT lo confirma (2026-12-24): Administrador solicita, «Consultar SAT» da seguimiento, «Sustituir» para motivo 01. Contado PUE, crédito PPD; sin RFC propio espera la factura global. Faltan complemento de pago y global. Sin notas de crédito ni asientos. Extensiones sólo de
   presentación admitidas. [Contrato](src/modules/invoicing/README.md); activación en continuidad.
 
 - Reabastecimiento → Crear solicitud (2026-12-18): cobertura por sucursal

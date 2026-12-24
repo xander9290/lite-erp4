@@ -1,32 +1,41 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { useFormContext, useFormState, useWatch } from "react-hook-form";
-import { BadgeCheck, FileDown, Printer } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { BadgeCheck, FileDown, Printer, RefreshCw } from "lucide-react";
 import { useAlerts } from "@/components/ui/alerts/AlertProvider";
+import { useFormNavigation } from "@/components/ui/form/FormNavigationProvider";
 import PrintDocument from "@/components/ui/print/PrintDocument";
 import { modelRead } from "@/lib/modules/actions";
 import { formatDecimal, formatSignificant } from "@/lib/orm/decimal";
 import { cfdiUses, fiscalRegimes } from "@/modules/directory/lib/sat-catalogs";
-import { customerInvoiceDocument, customerInvoiceXml, stampCustomerInvoice } from "../invoice-actions";
+import { customerInvoiceDocument, customerInvoiceReceipt, customerInvoiceXml, stampCustomerInvoice, syncInvoiceCancellation } from "../invoice-actions";
 import type { PrintableCfdi } from "../lib/stamping";
 import { catalogLabel, paymentForms } from "../lib/sat-catalogs";
 
 const offline = { ok: false as const, error: "Sin conexión. Intenta nuevamente." };
 const small = { fontSize: 8, overflowWrap: "anywhere" } as const;
 
+/** Shows the record as the server left it: even a refused attempt changes its revision. */
+function useReload() {
+  const { reset } = useFormContext();
+  return async (id: string) => {
+    const record = await modelRead("invoicing.customerinvoice", id).catch(() => null);
+    if (record?.ok && record.values) reset(record.values);
+  };
+}
+
 /** Sends the saved invoice to the provider and shows the updated record. */
 export function StampButton() {
   const id = useWatch({ name: "id" }) as string;
-  const { reset } = useFormContext(), { isDirty } = useFormState();
+  const reload = useReload(), { isDirty } = useFormState();
   const alerts = useAlerts();
   const [busy, start] = useTransition();
   const run = () => start(async () => {
     if (!await alerts.confirm({ title: "Timbrar factura", message: "Se enviará al SAT por medio de SW sapien y usará un timbre. ¿Continuar?" })) return;
     const result = await stampCustomerInvoice(id).catch(() => ({ ok: false, message: "Sin conexión. Pulsa «Timbrar» de nuevo: no se duplica." }));
-    // Even a refused attempt changes the record's revision.
-    const record = await modelRead("invoicing.customerinvoice", id).catch(() => null);
-    if (record?.ok && record.values) reset(record.values);
+    await reload(id);
     if (result.ok) await alerts.info({ title: "Factura timbrada", message: result.message });
     else await alerts.error({ title: "La factura no quedó timbrada", message: result.message });
   });
@@ -37,16 +46,52 @@ export function StampButton() {
   );
 }
 
+/** Follows a cancellation at the SAT. Right after requesting it, sends it without another click. */
+export function CancellationButton() {
+  const [id, stampState] = useWatch({ name: ["id", "stampState"] }) as string[];
+  const reload = useReload(), { isDirty } = useFormState();
+  const alerts = useAlerts();
+  const [busy, start] = useTransition();
+  const run = () => start(async () => {
+    const result = await syncInvoiceCancellation(id).catch(() => ({ status: "error" as const, message: "Sin conexión. Pulsa «Consultar SAT» de nuevo." }));
+    await reload(id);
+    if (result.status === "cancelled") await alerts.info({ title: "Factura cancelada ante el SAT", message: result.message });
+    else if (result.status === "pending") await alerts.info({ title: "Cancelación en proceso", message: result.message });
+    else await alerts.error({ title: result.status === "refused" ? "La factura sigue vigente" : "No se pudo consultar", message: result.message });
+  });
+  const requested = useEffectEvent(run);
+  const before = useRef({ id, stampState });
+  useEffect(() => {
+    const previous = before.current;
+    before.current = { id, stampState };
+    if (previous.id === id && previous.stampState === "stamped" && stampState === "cancelling") requested();
+  }, [id, stampState]);
+  if (stampState !== "cancelling") return null;
+  return (
+    <button type="button" className="btn btn-sm btn-primary gap-1.5" disabled={busy || isDirty} title={isDirty ? "Guarda los cambios antes de consultar." : undefined} onClick={run}>
+      <RefreshCw className="size-4" aria-hidden />{busy ? "Consultando…" : "Consultar SAT"}
+    </button>
+  );
+}
+
+/** Starts the corrected invoice of the same order. */
+export function ReplaceButton() {
+  const [id, orderId] = useWatch({ name: ["id", "orderId"] }) as string[];
+  const router = useRouter(), returnTo = usePathname(), navigation = useFormNavigation();
+  const open = () => { void navigation.run(() => router.push(`/erp/invoicing/customerinvoice/nuevo?${new URLSearchParams({ default_orderId: orderId, default_replacesId: id, returnTo })}`)); };
+  return <button type="button" className="btn btn-sm btn-soft" onClick={open}>Sustituir</button>;
+}
+
 /** XML and printed version of a stamped invoice. */
 export function StampedDocument() {
-  const id = useWatch({ name: "id" }) as string;
+  const [id, stampState] = useWatch({ name: ["id", "stampState"] }) as string[];
   const [document, setDocument] = useState<PrintableCfdi | null>(null);
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
   const done = useCallback(() => setDocument(null), []);
-  const download = () => start(async () => {
+  const download = (read: typeof customerInvoiceXml) => start(async () => {
     setError("");
-    const result = await customerInvoiceXml(id).catch(() => offline);
+    const result = await read(id).catch(() => offline);
     if (!result.ok) { setError(result.error); return; }
     const url = URL.createObjectURL(new Blob([result.data.xml], { type: "application/xml" }));
     const link = window.document.createElement("a");
@@ -60,7 +105,8 @@ export function StampedDocument() {
   });
   return (
     <>
-      <button type="button" className="btn btn-sm btn-soft gap-1.5" disabled={busy} onClick={download}><FileDown className="size-4" aria-hidden />XML</button>
+      <button type="button" className="btn btn-sm btn-soft gap-1.5" disabled={busy} onClick={() => download(customerInvoiceXml)}><FileDown className="size-4" aria-hidden />XML</button>
+      {stampState === "cancelled" && <button type="button" className="btn btn-sm btn-soft gap-1.5" disabled={busy} onClick={() => download(customerInvoiceReceipt)}><FileDown className="size-4" aria-hidden />Acuse</button>}
       <button type="button" className="btn btn-sm btn-soft gap-1.5" disabled={busy} onClick={print}><Printer className="size-4" aria-hidden />Imprimir</button>
       {error && <span role="alert" className="text-xs text-error">{error}</span>}
       {document && <PrintDocument onDone={done}><InvoiceSheet document={document} /></PrintDocument>}
@@ -68,7 +114,7 @@ export function StampedDocument() {
   );
 }
 
-function InvoiceSheet({ document: { name, uuid, test, voucher, stamp, dueDate, taxTotal, withheldTotal } }: { document: PrintableCfdi }) {
+function InvoiceSheet({ document: { name, uuid, test, cancelled, voucher, stamp, dueDate, taxTotal, withheldTotal } }: { document: PrintableCfdi }) {
   const { Emisor: issuer, Receptor: receiver } = voucher;
   const right = { textAlign: "right" } as const;
   return (
@@ -87,7 +133,9 @@ function InvoiceSheet({ document: { name, uuid, test, voucher, stamp, dueDate, t
           <div>I · Ingreso · CFDI {voucher.Version}</div>
         </div>
       </header>
+      {cancelled && <p style={{ border: "2px solid #000", padding: 6, marginBottom: 10, fontWeight: 700, textAlign: "center" }}>CANCELADA ANTE EL SAT</p>}
       {test && <p style={{ border: "1.5px solid #000", padding: 6, marginBottom: 10, fontWeight: 700, textAlign: "center" }}>AMBIENTE DE PRUEBAS · SIN VALIDEZ FISCAL</p>}
+      {voucher.CfdiRelacionados && <p style={{ marginBottom: 10 }}>Sustituye al folio fiscal: {voucher.CfdiRelacionados[0].CfdiRelacionado[0].UUID}</p>}
       <section style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 10 }}>
         <div>
           <div style={{ fontWeight: 600 }}>Cliente</div>

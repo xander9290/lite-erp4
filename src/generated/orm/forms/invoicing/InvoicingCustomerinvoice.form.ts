@@ -5,6 +5,7 @@ export const InvoicingCustomerinvoiceForm = defineModelFormReference<{
   "state": "draft" | "confirmed" | "cancelled" | null;
   "companyId": string | null;
   "orderId": string | null;
+  "replacesId": string | null;
   "customerId": string | null;
   "applyTaxes": boolean;
   "paymentMode": "cash" | "credit" | null;
@@ -14,8 +15,9 @@ export const InvoicingCustomerinvoiceForm = defineModelFormReference<{
   "dueDate": string | null;
   "uuid": string;
   "paymentForm": "p01" | "p02" | "p03" | "p04" | "p05" | "p06" | "p08" | "p28" | "p29" | null;
-  "stampState": "none" | "pending" | "stamped" | null;
+  "stampState": "none" | "pending" | "stamped" | "cancelling" | "cancelled" | null;
   "stampedAt": string | null;
+  "satStatus": string;
   "subtotal": string | null;
   "taxTotal": string | null;
   "withheldTotal": string | null;

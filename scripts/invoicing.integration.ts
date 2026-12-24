@@ -339,7 +339,53 @@ try {
   assert.deepEqual([paper?.test, paper?.voucher.MetodoPago, paper?.voucher.Total], [true, "PPD", waiting.total]);
   assert.equal((await service("invoicing.customerstamp").read(auxiliary, String((await prisma.invoicingCustomerstamp.findFirstOrThrow()).id))).ok, false, "no group opens the attempts");
 
-  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación XML, pagos, saldos y cancelaciones comprobados; facturas de cliente, cobros, crédito y configuración y timbrado simulado, en un esquema temporal.");
+  // Cancelling at the SAT: requested by Administrador, final only when the SAT says so.
+  const { syncCancellation } = await import("../src/modules/invoicing/lib/stamping");
+  const substituteId = "3CA12FD1-5224-4522-9997-9BA3ED31C4BE", calls: string[] = [];
+  let cancelAnswer: () => Response = () => { throw new Error("offline"); }, sat = "";
+  const cancelFetcher = (async (url: string) => { calls.push(url); return url.includes("/cancel/") ? cancelAnswer() : new Response(sat); }) as unknown as typeof fetch;
+  const syncAs = (who: typeof admin) => withActor(who, () => syncCancellation(prisma, who, target, { env: { SW_SAPIEN_TEST_TOKEN: "fixture" }, fetcher: cancelFetcher }));
+  const folio = (code: string) => { cancelAnswer = () => new Response(JSON.stringify({ status: "success", data: { acuse: "<Acuse/>", uuid: { [stampId]: code } } })); };
+  const askSat = async (satReason: string, who = admin) => bills.act(who, await billOf(), "cancelarAnteSat", { satReason, reason: "Datos equivocados" });
+  assert.equal((await askSat("s02", auxiliary)).ok, false, "only Administrador requests it");
+  assert.equal((await askSat("s02")).ok, false, "an invoice with collections is not cancelled");
+  for (const row of await prisma.invoicingCustomerpayment.findMany({ where: { state: "confirmed" }, select: { id: true } })) await receipts.acted(admin, loaded(await receipts.read(admin, row.id)), "cancelarConfirmado", { reason: "Cancelar factura" });
+  await assert.rejects(syncAs(admin), /no tiene una cancelación/);
+  assert.equal((await askSat("s01")).ok, false, "reason 01 needs the substitute");
+  // The substitute takes the quantities of the invoice it replaces, once.
+  assert.equal((await bills.save(auxiliary, bill({ replacesId: voided.id }))).ok, false, "only a valid stamped invoice is replaced");
+  const correct = await bills.acted(auxiliary, await bills.saved(auxiliary, bill({ replacesId: target })), "traerEntregado");
+  assert.equal(correct.total, (await billOf()).total);
+  const again = await bills.saved(auxiliary, bill({ replacesId: target }));
+  assert.equal((await bills.act(auxiliary, again, "traerEntregado")).ok, false, "a second substitute has nothing left");
+  await bills.acted(auxiliary, correct, "confirmar");
+  respond(200, { status: "success", data: { uuid: substituteId, cfdi: "<cfdi:Comprobante/>", selloCFDI: "xxxxxxxxuDu8/g==" } });
+  assert.equal((await stampAs(auxiliary, correct.id)).stamped, true);
+  assert.equal(JSON.parse(requests.at(-1)!.body).CfdiRelacionados[0].CfdiRelacionado[0].UUID, stampId);
+  assert.equal((await askSat("s02")).ok, false, "a replaced invoice uses reason 01");
+  await prisma.invoicingCustomerstamp.updateMany({ where: { invoiceId: target, state: "stamped" }, data: { stampData: JSON.stringify({ selloCFDI: "yyyyyyyyuDu8/g==" }) } });
+  assert.ok((await askSat("s01")).ok);
+  assert.equal((await billOf()).stampState, "cancelling");
+  const late = await receipts.acted(auxiliary, await receipts.saved(auxiliary, receipt()), "traerPendientes");
+  assert.equal((await receipts.act(auxiliary, late, "confirmar")).ok, false, "nothing is collected while it is being cancelled");
+  assert.equal((await syncAs(auxiliary)).status, "pending", "without an answer it stays in process");
+  assert.ok(calls[0].endsWith(`/cfdi33/cancel/EKU9003173C9/${stampId}/01/${substituteId}`), calls[0]);
+  folio("205");
+  assert.equal((await syncAs(auxiliary)).status, "refused");
+  assert.equal((await billOf()).stampState, "stamped", "a refused request leaves it valid");
+  assert.ok((await askSat("s01")).ok);
+  folio("201"); sat = "<a:Estado>Vigente</a:Estado><a:EstatusCancelacion>En proceso</a:EstatusCancelacion>";
+  assert.deepEqual([(await syncAs(auxiliary)).status, (await billOf()).state], ["pending", "confirmed"], "the customer has not accepted yet");
+  const sentRequests = calls.filter(url => url.includes("/cancel/")).length;
+  sat = "<a:Estado>Cancelado</a:Estado><a:EstatusCancelacion>Cancelado con aceptación</a:EstatusCancelacion>";
+  assert.equal((await syncAs(auxiliary)).status, "cancelled");
+  assert.equal(calls.filter(url => url.includes("/cancel/")).length, sentRequests, "a received request is only followed");
+  const final = await billOf();
+  assert.deepEqual([final.state, final.stampState, final.balance, final.cancelReason], ["cancelled", "cancelled", "0.00", "Datos equivocados"]);
+  assert.equal((await prisma.invoicingCustomerstamp.findFirstOrThrow({ where: { invoiceId: target, state: "stamped" } })).cancelReceipt, "<Acuse/>");
+  assert.equal((await orderOf()).invoiceBalance, "601.12", "only the substitute is owed");
+
+  console.log("Facturación: facturas de proveedor, copia de la orden, lo recibido sin duplicar, diferencias, confirmación, permisos y cancelación XML, pagos, saldos y cancelaciones comprobados; facturas de cliente, cobros, crédito y configuración, timbrado y cancelación simulados, en un esquema temporal.");
 } finally {
   await prisma.$disconnect();
   await shared?.$disconnect();

@@ -4,8 +4,9 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { ModelValidationError, type ActionContext, type ModelActor } from "@/lib/orm";
 import { satKey } from "@/modules/directory/lib/sat-catalogs";
 import { buildCfdi, issueTime, type CfdiPayload } from "./cfdi-build";
+import { isPositive } from "./quantities";
 import { timeZones } from "./sat-catalogs";
-import { swStamp, swToken, type StampData, type StampOutcome, type SwEnvironment, type SwOptions } from "./sw-sapien";
+import { satStatus, swCancel, swStamp, swToken, type StampData, type StampOutcome, type SwEnvironment, type SwOptions } from "./sw-sapien";
 
 type Tx = Prisma.TransactionClient;
 type Values = Readonly<Record<string, unknown>>;
@@ -43,10 +44,11 @@ async function voucher(tx: Tx, invoice: Values, config: NonNullable<Awaited<Retu
   const branch = await tx.companyCompany.findUniqueOrThrow({ where: { id: String(invoice.companyId) }, select: { zipNumber: true } });
   const products = new Map((await tx.productProduct.findMany({ where: { id: { in: lines.map(line => String(line.productId)) } }, select: { id: true, name: true, sku: true, satCode: true } })).map(row => [row.id, row]));
   const units = new Map((await tx.productUom.findMany({ where: { id: { in: lines.map(line => String(line.uomId)) } }, select: { id: true, name: true, satCode: true } })).map(row => [row.id, row]));
+  const replaced = invoice.replacesId ? await tx.invoicingCustomerinvoice.findUniqueOrThrow({ where: { id: String(invoice.replacesId) }, select: { uuid: true } }) : null;
   const zone = timeZones.find(item => item.value === config.timeZone) ?? timeZones[0];
   const result = buildCfdi({
     folio: String(invoice.name), issuedAt: issueTime(now, zone.zone), credit: invoice.paymentMode === "credit", paymentForm: invoice.paymentForm ? satKey(String(invoice.paymentForm)) : null,
-    applyTaxes: invoice.applyTaxes === true, total: String(invoice.total), placeZip: branch.zipNumber || config.zipCode,
+    applyTaxes: invoice.applyTaxes === true, total: String(invoice.total), placeZip: branch.zipNumber || config.zipCode, replacedUuid: replaced?.uuid,
     issuer: { rfc: config.rfc, name: config.legalName, regime: config.fiscalRegime },
     receiver: { rfc: customer.vat, name: customer.fiscalName || customer.name.toUpperCase(), zip: customer.zipNumber, regime: customer.fiscalRegime && satKey(customer.fiscalRegime), use: customer.cfdiUse },
     lines: lines.map(line => {
@@ -123,14 +125,83 @@ export async function discardStamp(record: Values & { id?: string }, context: Ac
   return { stampState: "none" };
 }
 
+/** The customer may answer days later; an answer older than this request must not close it. */
+const SETTLE_MINUTES = 10, LOST_HOURS = 24;
+
+/** First step of a cancellation: checks it and keeps what will be asked. `syncCancellation` sends it. */
+export async function requestCancellation(record: Values & { id?: string }, context: ActionContext, params: Readonly<{ satReason: string; reason: string }>) {
+  const id = String(record.id), { tx } = context;
+  if (record.state !== "confirmed" || record.stampState !== "stamped") throw new ModelValidationError("Sólo se cancela ante el SAT una factura timbrada y vigente.");
+  if (isPositive(record.paidAmount)) throw new ModelValidationError("La factura tiene cobros confirmados; cancélalos primero.");
+  const substitute = await tx.invoicingCustomerinvoice.findFirst({ where: { replacesId: id, state: "confirmed", stampState: "stamped" }, select: { name: true, uuid: true } });
+  if (params.satReason === "s01" && !substitute) throw new ModelValidationError("Para el motivo 01, primero crea la factura correcta con «Sustituir» y tímbrala.");
+  if (params.satReason !== "s01" && substitute) throw new ModelValidationError(`La sustituye ${substitute.name}: usa el motivo 01.`);
+  const { count } = await tx.invoicingCustomerstamp.updateMany({
+    where: { invoiceId: id, state: "stamped" },
+    data: { satReason: params.satReason as "s01", cancelNote: params.reason, substituteUuid: substitute?.uuid ?? null, cancelAcceptedAt: null, cancelReceipt: null },
+  });
+  if (count !== 1) throw new ModelValidationError("La factura no se timbró desde el ERP; cancélala en el portal del SAT.");
+  return { stampState: "cancelling", satStatus: "Solicitud por enviar." };
+}
+
+/**
+ * Sends the request if the SAT does not have it yet, then asks the SAT for the result. The invoice is
+ * cancelled here only when the SAT says «Cancelado». Repeating it is always safe.
+ */
+export async function syncCancellation(prisma: PrismaClient, actor: ModelActor, id: string, options: SwOptions = {}): Promise<{ status: "cancelled" | "pending" | "refused"; message: string }> {
+  const stamp = await serializable(prisma, async tx => {
+    const { document } = await invoiceForUpdate(tx, actor, id);
+    if (document.stampState !== "cancelling") throw new ModelValidationError("La factura no tiene una cancelación en proceso.");
+    return tx.invoicingCustomerstamp.findFirstOrThrow({ where: { invoiceId: id, state: "stamped" } });
+  });
+  swToken(stamp.environment, options.env);
+  const voucher = JSON.parse(stamp.payload) as CfdiPayload, seal = (JSON.parse(stamp.stampData || "{}") as StampData).selloCFDI ?? "", uuid = stamp.uuid ?? "";
+  /** Applies an outcome unless another person already closed the request. */
+  const close = (values: Values, label: string) => serializable(prisma, async tx => {
+    const { document, save } = await invoiceForUpdate(tx, actor, id);
+    if (document.stampState !== "cancelling") return;
+    if (values.state === "cancelled" && isPositive(document.paidAmount)) throw new ModelValidationError("El SAT ya canceló la factura, pero tiene cobros confirmados. Cancélalos y pulsa «Consultar SAT».");
+    if (Object.entries(values).some(([field, value]) => document[field] !== value)) await save(values, label);
+  });
+  const cancelled = async () => {
+    const message = "Cancelada ante el SAT.";
+    await close({ state: "cancelled", stampState: "cancelled", cancelReason: stamp.cancelNote, balance: "0", satStatus: message }, "Cancelada ante el SAT");
+    return { status: "cancelled" as const, message: "El SAT confirmó la cancelación. La factura ya no se debe y sus productos se pueden facturar de nuevo." };
+  };
+  const refused = async (message: string) => {
+    await close({ stampState: "stamped", satStatus: message }, "Cancelación no realizada");
+    return { status: "refused" as const, message };
+  };
+  let acceptedAt = stamp.cancelAcceptedAt;
+  // Without the seal the SAT cannot be asked; the provider's «already cancelled» is the only answer.
+  if (!acceptedAt || !seal) {
+    const outcome = await swCancel(stamp.environment, { rfc: voucher.Emisor.Rfc, uuid, reason: satKey(stamp.satReason ?? "s02"), substitute: stamp.substituteUuid }, options);
+    if (outcome.status === "unknown") return { status: "pending", message: outcome.message };
+    if (outcome.status === "rejected") return refused(`No se canceló. ${outcome.message}`);
+    acceptedAt ??= new Date();
+    await prisma.invoicingCustomerstamp.updateMany({ where: { id: stamp.id, cancelAcceptedAt: null }, data: { cancelAcceptedAt: acceptedAt, cancelReceipt: outcome.receipt } });
+    if (!seal && outcome.previous) return cancelled();
+  }
+  const status = seal ? await satStatus(stamp.environment, { issuer: voucher.Emisor.Rfc, receiver: voucher.Receptor.Rfc, total: voucher.Total, uuid, seal }, options) : null;
+  if (status?.state === "Cancelado") return cancelled();
+  const minutes = (Date.now() - acceptedAt.getTime()) / 60_000;
+  if (status && /rechazada/i.test(status.cancellation) && minutes > SETTLE_MINUTES) return refused("El cliente rechazó la cancelación; la factura sigue vigente.");
+  if (status && !status.cancellation && minutes > LOST_HOURS * 60) return refused("El SAT no tiene una cancelación en curso; la factura sigue vigente. Puedes solicitarla de nuevo.");
+  const message = !status ? "El SAT recibió la solicitud, pero todavía no informa el resultado."
+    : /proceso/i.test(status.cancellation) ? "En proceso: el cliente tiene 3 días hábiles para aceptarla en su Buzón Tributario. Sin respuesta, normalmente se cancela sola."
+      : "El SAT recibió la solicitud; la factura todavía aparece vigente.";
+  await close({ satStatus: message }, "Consulta de cancelación");
+  return { status: "pending", message };
+}
+
 /** The stamped voucher for whoever reads the invoice with its amounts; null otherwise. */
 async function stampedVoucher(tx: Tx, actor: ModelActor, id: string) {
   const { modelService } = await import("@/lib/modules/registry");
   const { readActorElementPolicies } = await import("@/lib/access/engine");
   const invoice = await modelService("invoicing.customerinvoice").environment(tx, actor).read(id, ["name", "stampState"]);
   const access = (await readActorElementPolicies(tx, actor)).fieldAccess;
-  if (invoice?.stampState !== "stamped" || access["invoicing.customerinvoice"]?.total?.noRead) return null;
-  return tx.invoicingCustomerstamp.findFirst({ where: { invoiceId: id, state: "stamped" }, select: { name: true, uuid: true, xml: true, payload: true, stampData: true, environment: true } });
+  if (!["stamped", "cancelling", "cancelled"].includes(String(invoice?.stampState)) || access["invoicing.customerinvoice"]?.total?.noRead) return null;
+  return tx.invoicingCustomerstamp.findFirst({ where: { invoiceId: id, state: "stamped" }, select: { name: true, uuid: true, xml: true, payload: true, stampData: true, environment: true, cancelReceipt: true } });
 }
 
 export async function stampedXml(tx: Tx, actor: ModelActor, id: string) {
@@ -138,13 +209,19 @@ export async function stampedXml(tx: Tx, actor: ModelActor, id: string) {
   return stamp?.xml ? { fileName: `${stamp.name}_${stamp.uuid}.xml`, xml: stamp.xml } : null;
 }
 
+/** The SAT's receipt of the cancellation request; by itself it does not prove the cancellation. */
+export async function cancellationReceipt(tx: Tx, actor: ModelActor, id: string) {
+  const stamp = await stampedVoucher(tx, actor, id);
+  return stamp?.cancelReceipt ? { fileName: `${stamp.name}_${stamp.uuid}_acuse.xml`, xml: stamp.cancelReceipt } : null;
+}
+
 /** What was stamped, not today's contact or product: the paper always matches the XML. */
 export async function printableCfdi(tx: Tx, actor: ModelActor, id: string) {
   const stamp = await stampedVoucher(tx, actor, id);
   if (!stamp) return null;
-  const invoice = await tx.invoicingCustomerinvoice.findUniqueOrThrow({ where: { id }, select: { dueDate: true, taxTotal: true, withheldTotal: true } });
+  const invoice = await tx.invoicingCustomerinvoice.findUniqueOrThrow({ where: { id }, select: { stampState: true, dueDate: true, taxTotal: true, withheldTotal: true } });
   return {
-    name: stamp.name, uuid: stamp.uuid ?? "", test: stamp.environment === "test", voucher: JSON.parse(stamp.payload) as CfdiPayload, stamp: JSON.parse(stamp.stampData || "{}") as StampData,
+    name: stamp.name, uuid: stamp.uuid ?? "", test: stamp.environment === "test", cancelled: invoice.stampState === "cancelled", voucher: JSON.parse(stamp.payload) as CfdiPayload, stamp: JSON.parse(stamp.stampData || "{}") as StampData,
     dueDate: invoice.dueDate?.toISOString().slice(0, 10) ?? "", taxTotal: plain(invoice.taxTotal), withheldTotal: plain(invoice.withheldTotal),
   };
 }

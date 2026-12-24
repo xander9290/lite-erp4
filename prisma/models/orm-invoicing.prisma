@@ -59,6 +59,8 @@ enum InvoicingCustomerinvoiceStampStateEnum {
   none
   pending
   stamped
+  cancelling
+  cancelled
   @@map("invoicing_customerinvoice_stamp_state")
 }
 
@@ -97,6 +99,13 @@ enum InvoicingCustomerstampEnvironmentEnum {
   test
   production
   @@map("invoicing_customerstamp_environment")
+}
+
+enum InvoicingCustomerstampSatReasonEnum {
+  s01
+  s02
+  s03
+  @@map("invoicing_customerstamp_sat_reason")
 }
 
 enum InvoicingStampingProviderEnum {
@@ -248,6 +257,8 @@ model InvoicingCustomerinvoice {
   company CompanyCompany @relation("InvoicingCustomerinvoice_companyId", fields: [companyId], references: [id], onDelete: Restrict)
   orderId String @map("order_id")
   order SalesOrder @relation("InvoicingCustomerinvoice_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  replacesId String? @map("replaces_id")
+  replaces InvoicingCustomerinvoice? @relation("InvoicingCustomerinvoice_replacesId", fields: [replacesId], references: [id], onDelete: Restrict)
   customerId String @map("customer_id")
   customer DirectoryPartner @relation("InvoicingCustomerinvoice_customerId", fields: [customerId], references: [id], onDelete: Restrict)
   applyTaxes Boolean @default(true) @map("apply_taxes")
@@ -260,6 +271,7 @@ model InvoicingCustomerinvoice {
   paymentForm InvoicingCustomerinvoicePaymentFormEnum? @map("payment_form")
   stampState InvoicingCustomerinvoiceStampStateEnum @default(none) @map("stamp_state")
   stampedAt DateTime? @map("stamped_at") @db.Timestamptz(3)
+  satStatus String? @map("sat_status") @db.VarChar(1000)
   subtotal Decimal @default("0.00") @db.Decimal(18, 2)
   taxTotal Decimal @default("0.00") @map("tax_total") @db.Decimal(18, 2)
   withheldTotal Decimal @default("0.00") @map("withheld_total") @db.Decimal(18, 2)
@@ -276,9 +288,11 @@ model InvoicingCustomerinvoice {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   @@index([companyId])
   @@index([orderId])
+  @@index([replacesId])
   @@index([customerId])
   @@index([createBy])
   @@map("invoicing_customerinvoice")
+  invoicingCustomerinvoiceReplacesIdRecords InvoicingCustomerinvoice[] @relation("InvoicingCustomerinvoice_replacesId")
   invoicingCustomerinvoicelineInvoiceIdRecords InvoicingCustomerinvoiceline[] @relation("InvoicingCustomerinvoiceline_invoiceId")
   invoicingCustomerpaymentlineInvoiceIdRecords InvoicingCustomerpaymentline[] @relation("InvoicingCustomerpaymentline_invoiceId")
   invoicingCustomerstampInvoiceIdRecords InvoicingCustomerstamp[] @relation("InvoicingCustomerstamp_invoiceId")
@@ -376,6 +390,11 @@ model InvoicingCustomerstamp {
   payload String
   xml String?
   stampData String? @map("stamp_data")
+  satReason InvoicingCustomerstampSatReasonEnum? @map("sat_reason")
+  cancelNote String? @map("cancel_note") @db.VarChar(500)
+  substituteUuid String? @map("substitute_uuid") @db.VarChar(36)
+  cancelAcceptedAt DateTime? @map("cancel_accepted_at") @db.Timestamptz(3)
+  cancelReceipt String? @map("cancel_receipt")
   createBy String? @map("create_by")
   createByUser User? @relation("InvoicingCustomerstamp_createBy", fields: [createBy], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)

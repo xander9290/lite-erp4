@@ -4,11 +4,15 @@ import { today } from "@/modules/sales/lib/dates";
 import { confirmCustomerInvoice, deliveredLines, prepareCustomerInvoice } from "../lib/customer-invoices";
 import { updateOrderBalance } from "../lib/order-balance";
 import { isPositive } from "../lib/quantities";
-import { paymentForms } from "../lib/sat-catalogs";
-import { discardStamp } from "../lib/stamping";
+import { cancelReasons, paymentForms } from "../lib/sat-catalogs";
+import { discardStamp, requestCancellation } from "../lib/stamping";
 
 const operators = ["admin", "auxiliar"];
 const reasonParams = { reason: Fields.Text({ label: "Motivo", required: true, maxLength: 500 }) };
+const satReasonParams = {
+  satReason: Fields.Selection(cancelReasons, { label: "Motivo ante el SAT", required: true, default: "s02" }),
+  reason: Fields.Text({ label: "Qué pasó", required: true, maxLength: 500 }),
+};
 const uuidPattern = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/;
 
 /** What a customer owes for what was delivered of one order. Stamping it makes its CFDI. */
@@ -19,6 +23,8 @@ export class CustomerInvoice extends Model {
   ], { label: "Estado", required: true, default: "draft", tracking: true });
   companyId = Fields.Many2one("CompanyCompany", { label: "Sucursal", required: true, onDelete: "Restrict", tracking: true, list: false, domain: d => d.eq("id", d.company.id) });
   orderId = Fields.Many2one("SalesOrder", { label: "Pedido de venta", required: true, onDelete: "Restrict", tracking: true, domain: d => d.eq("companyId", d.company.id), candidateDomain: d => d.any(d.eq("state", "partial"), d.eq("state", "delivered")) });
+  /** Same order, already stamped: this invoice corrects it, then the other is cancelled with reason 01. */
+  replacesId = Fields.Many2one("InvoicingCustomerinvoice", { label: "Sustituye a", onDelete: "Restrict", tracking: true, list: false, domain: d => d.eq("orderId", d.draft("orderId")), candidateDomain: d => d.eq("stampState", "stamped") });
   // Copies of the order, written by the server.
   customerId = Fields.Many2one("DirectoryPartner", { label: "Cliente", required: true, onDelete: "Restrict", tracking: true });
   applyTaxes = Fields.Boolean({ label: "Aplicar impuestos del producto", default: true, list: false });
@@ -33,8 +39,10 @@ export class CustomerInvoice extends Model {
   // Written by the stamping, never typed.
   stampState = Fields.Selection([
     { label: "Sin timbrar", value: "none" }, { label: "Timbrado sin confirmar", value: "pending" }, { label: "Timbrada", value: "stamped" },
+    { label: "Cancelación en proceso", value: "cancelling" }, { label: "Cancelada ante el SAT", value: "cancelled" },
   ], { label: "Timbrado", required: true, default: "none", tracking: true });
   stampedAt = Fields.DateTime({ label: "Timbrada el", list: false });
+  satStatus = Fields.Text({ label: "Respuesta del SAT", maxLength: 1000, list: false });
   subtotal = Fields.Decimal({ label: "Subtotal", precision: 18, scale: 2, required: true, default: "0", min: "0" });
   taxTotal = Fields.Decimal({ label: "Impuestos", precision: 18, scale: 2, required: true, default: "0", min: "0" });
   withheldTotal = Fields.Decimal({ label: "Retenciones", precision: 18, scale: 2, required: true, default: "0", min: "0" });
@@ -91,12 +99,16 @@ export class CustomerInvoice extends Model {
   @action({ label: "Cancelar factura confirmada", groups: ["admin"], params: reasonParams })
   cancelarConfirmada(record: ActionRecord<CustomerInvoice>, params: ActionParams<typeof reasonParams>) {
     if (record.state !== "confirmed") throw new ModelValidationError("Sólo se cancela una factura confirmada.");
-    if (record.stampState === "stamped") throw new ModelValidationError("La factura está timbrada: sigue vigente ante el SAT y todavía no se cancela desde el ERP.");
+    if (record.stampState === "stamped" || record.stampState === "cancelling") throw new ModelValidationError("La factura está timbrada: usa «Cancelar ante el SAT». Se cancela aquí cuando el SAT lo confirme.");
     if (record.stampState === "pending") throw new ModelValidationError("Falta confirmar su timbrado. Pulsa «Timbrar» para consultar el resultado.");
     if (isPositive(record.paidAmount)) throw new ModelValidationError("La factura tiene cobros confirmados; cancélalos primero.");
     // Nothing is owed any more; its quantities can be invoiced again.
     return { state: "cancelled", cancelReason: params.reason, balance: "0" };
   }
+
+  /** Only records the request; the form sends it next, outside the transaction. */
+  @action({ label: "Cancelar ante el SAT", groups: ["admin"], params: satReasonParams })
+  cancelarAnteSat(record: ActionRecord<CustomerInvoice>, params: ActionParams<typeof satReasonParams>, context: ActionContext) { return requestCancellation(record, context, params); }
 
   @action({ label: "Descartar intento de timbrado", groups: ["admin"], params: reasonParams })
   descartarTimbrado(record: ActionRecord<CustomerInvoice>, params: ActionParams<typeof reasonParams>, context: ActionContext) { return discardStamp(record, context, params.reason); }

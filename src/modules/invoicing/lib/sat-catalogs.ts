@@ -12,6 +12,12 @@ export const paymentForms = [
   { value: "p28", label: "28 · Tarjeta de débito" },
   { value: "p29", label: "29 · Tarjeta de servicios" },
 ] as const;
+/** 04 belongs to the global invoice, still to come. */
+export const cancelReasons = [
+  { value: "s01", label: "01 · Con errores, y ya timbré la factura que la sustituye" },
+  { value: "s02", label: "02 · Con errores, sin factura que la sustituya" },
+  { value: "s03", label: "03 · No se llevó a cabo la operación" },
+] as const;
 /** The SAT wants the local time of the place of issue. */
 export const timeZones = [
   { value: "center", label: "Centro (Ciudad de México)", zone: "America/Mexico_City" },
